@@ -1,5 +1,7 @@
 package com.highway.tolling.model;
 
+import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import jakarta.persistence.*;
 
@@ -38,6 +40,15 @@ public class Highway {
 
     @Column(nullable = false)
     private Double ratePerKmForTruck;
+
+    /** When the shape of the road was stored in HighwayPath. Empty means a straight line between both ends is used. */
+    @Column
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime roadUpdatedAt;
+
+    @Column
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Double roadLengthKm;
 
     // Constructors
     public Highway() {
@@ -127,6 +138,20 @@ public class Highway {
 
     public void setRatePerKmForTruck(Double ratePerKmForTruck) {
         this.ratePerKmForTruck = ratePerKmForTruck;
+    }
+
+    public LocalDateTime getRoadUpdatedAt() {
+        return roadUpdatedAt;
+    }
+
+    public Double getRoadLengthKm() {
+        return roadLengthKm;
+    }
+
+    /** Both empty when there is no known road. */
+    public void setRoad(LocalDateTime updatedAt, Double lengthKm) {
+        this.roadUpdatedAt = updatedAt;
+        this.roadLengthKm = lengthKm;
     }
 
     @Override

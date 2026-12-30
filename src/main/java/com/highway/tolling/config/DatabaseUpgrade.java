@@ -1,5 +1,6 @@
 package com.highway.tolling.config;
 
+import com.highway.tolling.service.HighwayService;
 import com.highway.tolling.model.Bill;
 import com.highway.tolling.model.BillStatus;
 import com.highway.tolling.model.Highway;
@@ -44,9 +45,12 @@ public class DatabaseUpgrade implements ApplicationRunner {
     private final BillRepository bills;
     private final VehicleRepository vehicles;
     private final HighwayRepository highways;
+    private final HighwayService highwayService;
 
     public DatabaseUpgrade(JdbcTemplate jdbc, TransactionTemplate transaction, HighwayUsageRepository usage,
-            BillRepository bills, VehicleRepository vehicles, HighwayRepository highways) {
+            BillRepository bills, VehicleRepository vehicles, HighwayRepository highways,
+            HighwayService highwayService) {
+        this.highwayService = highwayService;
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.usage = usage;
@@ -64,8 +68,20 @@ public class DatabaseUpgrade implements ApplicationRunner {
             changeType("wallets", "minimum_balance", "double", "DECIMAL(12,2) NOT NULL");
             changeType("wallet_recharge_requests", "amount", "double", "DECIMAL(12,2) NOT NULL");
             changeType("bills", "status", "enum('PENDING','PAID','OVERDUE')", "VARCHAR(20) NOT NULL");
+            changeType("data_anomalies", "anomaly_type", "enum('MISSING_DATA','INACTIVITY_ON_HIGHWAY','SUDDEN_DISCONNECTION',"
+                    + "'REPEATED_PATTERN','SUSPICIOUS_DISTANCE','GPS_TAMPERING')", "VARCHAR(30) NOT NULL");
+            // Required but no longer filled in, so no alert could be saved
+            changeType("data_anomalies", "review_status", "enum('PENDING','REVIEWED','RESOLVED','ESCALATED')", "VARCHAR(20) NULL");
         }
-        transaction.executeWithoutResult(status -> completeOldTrips());
+        transaction.executeWithoutResult(status -> {
+            completeOldTrips();
+            endOldOpenTrips();
+            closeOldAlerts();
+        });
+        int roads = highwayService.addKnownRoads();
+        if (roads > 0) {
+            logger.info("Added the real road to {} highways", roads);
+        }
     }
 
     private void changeType(String table, String column, String oldType, String newType) {
@@ -119,5 +135,27 @@ public class DatabaseUpgrade implements ApplicationRunner {
         }
         logger.info("Filled in owner, rate and bill for {} old trips. {} duplicate bills need an admin.",
                 completed, bills.findUnpaidWithoutTrips().size());
+    }
+
+    /** Open trips from before vehicle_state existed. They end where the vehicle was last seen on that highway. */
+    void endOldOpenTrips() {
+        int ended = jdbc.update("""
+                UPDATE highway_usage SET
+                    exit_timestamp = COALESCE((SELECT MAX(l.timestamp) FROM location_tracking l
+                        WHERE l.vehicle_id = highway_usage.vehicle_id AND l.highway_id = highway_usage.highway_id
+                        AND l.timestamp >= highway_usage.entry_timestamp), entry_timestamp)
+                WHERE exit_timestamp IS NULL AND id NOT IN (SELECT trip_id FROM vehicle_state WHERE trip_id IS NOT NULL)""");
+        if (ended > 0) {
+            logger.info("Ended {} old trips that were never closed", ended);
+        }
+    }
+
+    /** Almost all old alerts are copies of each other. They stay in the table, but not on the list to review. */
+    void closeOldAlerts() {
+        int closed = jdbc.update("UPDATE data_anomalies SET occurrences = 1, last_seen_at = detected_at, "
+                + "reviewed_at = COALESCE(reviewed_at, ?) WHERE occurrences IS NULL", java.time.LocalDateTime.now());
+        if (closed > 0) {
+            logger.info("Marked {} old alerts as reviewed", closed);
+        }
     }
 }

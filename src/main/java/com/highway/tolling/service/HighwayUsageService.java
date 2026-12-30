@@ -14,7 +14,6 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * HighwayUsage Service
@@ -33,48 +32,43 @@ public class HighwayUsageService {
     }
 
     /**
-     * Create a new highway usage session when vehicle enters a highway.
-     * The session keeps today's owner and rate, whatever changes later.
-     */
-    public HighwayUsage createHighwaySession(Long vehicleId, Highway highway, LocalDateTime entryTimestamp,
-            Double entryLatitude, Double entryLongitude) {
-        return highwayUsageRepository.save(new HighwayUsage(findVehicle(vehicleId), highway, entryTimestamp,
-                entryLatitude, entryLongitude));
-    }
-
-    /**
-     * Get active highway session for a vehicle (if any)
-     */
-    public Optional<HighwayUsage> getActiveSession(Long vehicleId) {
-        return highwayUsageRepository.findActiveSessionByVehicleId(vehicleId);
-    }
-
-    /**
-     * Add distance to an existing highway session. If the month has changed, the vehicle was sold or the session
-     * is already on a bill, the session ends at the previous location and the distance starts a new one.
+     * Start a trip. It keeps the owner and rate of this moment, whatever changes later.
+     *
+     * @return the id of the trip
      */
     @Transactional
-    public void addDistanceToSession(HighwayUsage session, Highway highway, LocationTracking previousLocation,
+    public Long startTrip(Vehicle vehicle, Highway highway, LocalDateTime entryTimestamp,
+            Double entryLatitude, Double entryLongitude, double distance) {
+        HighwayUsage trip = new HighwayUsage(vehicle, highway, entryTimestamp, entryLatitude, entryLongitude);
+        trip.setDistanceTraveled(distance);
+        return highwayUsageRepository.save(trip).getId();
+    }
+
+    /**
+     * Add distance to a trip. If the month has changed, the vehicle was sold or the trip is already on a bill,
+     * the trip ends at the previous location and the distance starts a new one.
+     *
+     * @return the id of the trip that is now open
+     */
+    @Transactional
+    public Long addDistance(Long tripId, Highway highway, LocationTracking previousLocation,
             LocalDateTime timestamp, double distance) {
-        boolean sameMonth = YearMonth.from(session.getEntryTimestamp()).equals(YearMonth.from(timestamp));
-        boolean sameOwner = Objects.equals(session.getUserId(), findVehicle(session.getVehicleId()).getOwnerId());
-        if (sameMonth && sameOwner && highwayUsageRepository.addDistanceIfUnbilled(session.getId(), distance) == 1) {
-            return;
+        HighwayUsage trip = highwayUsageRepository.findById(tripId).orElseThrow();
+        Vehicle vehicle = findVehicle(trip.getVehicleId());
+        boolean sameMonth = YearMonth.from(trip.getEntryTimestamp()).equals(YearMonth.from(timestamp));
+        boolean sameOwner = Objects.equals(trip.getUserId(), vehicle.getOwnerId());
+        if (sameMonth && sameOwner && highwayUsageRepository.addDistanceIfUnbilled(tripId, distance) == 1) {
+            return tripId;
         }
-        closeSession(session, previousLocation.getTimestamp(),
+        closeTrip(tripId, previousLocation.getTimestamp(),
                 previousLocation.getLatitude(), previousLocation.getLongitude());
-        HighwayUsage next = createHighwaySession(session.getVehicleId(), highway, timestamp,
-                previousLocation.getLatitude(), previousLocation.getLongitude());
-        highwayUsageRepository.addDistanceIfUnbilled(next.getId(), distance);
+        return startTrip(vehicle, highway, timestamp,
+                previousLocation.getLatitude(), previousLocation.getLongitude(), distance);
     }
 
-    /**
-     * Close highway session when vehicle exits the highway
-     */
     @Transactional
-    public void closeSession(HighwayUsage session, LocalDateTime exitTimestamp,
-            Double exitLatitude, Double exitLongitude) {
-        highwayUsageRepository.close(session.getId(), exitTimestamp, exitLatitude, exitLongitude);
+    public void closeTrip(Long tripId, LocalDateTime exitTimestamp, Double exitLatitude, Double exitLongitude) {
+        highwayUsageRepository.close(tripId, exitTimestamp, exitLatitude, exitLongitude);
     }
 
     private Vehicle findVehicle(Long vehicleId) {

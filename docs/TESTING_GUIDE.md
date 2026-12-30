@@ -245,71 +245,21 @@ SELECT * FROM highway_usage WHERE vehicle_id = 1 ORDER BY entry_time DESC;
 
 ---
 
-## 🧪 Scenario 4: The Fraud Detection Flow
+## 🧪 Scenario 4: The GPS Alert Flow
 
-**What This Tests:** Anomaly detection engine, automated alert pipeline, notification bell.
+**What This Tests:** Ending the trip of a vehicle that goes silent, and the admin alert page.
 
-### Pre-Conditions
-- Scenario 2 completed (simulation was running)
-- Vehicle has sent GPS data recently
-
-### Steps
-
-**Step 4.1 — Simulate a GPS Disconnection**
-```
-1. Close the IoT Simulator terminal window abruptly (do NOT use a graceful stop)
-   OR stop sending GPS pings via the simulator dashboard
-2. This simulates a real-world scenario:
-   - GPS device battery died
-   - GPS signal lost (tunnel, interference)
-   - Device removed to avoid tolling (fraud attempt)
-```
-
----
-
-**Step 4.2 — Wait for Detection (or Reduce Threshold)**
-
-The default detection threshold is 2 hours of missing GPS data. For faster testing:
-```
-1. Open: src/main/java/com/highway/tolling/service/AnomalyDetectionService.java
-2. Find the MISSING_DATA threshold constant (currently set to 2 hours)
-3. Temporarily change it to 2 minutes for testing
-4. Restart the backend
-5. Wait 2 minutes after stopping the simulator
-```
-
----
-
-**Step 4.3 — Check the Notification Bell**
-```
-1. Go to http://localhost:3000
-2. Look at the notification bell icon in the top navigation bar
-3. Wait for the 30-second poll to complete (or trigger a page refresh)
-```
-**Expected:** The bell shows a new unread badge. Clicking it reveals a notification such as:
-> "ANOMALY DETECTED: Vehicle TN01TEST01 has not sent GPS data for over 2 hours. Possible GPS disconnection or device tampering."
-
----
-
-**Step 4.4 — Verify Anomaly Record in Database**
-```
-SQL query:
-SELECT * FROM data_anomalies ORDER BY detected_at DESC LIMIT 5;
-```
-**Expected:** A new row with:
-- `type = 'MISSING_DATA'`
-- `severity = 'HIGH'`
-- `vehicle_id` matching TN01TEST01
-- `detected_at` timestamp close to when you stopped the simulation
-
-### ✅ Pass Criteria
+1. Run Scenario 2 until a vehicle has a trip on a highway (Admin → Reports shows its pings on a highway, and the owner's toll for this month goes up).
+2. Close the simulator window.
+3. Wait 35 minutes. For a faster test, change `MAX_SILENCE` in `HighwayStateProcessor.java` to 2 minutes, restart the backend and change it back afterwards. The check itself runs every 5 minutes.
+4. Log in as admin and open **Alerts**.
 
 | Check | Expected |
 |-------|---------|
-| Anomaly logged in DB | ✅ In `data_anomalies` table |
-| User notification created | ✅ In `user_notifications` table |
-| Bell shows unread badge | ✅ Within 30 seconds of notification creation |
-| No manual admin step needed | ✅ Fully automated pipeline |
+| Alert | "GPS signal lost" for the vehicle, with the time and place it was last seen |
+| Trip | Ended at the time of the last ping, not at the time of the check |
+| Wait longer | Still one alert for that vehicle |
+| Press **Close** | The alert leaves the list |
 
 ---
 

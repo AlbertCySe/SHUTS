@@ -347,13 +347,13 @@ Restart the simulator after ensuring vehicles are approved — it re-syncs on bo
 
 Tolls are not taken while driving. They are added up on the user dashboard and leave the wallet when the monthly bill is paid. If the dashboard toll stays at 0:
 
-**Fix A — Vehicle not crossing a highway boundary:**
+**Fix A — Vehicle not on the road of a highway:**
 ```sql
 SELECT is_on_highway, COUNT(*) FROM location_tracking
 WHERE vehicle_id = 1 GROUP BY is_on_highway;
--- If all is_on_highway = false: the GPS route doesn't cross any highway boundary.
--- Register a highway whose GPS bounds overlap the simulated route.
+-- If all is_on_highway = false: the vehicle was never within 50 m of a registered highway.
 ```
+Only some simulator routes follow a registered highway; the best are Guwahati-Shillong and Ahmedabad-Vadodara. Also check Admin → Highways: if a highway shows **Find road**, only a straight line between its ends is charged. Trips under 0.2 km and vehicles that are not `ACTIVE` are free.
 
 **Fix B — No highways registered:**
 ```sql
@@ -422,27 +422,11 @@ This uses `vite.config.github.js` which sets `base: './'` for relative asset pat
 
 ## Issue 18: Anomaly Detection Not Firing
 
-**Symptom:** Stopped the simulator but no anomaly notification appeared.
+**Symptom:** Stopped the simulator but no alert appeared in Admin → Alerts.
 
-**Root cause:** Default detection threshold is 2 hours of missing GPS data — too long for testing.
+**Cause:** An alert comes after 30 minutes of silence, checked every 5 minutes, and only if the vehicle had an open trip on a highway. If an alert of the same type is already open for that vehicle, it counts the new one instead of adding a row.
 
-**Fix for testing (temporary):**
-```java
-// In AnomalyDetectionService.java, find the missing data threshold constant:
-// Change from 2 hours to 2 minutes temporarily:
-private static final long MISSING_DATA_THRESHOLD_MINUTES = 2; // was 120
-
-// Also for inactivity detection, the vehicle must move < 50m in 30 minutes
-// Reduce the 30-minute window for faster testing
-```
-Restart the backend after making this change. Remember to revert before submission.
-
-**Also verify:**
-```sql
--- Check if anomaly was detected but notification wasn't created:
-SELECT * FROM data_anomalies ORDER BY detected_at DESC LIMIT 5;
-SELECT * FROM user_notifications ORDER BY created_at DESC LIMIT 5;
-```
+For a faster test, lower `MAX_SILENCE` in `HighwayStateProcessor.java` and restart the backend. Change it back afterwards.
 
 ---
 

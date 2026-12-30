@@ -44,6 +44,8 @@ vehicles ──1:many──► vehicle_requests
 
 highways ──1:many──► location_tracking
 highways ──1:many──► highway_usage
+highways ──1:1──► highway_paths
+vehicles ──1:1──► vehicle_state
 ```
 
 ---
@@ -111,15 +113,20 @@ highways ──1:many──► highway_usage
 |--------|-----------|----------|----|----|-------|
 | `highway_id` | `Long` | `BIGINT` AUTO | ✅ | ✅ PK | `@Id @GeneratedValue(IDENTITY)` |
 | `highway_name` | `String` | `VARCHAR(100)` | ✅ | ❌ | `@Column(nullable=false, length=100)` |
-| `start_latitude` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | GPS bounding box start point |
-| `start_longitude` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | GPS bounding box start point |
-| `end_latitude` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | GPS bounding box end point |
-| `end_longitude` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | GPS bounding box end point |
+| `start_latitude` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Start of the highway |
+| `start_longitude` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Start of the highway |
+| `end_latitude` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | End of the highway |
+| `end_longitude` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | End of the highway |
 | `rate_per_km_for_car` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Toll rate ₹/km for CAR type |
 | `rate_per_km_for_bike` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Toll rate ₹/km for BIKE type |
 | `rate_per_km_for_truck` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Toll rate ₹/km for TRUCK **and BUS** types |
+| `road_updated_at` | `LocalDateTime` | `DATETIME(6)` | ❌ | ❌ | When the real road was stored; empty means a straight line is used |
+| `road_length_km` | `Double` | `DOUBLE` | ❌ | ❌ | Length of that road |
 
 > ⚠️ **Important:** There is **no separate `rate_per_km_for_bus` column**. The `HighwayUsageAggregationService` uses the `rate_per_km_for_truck` value when calculating tolls for BUS type vehicles. This is a deliberate design decision — buses and trucks are treated at the same commercial rate tier.
+
+### `highway_paths`
+Shape of the road: `highway_id` (key) and `points`, one encoded line per driving direction. Written by `RoadFinder`; `Road` reads it.
 
 ---
 
@@ -198,22 +205,26 @@ highways ──1:many──► highway_usage
 |--------|-----------|----------|----|----|-------|
 | `id` | `Long` | `BIGINT` AUTO | ✅ | ✅ PK | `@Id @GeneratedValue(IDENTITY)` |
 | `vehicle_id` | `Long` | `BIGINT` | ✅ | ❌ | Which vehicle triggered the anomaly |
-| `anomaly_type` | `AnomalyType` enum | `VARCHAR(30)` | ✅ | ❌ | Values: `MISSING_DATA`, `SUDDEN_DISCONNECTION`, `INACTIVITY_ON_HIGHWAY`, `REPEATED_PATTERN` |
+| `anomaly_type` | `AnomalyType` enum | `VARCHAR(30)` | ✅ | ❌ | See below |
 | `description` | `String` | `VARCHAR(500)` | ✅ | ❌ | Human-readable anomaly explanation |
-| `severity` | `AnomalySeverity` enum | `VARCHAR(10)` | ✅ | ❌ | Values: `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
+| `severity` | `AnomalySeverity` enum | `VARCHAR(10)` | ✅ | ❌ | Values: `LOW`, `MEDIUM`, `HIGH` |
 | `detected_at` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set to `now()` in constructor |
-| `related_location_id` | `Long` | `BIGINT` | ❌ | ❌ | FK to `location_tracking.id`; `NULL` if the anomaly is vehicle-level (e.g. missing data) |
+| `related_location_id` | `Long` | `BIGINT` | ❌ | ❌ | Only in old rows |
+| `occurrences` | `Integer` | `INT` | ❌ | ❌ | How often the problem returned |
+| `last_seen_at` | `LocalDateTime` | `DATETIME(6)` | ❌ | ❌ | When it was last seen |
+| `reviewed_at` | `LocalDateTime` | `DATETIME(6)` | ❌ | ❌ | Empty while the alert is open |
 
-**Anomaly thresholds (implemented):**
+Databases from before December 2026 also have `review_status` and `review_notes`, which are no longer used.
 
-| Type | Trigger | Severity | Threshold Detail |
-|------|---------|---------|-----------------|
-| `MISSING_DATA` | No GPS ping for extended period | HIGH | 2+ hours |
-| `INACTIVITY_ON_HIGHWAY` | On highway but not moving | MEDIUM | < 50m movement in 30 minutes |
-| `SUDDEN_DISCONNECTION` | Abrupt signal loss mid-session | HIGH | Session open + no new pings |
-| `REPEATED_PATTERN` | Same anomaly type multiple times | HIGH | 3+ occurrences for same vehicle |
+| Type | Meaning | Severity |
+|---|---|---|
+| `INACTIVITY_ON_HIGHWAY` | Not moving on a highway for 30 minutes | MEDIUM |
+| `SUDDEN_DISCONNECTION` | Silent for 30 minutes in the middle of a trip | MEDIUM |
+| `SUSPICIOUS_DISTANCE` | Moved faster than 200 km/h | MEDIUM |
+| `INACTIVE_VEHICLE` | Deactivated or scrapped, but driving on a highway | HIGH |
 
-> **Note on inactivity threshold:** GPS jitter (micro-movements) was causing false positives. A `INACTIVITY_DISTANCE_THRESHOLD_KM = 0.05` (50 meters) was added — the vehicle must move more than 50m within 30 minutes or it's flagged as stationary.
+### `vehicle_state`
+One row per vehicle, so a ping does not have to load the history: last ping, current highway, open trip (`trip_id`), entry point and the last place counted. Safe to empty while the backend is stopped; vehicles then start a new trip at their next ping, and open trips are closed at startup.
 
 ---
 
@@ -340,14 +351,13 @@ POST /api/iot/data arrives
     ↓
 INSERT → location_tracking (new GPS ping row)
     ↓ (if on highway)
-UPDATE → highway_usage (distance_traveled += haversine_distance)
+UPDATE → highway_usage (distance_traveled += distance along the road)
     OR
 INSERT → highway_usage (new session: entry_timestamp, entry_lat, entry_lon)
     ↓
 (the wallet is not touched: tolls are paid with the monthly bill)
     ↓ (if anomaly detected)
-INSERT → data_anomalies (anomaly record)
-INSERT → user_notifications (alert to user)
+INSERT or UPDATE → data_anomalies (one open alert per vehicle and type)
 ```
 
 ---

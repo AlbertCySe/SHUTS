@@ -49,43 +49,20 @@ public Map<String, Object> getCurrentLocation();
 
 ---
 
-## Feature 2: IoT Grid Highway Detection
+## Feature 2: Highway Detection on the Real Road
 
-**Class:** `com.highway.tolling.service.HighwayDetectionService`
+**Classes:** `HighwayDetectionService`, `Road`, `RoadFinder`
 
-```java
-// Default tolerance: ±0.05 degrees (~5.5 km buffer)
-public boolean isWithinHighwayRange(double vehicleLat, double vehicleLon, Highway highway);
+Each highway has the shape of its real road, stored in `highway_paths` as one line of points per driving direction. A vehicle is on a highway when it is within **50 m** of a line. If several highways are that close, it stays on the one it is on, otherwise the nearest wins.
 
-// Custom tolerance override
-public boolean isWithinHighwayRange(double vehicleLat, double vehicleLon, Highway highway, double toleranceDegrees);
+**Where the shape comes from**, when an admin adds a highway or moves its ends:
+1. `roads.json`, which has the 25 sample highways and needs no internet
+2. the OSRM route server (`ROUTING_URL`), which only receives the two end points
+3. otherwise a straight line is used, and Admin → Highways shows **Find road** to try again
 
-// Distance to the nearest highway boundary node
-public double getDistanceToNearestHighwayPoint(double vehicleLat, double vehicleLon, Highway highway);
+Road data © OpenStreetMap contributors (ODbL).
 
-// Full detection result with highway object and distance
-public HighwayDetectionResult detectHighwayUsage(double vehicleLat, double vehicleLon, Highway highway);
-```
-
-**How the bounding box check works:**
-```
-Given: vehicle at (lat, lon)
-Given: highway with (startLat, startLon) and (endLat, endLon)
-
-minLat = min(startLat, endLat) - 0.05
-maxLat = max(startLat, endLat) + 0.05
-minLon = min(startLon, endLon) - 0.05
-maxLon = max(startLon, endLon) + 0.05
-
-if (lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon):
-    vehicle IS on this highway → return HighwayDetectionResult(highway, distance)
-else:
-    vehicle is NOT on this highway
-```
-
-The `±0.05°` tolerance buffer (~5.5 km) accounts for vehicles driving near but not exactly on the highway centerline, and for GPS measurement noise.
-
-> 💡 **Viva Point:** *"The ±0.05 degree tolerance was calibrated to avoid false negatives while preventing false positives. A tighter bound would miss vehicles driving along the highway edge; a looser bound would start charging vehicles on parallel roads."*
+> 💡 **Viva Point:** *"A box around the two ends of a diagonal highway is mostly empty land, so it would charge vehicles 100 km away. We compare with the real road. In a test that replays a recorded road with GPS noise, the charged distance is within 2% when the vehicle reports often enough to show every turn."*
 
 ---
 
@@ -95,7 +72,6 @@ The `±0.05°` tolerance buffer (~5.5 km) accounts for vehicles driving near but
 
 ```java
 public double calculateDistance(double lat1, double lon1, double lat2, double lon2);
-public double calculateDistanceRounded(double lat1, double lon1, double lat2, double lon2, int decimalPlaces);
 ```
 
 **The formula:**
@@ -114,7 +90,7 @@ distance = R × c    where R = 6371 km (Earth's mean radius)
 - For a 100 km highway, Euclidean error can be several km. Haversine keeps it under 0.5%
 - GPS coordinates are normalized to 6 decimal places (~11 cm precision) before calculation
 
-**Used by:** `HighwayStateProcessor`, `AnomalyDetectionService`, `HighwayDetectionService`
+**Used by:** `Road`, which adds up these distances between the points of a highway, and `HighwayStateProcessor`. Tolls use the distance **along the road**, so a bend between two pings is counted.
 
 > 💡 **Viva Point:** *"The Haversine Formula gives us the great-circle distance — the shortest path along the Earth's surface. For highway tolling over tens or hundreds of km, this is significantly more accurate than flat-plane Euclidean distance."*
 
@@ -126,26 +102,28 @@ distance = R × c    where R = 6371 km (Earth's mean radius)
 
 This is the most architecturally important service. It determines what action to take based on the vehicle's previous state and current detection result.
 
-```java
-public void processHighwayDetectionAndDistance(
-    Long vehicleId, Double lat, Double lon,
-    Highway detectedHighway, Long previousHighwayId
-);
+It remembers one `vehicle_state` row per vehicle, so a ping does not load the history.
 
-private void handleSameHighway(Long vehicleId, Double lat, Double lon, Highway highway);
-private void handleHighwayEntry(Long vehicleId, Double lat, Double lon, Highway highway);
-private void handleHighwayExit(Long vehicleId, Double lat, Double lon, Long previousHighwayId);
-private void handleHighwaySwitch(Long vehicleId, Double lat, Double lon, Highway newHighway, Long oldHighwayId);
-```
+| Before | Now | Action |
+|---|---|---|
+| Off highway | On highway X | Remember the entry point. The trip is saved after 0.2 km, charged from the entry point |
+| On X | On X | Add the distance along the road |
+| On X | Off | End the trip at the last place on X |
+| On X | On Y | End the trip on X and enter Y |
 
-**The four cases:**
+**Limits:**
 
-| Previous State | Current Detection | Handler | Action |
-|---------------|------------------|---------|--------|
-| On Highway X | On Highway X | `handleSameHighway` | Calculate Haversine distance → add to session |
-| Off highway | On Highway X | `handleHighwayEntry` | Create new `highway_usage` session — set `entry_timestamp`, `entry_lat/lon` |
-| On Highway X | Off highway | `handleHighwayExit` | Close session — set `exit_timestamp`, `exit_lat/lon` |
-| On Highway X | On Highway Y | `handleHighwaySwitch` | Close X session + open new Y session |
+| Rule | Value |
+|---|---|
+| On the road | within 50 m of the road line |
+| GPS drift | up to 2 pings in a row may be 50 to 200 m off without ending the trip |
+| Shortest trip | 0.2 km; less counts as crossing the highway and is free |
+| Standing still | moves under 0.05 km are not counted until they add up |
+| Impossible jump | faster than 200 km/h: not charged, raises an alert |
+| Silence | after 30 minutes the trip ends where the vehicle was last seen |
+| Inactive or scrapped vehicle | location stored, not charged, raises an alert |
+
+Late or repeated pings are stored but not charged. The stretch between the last ping on a highway and the first one off it is not charged, because where the vehicle left is unknown.
 
 ---
 
@@ -153,67 +131,36 @@ private void handleHighwaySwitch(Long vehicleId, Double lat, Double lon, Highway
 
 **Class:** `com.highway.tolling.service.IoTIdentificationService`
 
-```java
-public IoTDataResponse processIoTData(IoTDataRequest request);
-private Highway detectHighway(double lat, double lon);
+**Pipeline for one GPS ping, in one transaction:**
 ```
-
-**Complete pipeline for one GPS ping:**
-```
-1. IoTValidationService.validateVehicleExists(vehicleId)
-2. IoTValidationService.parseAndValidateTimestamp(timestampString)
-3. IoTValidationService.normalizeCoordinate(lat)  + normalizeCoordinate(lon)
-4. HighwayService.getAllHighways() → loop through all registered highways
-5. HighwayDetectionService.detectHighwayUsage(lat, lon, highway) → which highway (if any)
-6. Build LocationTracking object with all fields
-7. HighwayStateProcessor.processHighwayDetectionAndDistance(...)
-   → Haversine distance calculated
-   → highway_usage session updated
-8. LocationTrackingService.saveLocation(locationTracking)
-9. AnomalyDetectionService.runAllChecks(locationTracking)  [async]
-10. Return IoTDataResponse { success: true, locationId: savedId }
+1. Lock the vehicle, so its pings are handled one after the other
+2. Check the timestamp and round the coordinates
+3. HighwayStateProcessor.process(vehicle, ping)
+   → which highway, distance along the road, trip updated, alerts raised
+4. Save the ping in location_tracking
 ```
 
 **Toll formula:**
 ```
-distance_km = DistanceCalculatorService.calculateDistance(prevLat, prevLon, currLat, currLon)
+distance_km = distance along the road between two places on it
 rate = highway.rateFor(vehicleType)   // CAR/BIKE/TRUCK (BUS uses TRUCK rate), stored when the trip begins
 toll = distance_km × rate              // charged with the monthly bill, not while driving
 ```
 
 ---
 
-## Feature 6: Anomaly Detection Engine
+## Feature 6: GPS Alerts
 
-**Class:** `com.highway.tolling.service.AnomalyDetectionService`
+**Classes:** `AlertService`, `AlertController`, page `AdminAlerts.jsx`
 
-```java
-public void runAllChecks(LocationTracking currentLocation);
-public void detectMissingData(Long vehicleId);
-public void detectInactivity(LocationTracking current, LocationTracking previous);
-public void detectDisconnection(Long vehicleId, LocationTracking currentLocation);
-public void detectRepeatedPatterns(Long vehicleId, AnomalyType anomalyType);
-public DataAnomaly flagAnomaly(Long vehicleId, AnomalyType type, String description, AnomalySeverity severity, Long relatedLocationId);
-public List<DataAnomaly> getVehicleAnomalies(Long vehicleId);
-```
+| Type | Meaning | Severity |
+|---|---|---|
+| `INACTIVITY_ON_HIGHWAY` | Not moving on a highway for 30 minutes | MEDIUM |
+| `SUDDEN_DISCONNECTION` | Silent for 30 minutes in the middle of a trip | MEDIUM |
+| `SUSPICIOUS_DISTANCE` | Moved faster than 200 km/h | MEDIUM |
+| `INACTIVE_VEHICLE` | Deactivated or scrapped, but driving on a highway | HIGH |
 
-**Detection rules and thresholds:**
-
-| Method | Threshold | Severity | How Detected |
-|--------|-----------|---------|-------------|
-| `detectMissingData` | 2 hours without a GPS ping | HIGH | Compares `now()` against last ping timestamp |
-| `detectInactivity` | < 50m movement in 30 minutes | MEDIUM | Haversine distance between pings; 50m threshold prevents GPS jitter false positives |
-| `detectDisconnection` | Session open + no new pings | HIGH | `exit_timestamp IS NULL` + time elapsed > threshold |
-| `detectRepeatedPatterns` | Same type 3+ times | HIGH | Counts anomaly records by type for the vehicle |
-
-**The 50m inactivity threshold fix:** GPS devices produce micro-jitter — tiny coordinate changes of 0.001 km even when stationary. Before the fix, this jitter prevented `detectInactivity` from ever firing because the vehicle always appeared to be "moving." The `INACTIVITY_DISTANCE_THRESHOLD_KM = 0.05` constant (50 meters) filters out this noise.
-
-**Automated notification flow:**
-```
-flagAnomaly() → INSERT data_anomalies
-             → INSERT user_notifications (title + description auto-generated)
-```
-No admin review step. The user is notified directly and immediately.
+A vehicle has at most one open alert of each type. If the problem returns more than 30 minutes later, the alert counts it, and from the third time it is HIGH. Admins see open alerts at `/admin/alerts` and close them there. Users are not notified.
 
 ---
 

@@ -7,6 +7,7 @@ import Register from './pages/Register'
 import SetPassword from './pages/SetPassword'
 import Users from './pages/Users'
 const AdminReports = lazy(() => import('./pages/AdminReports'));
+const AdminAlerts = lazy(() => import('./pages/AdminAlerts'));
 const LoadingFallback = lazy(() => import('./components/LoadingFallback'));
 import { restoreSession, logout } from './services/auth';
 import { getRequest } from './services/api';
@@ -85,6 +86,7 @@ function App() {
                             <Link to="/admin/billing" className="admin-nav-link">💰 Billing</Link>
                             <Link to="/admin/wallets" className="admin-nav-link">💳 Wallets</Link>
                             <Link to="/admin/reports" className="admin-nav-link">📋 Reports</Link>
+                            <Link to="/admin/alerts" className="admin-nav-link">🚨 Alerts</Link>
                             <Link to="/admin/profile-requests" className="admin-nav-link"
                                 onClick={fetchPendingCount}
                                 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -141,6 +143,7 @@ function App() {
                             <Route path="/user-dashboard" element={<ProtectedRoute userRole={userRole} allowedRoles={['user']}><UserDashboard /></ProtectedRoute>} />
                             <Route path="/vehicles" element={<ProtectedRoute userRole={userRole} allowedRoles={['user', 'admin']}><Vehicles /></ProtectedRoute>} />
                             <Route path="/admin/reports" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminReports /></ProtectedRoute>} />
+                            <Route path="/admin/alerts" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminAlerts /></ProtectedRoute>} />
                             <Route path="/wallet-bills" element={<ProtectedRoute userRole={userRole} allowedRoles={['user']}><WalletBills /></ProtectedRoute>} />
                             <Route path="/toll-history" element={<ProtectedRoute userRole={userRole} allowedRoles={['user']}><TollHistory /></ProtectedRoute>} />
                             <Route path="/admin" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />

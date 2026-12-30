@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 /**
  * Highway Controller
@@ -98,6 +99,35 @@ public class HighwayController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
         } catch (RuntimeException e) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        }
+    }
+
+    /**
+     * Get the shape used for detection
+     * GET /api/highways/{highwayId}/road
+     * Lines of [latitude, longitude] points, one per driving direction
+     */
+    @GetMapping("/{highwayId}/road")
+    public ResponseEntity<?> getRoad(@PathVariable Long highwayId) {
+        return highwayService.getRoad(highwayId)
+                .map(road -> ResponseEntity.ok(Map.of("lengthKm", road.lengthKm(), "lines", road.lines())))
+                .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
+    }
+
+    /**
+     * Look up the real road again (admin)
+     * POST /api/highways/{highwayId}/road
+     */
+    @PostMapping("/{highwayId}/road")
+    public ResponseEntity<Map<String, Object>> findRoad(@PathVariable Long highwayId) {
+        try {
+            return highwayService.findRoad(highwayId)
+                    .map(highway -> ResponseEntity.ok(Map.<String, Object>of("success", true,
+                            "message", "Road found: " + highway.getRoadLengthKm() + " km.")))
+                    .orElse(ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("success", false, "message",
+                            "No road was found between the two ends. Check the coordinates and the internet connection.")));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", e.getMessage()));
         }
     }
 }

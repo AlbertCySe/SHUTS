@@ -1,5 +1,6 @@
 package com.highway.tolling.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
@@ -35,9 +36,15 @@ public class Vehicle {
     @Column(nullable = false)
     private LocalDateTime registeredAt;
 
-    /** Rows saved by earlier versions say "SCRAPED". They are corrected the next time they are saved. */
+    /**
+     * Rows saved by earlier versions say "SCRAPED", or nothing if the vehicle is older than this column.
+     * They are corrected the next time they are saved.
+     */
     @PostLoad
-    void correctOldStatusSpelling() {
+    void correctOldStatus() {
+        if (status == null || status.isBlank()) {
+            status = "ACTIVE";
+        }
         if ("SCRAPED".equals(status)) {
             status = "SCRAPPED";
         }
@@ -53,6 +60,12 @@ public class Vehicle {
         this.vehicleType = vehicleType;
         this.user = user;
         this.registeredAt = LocalDateTime.now();
+    }
+
+    /** Only active vehicles are charged. */
+    @JsonIgnore
+    public boolean isActive() {
+        return "ACTIVE".equals(status);
     }
 
     // Getters and Setters

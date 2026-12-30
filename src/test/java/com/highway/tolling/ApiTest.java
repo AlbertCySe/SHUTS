@@ -51,6 +51,8 @@ public abstract class ApiTest {
     @Autowired protected HighwayUsageRepository usage;
     @Autowired protected LocationTrackingRepository locations;
     @Autowired protected DataAnomalyRepository anomalies;
+    @Autowired protected VehicleStateRepository states;
+    @Autowired protected HighwayPathRepository paths;
     @Autowired protected WalletRechargeRequestRepository recharges;
     @Autowired protected ProfileUpdateRequestRepository profileRequests;
     @Autowired protected VehicleRequestRepository vehicleRequests;
@@ -78,6 +80,8 @@ public abstract class ApiTest {
         transactions.deleteAll();
         wallets.deleteAll();
         vehicles.deleteAll();
+        states.deleteAll();
+        paths.deleteAll();
         highways.deleteAll();
         users.deleteAll();
     }

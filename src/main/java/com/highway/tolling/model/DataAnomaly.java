@@ -19,7 +19,8 @@ public class DataAnomaly {
     private Long vehicleId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
+    // Plain text, because MySQL enum columns are not extended when a value is added to AnomalyType
+    @Column(nullable = false, columnDefinition = "varchar(30)")
     private AnomalyType anomalyType;
 
     @Column(nullable = false, length = 500)
@@ -32,7 +33,16 @@ public class DataAnomaly {
     @Column(nullable = false)
     private LocalDateTime detectedAt;
 
+    /** Empty in rows from before December 2026, like occurrences */
+    @Column
+    private LocalDateTime lastSeenAt;
 
+    @Column
+    private Integer occurrences;
+
+    /** Empty while the alert is open */
+    @Column
+    private LocalDateTime reviewedAt;
 
     @Column
     private Long relatedLocationId; // Link to specific GPS point if applicable
@@ -48,12 +58,8 @@ public class DataAnomaly {
         this.description = description;
         this.severity = severity;
         this.detectedAt = LocalDateTime.now();
-    }
-
-    public DataAnomaly(Long vehicleId, AnomalyType anomalyType, String description,
-            AnomalySeverity severity, Long relatedLocationId) {
-        this(vehicleId, anomalyType, description, severity);
-        this.relatedLocationId = relatedLocationId;
+        this.lastSeenAt = this.detectedAt;
+        this.occurrences = 1;
     }
 
     // Getters and Setters
@@ -105,6 +111,30 @@ public class DataAnomaly {
         this.detectedAt = detectedAt;
     }
 
+
+    public LocalDateTime getLastSeenAt() {
+        return lastSeenAt != null ? lastSeenAt : detectedAt;
+    }
+
+    public void setLastSeenAt(LocalDateTime lastSeenAt) {
+        this.lastSeenAt = lastSeenAt;
+    }
+
+    public int getOccurrences() {
+        return occurrences != null ? occurrences : 1;
+    }
+
+    public void setOccurrences(int occurrences) {
+        this.occurrences = occurrences;
+    }
+
+    public LocalDateTime getReviewedAt() {
+        return reviewedAt;
+    }
+
+    public void setReviewedAt(LocalDateTime reviewedAt) {
+        this.reviewedAt = reviewedAt;
+    }
 
     public Long getRelatedLocationId() {
         return relatedLocationId;

@@ -93,6 +93,19 @@ function AdminHighways() {
         }
     };
 
+    const handleFindRoad = async (id) => {
+        setActionLoading(true);
+        try {
+            const result = await postRequest(`/highways/${id}/road`);
+            alert(result.message);
+            fetchHighways();
+        } catch (err) {
+            alert(err.response?.data?.message || 'Could not look up the road. Please try again.');
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
     const handleDelete = async (id, name) => {
         if (!window.confirm(`Are you sure you want to delete highway "${name}"? This action cannot be undone.`)) {
             return;
@@ -138,6 +151,7 @@ function AdminHighways() {
                                 <th>Highway Name</th>
                                 <th>Start Params (Lat, Lng)</th>
                                 <th>End Params (Lat, Lng)</th>
+                                <th>Road</th>
                                 <th>CAR Toll</th>
                                 <th>BIKE Toll</th>
                                 <th>TRUCK Toll</th>
@@ -147,7 +161,7 @@ function AdminHighways() {
                         <tbody>
                             {highways.length === 0 ? (
                                 <tr>
-                                    <td colSpan="8" style={{ textAlign: 'center', padding: '30px', color: '#7f8c8d' }}>
+                                    <td colSpan="9" style={{ textAlign: 'center', padding: '30px', color: '#7f8c8d' }}>
                                         No highways mapped. Start configuring toll zones.
                                     </td>
                                 </tr>
@@ -161,6 +175,18 @@ function AdminHighways() {
                                         </td>
                                         <td style={{ color: '#7f8c8d', fontSize: '13px' }}>
                                             {highway.endLatitude.toFixed(4)}, {highway.endLongitude.toFixed(4)}
+                                        </td>
+                                        <td style={{ fontSize: '13px' }}>
+                                            {highway.roadUpdatedAt ? `${highway.roadLengthKm} km` : (
+                                                <button
+                                                    className="admin-btn-sm admin-btn-edit"
+                                                    disabled={actionLoading}
+                                                    onClick={() => handleFindRoad(highway.highwayId)}
+                                                    title="The real road is not known, so only vehicles on the straight line between both ends are charged"
+                                                >
+                                                    ⚠️ Find road
+                                                </button>
+                                            )}
                                         </td>
                                         <td style={{ fontWeight: '500', color: '#27ae60' }}>₹{highway.ratePerKmForCar}/km</td>
                                         <td style={{ fontWeight: '500', color: '#f39c12' }}>₹{highway.ratePerKmForBike}/km</td>

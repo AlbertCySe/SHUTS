@@ -1,5 +1,6 @@
 package com.highway.tolling.service;
 
+import com.highway.tolling.model.Vehicle;
 import com.highway.tolling.repository.VehicleRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,8 +26,9 @@ public class IoTValidationService {
         this.vehicleRepository = vehicleRepository;
     }
 
-    public void validateVehicleExists(Long vehicleId) {
-        vehicleRepository.findById(vehicleId)
+    /** Finds the vehicle and locks it until the transaction ends. */
+    public Vehicle lockVehicle(Long vehicleId) {
+        return vehicleRepository.findWithLockByVehicleId(vehicleId)
                 .orElseThrow(() -> new RuntimeException(
                         "Validation Failed: Vehicle with ID " + vehicleId + " does not exist."));
     }

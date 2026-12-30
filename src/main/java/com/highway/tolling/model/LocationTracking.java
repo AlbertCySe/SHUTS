@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
  * Represents GPS location data from IoT devices on vehicles
  */
 @Entity
-@Table(name = "location_tracking")
+@Table(name = "location_tracking", indexes = @Index(name = "idx_location_vehicle_time", columnList = "vehicleId, timestamp"))
 public class LocationTracking {
 
     @Id

@@ -64,6 +64,8 @@
 | POST | `/api/highways` | Admin | Create highway |
 | PUT | `/api/highways/{id}` | Admin | Update highway |
 | DELETE | `/api/highways/{id}` | Admin | Delete highway |
+| GET | `/api/highways/{id}/road` | Both | Shape used for detection |
+| POST | `/api/highways/{id}/road` | Admin | Look up the real road again |
 | GET | `/api/highway-usage` | Admin | All usage records |
 | GET | `/api/highway-usage/summary/{vehicleId}` | Both | Usage summary |
 | GET | `/api/highway-usage/user/{userId}/current-month` | User | Toll and distance so far this month |
@@ -97,6 +99,9 @@
 | GET | `/api/admin/wallets/recharge-requests` | Admin | Pending recharges |
 | POST | `/api/admin/wallets/recharge-requests/{id}/{action}` | Admin | Approve/decline recharge |
 | POST | `/api/admin/wallets/user/{id}/topup` | Admin | Manual wallet top-up |
+| GET | `/api/admin/alerts` | Admin | Open GPS alerts, latest 200 |
+| POST | `/api/admin/alerts/{id}/review` | Admin | Close an alert |
+| POST | `/api/admin/alerts/review-all` | Admin | Close all open alerts |
 | POST | `/api/admin/users/{userId}/password-link` | Admin | One-time link for setting a password |
 
 ### IoT Simulator (Port 8082)
@@ -379,9 +384,14 @@ Request (optional): { "adminNotes": "Identity verified." }
   "highwayId": 1, "highwayName": "NH-44 Bangalore-Salem",
   "startLatitude": 12.9716, "startLongitude": 77.5946,
   "endLatitude": 11.6643, "endLongitude": 78.1460,
-  "ratePerKmForCar": 2.5, "ratePerKmForBike": 1.5, "ratePerKmForTruck": 4.0
+  "ratePerKmForCar": 2.5, "ratePerKmForBike": 1.5, "ratePerKmForTruck": 4.0,
+  "roadUpdatedAt": "2026-12-30T21:00:00", "roadLengthKm": 203.4
 }
 ```
+Adding or moving a highway also looks up its real road. If none is found, `roadUpdatedAt` and `roadLengthKm` are `null` and a straight line is used until `POST /api/highways/{id}/road` succeeds (`502` if it does not).
+
+### GET `/api/highways/{id}/road`
+`{ "lengthKm": 203.4, "lines": [ [[12.9716, 77.5946], ...], ... ] }`, usually one line per driving direction.
 
 ---
 
@@ -465,12 +475,11 @@ Called exclusively by the IoT Simulator. Needs the header `X-Device-Key` with th
   "timestamp": "2026-04-01T10:30:00",
   "speedKmH": 85.5,
   "status": "DRIVING",
-  "routeName": "NH-44 Route",
-  "isHighway": true
+  "routeName": "NH-44 Route"
 }
 ```
 
-**What happens internally:** Validate → Detect highway → Haversine distance → Deduct toll → Save GPS ping → Check anomalies → Return response.
+**What happens internally:** Validate → Find the highway → Distance along the road → Update the trip → Save GPS ping. The simulator also sends `isHighway`, which is ignored.
 
 **Success (201):**
 ```json

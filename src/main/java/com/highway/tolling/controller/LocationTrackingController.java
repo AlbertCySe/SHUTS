@@ -41,7 +41,7 @@ public class LocationTrackingController {
     @GetMapping
     public ResponseEntity<List<LocationTracking>> getRecentLocations() {
         return ResponseEntity.ok(locationTrackingRepository.findAll(
-                PageRequest.of(0, 200, Sort.by(Sort.Direction.DESC, "timestamp"))).getContent());
+                PageRequest.of(0, 200, Sort.by(Sort.Direction.DESC, "id"))).getContent());
     }
 
     /**
@@ -63,10 +63,7 @@ public class LocationTrackingController {
     @GetMapping("/vehicle/{vehicleId}/history")
     @PreAuthorize("@access.ownsVehicle(#vehicleId)")
     public ResponseEntity<List<LocationTracking>> getVehicleLocationHistory(@PathVariable Long vehicleId) {
-        List<LocationTracking> history = locationTrackingRepository
-                .findByVehicleIdOrderByTimestampDesc(vehicleId);
-        // Return at most 20 records
-        return ResponseEntity.ok(history.stream().limit(20).toList());
+        return ResponseEntity.ok(locationTrackingService.getHistory(vehicleId));
     }
 }
 

@@ -5,10 +5,11 @@ package com.highway.tolling.model;
  * Types of anomalies that can be detected in IoT data
  */
 public enum AnomalyType {
-    MISSING_DATA, // No GPS data received for extended period
-    INACTIVITY_ON_HIGHWAY, // Vehicle stationary on highway for too long
-    SUDDEN_DISCONNECTION, // Abrupt stop in GPS transmission
-    REPEATED_PATTERN, // Same suspicious pattern multiple times
-    SUSPICIOUS_DISTANCE, // Unrealistic distance traveled
-    GPS_TAMPERING // Potential GPS manipulation
+    INACTIVITY_ON_HIGHWAY, // Not moving on a highway for a long time
+    SUDDEN_DISCONNECTION, // No more data in the middle of a trip
+    SUSPICIOUS_DISTANCE, // Moved faster than any vehicle can
+    INACTIVE_VEHICLE, // Deactivated or scrapped, but driving on a highway
+    MISSING_DATA, // No longer raised; older rows use it
+    REPEATED_PATTERN, // No longer raised; alerts count repeats themselves
+    GPS_TAMPERING // Never raised so far
 }

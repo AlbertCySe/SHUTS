@@ -83,7 +83,7 @@ The entire system — from vehicle registration to monthly billing — is manage
 | ✅ **Monthly Consolidated Billing** | Full monthly records with a complete audit trail |
 | ✅ **Dual-Mode IoT Simulation** | GPS data fed continuously from a simulation engine behaving like real hardware |
 | ✅ **Admin Dashboard & Controls** | Administrators monitor, approve, and manage everything from one place |
-| ✅ **Automated Fraud Detection** | Anomaly engine detects suspicious patterns and pushes alerts instantly |
+| ✅ **Automated Fraud Detection** | Impossible jumps, lost signals and inactive vehicles raise alerts for the admin |
 | ✅ **Fair Distance-Based Pricing** | Vehicle type × distance × rate per km = exactly what you owe |
 | ✅ **Secure Admin Verification** | All critical vehicle and profile changes require explicit Admin approval |
 | ✅ **Smart Request & Approval Workflow** | Structured approval queue for all vehicle lifecycle and profile changes |
@@ -110,8 +110,8 @@ The entire system — from vehicle registration to monthly billing — is manage
 └─────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│  STEP 3: Hybrid Highway Detection                               │
-│  IoT Grid Detection — coordinate bounding box check            │
+│  STEP 3: Highway Detection                                      │
+│  Within 50 m of the real road → on the highway                  │
 └─────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────┐
@@ -145,7 +145,7 @@ A user submits a vehicle registration request. It enters the Admin approval queu
 The Standalone Simulator runs as a completely separate Spring Boot application on Port 8082, with its own H2 database. It manages vehicle movement states and broadcasts live GPS coordinate payloads to the main backend — behaving exactly like real physical GPS tracking hardware would in a production environment.
 
 **Step 3 — Highway Detection:**
-Every incoming GPS ping is evaluated by the IoT Grid Detection algorithm. It checks if the vehicle's current coordinates fall within the bounding box of any registered highway. If yes, a highway session begins. If the vehicle exits, the session closes.
+Every GPS ping is compared with the real road of each registered highway. Within 50 m the vehicle is on it and a trip begins; when it leaves the road, the trip ends. Road data © OpenStreetMap contributors (ODbL).
 
 **Step 4 — Haversine Distance Calculation:**
 For consecutive GPS points while on a highway, the Haversine Formula computes the geodetic distance — the actual shortest path on the surface of the Earth. This accounts for Earth's curvature, making it far more accurate than flat Euclidean distance, especially over longer distances.
@@ -195,7 +195,7 @@ Tolls are not taken while driving. A day after the monthly bill is created, it i
 |--------|-----------|---------|
 | **Integrated IoT Engine** | Spring Boot (core) | Simulation bundled with main backend — no extra setup |
 | **Standalone IoT Simulator** | Spring Boot + H2 | Fully decoupled GPS simulator on Port 8082 |
-| **Fraud Detection Engine** | Custom Java algorithms | Detects missing GPS, disconnections, suspicious patterns |
+| **Fraud Detection Engine** | Custom Java algorithms | Detects lost signals, impossible jumps, long stops and inactive vehicles |
 | **Notification Engine** | Spring Boot + HTTP Polling | 30-second polling delivers alerts to frontend |
 | **Request Workflow Engine** | Spring Boot | Admin approval queue — 5 vehicle lifecycle operations |
 | **Highway State Processor** | Spring Boot Service | Manages vehicle session entry/exit for accurate billing |
@@ -256,10 +256,10 @@ The system uses **two databases**: MySQL for the main platform, H2 (embedded) fo
 | 5 | `location_tracking` | Raw GPS pings from the IoT engine |
 | 6 | `highway_usage` | Entry/exit sessions per trip |
 | 7 | `bills` | Monthly consolidated toll bills |
-| 8 | `data_anomalies` | Fraud flags — auto-detected, auto-notified |
+| 8 | `data_anomalies` | GPS alerts, reviewed by an admin |
 | 9 | `vehicle_requests` | Admin queue: ADD, SELL, SCRAP, DEACTIVATE, MODIFY |
 | 10 | `profile_requests` | Admin queue for profile change approvals |
-| 11 | `user_notifications` | Real-time alerts for admin decisions and anomalies |
+| 11 | `user_notifications` | Messages about admin decisions and bills |
 
 > 📄 **Complete schema with column types, constraints, relationships, and the H2 simulator schema:**
 > **[🗄️ docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md)**
@@ -379,7 +379,7 @@ run-simulator.bat
 |---|---------|--------|
 | 1 | Dual-Mode IoT Simulation (Integrated + Standalone with H2 DB) | ✅ Complete |
 | 2 | Haversine Geodetic Distance Calculation | ✅ Complete |
-| 3 | IoT Grid Highway Boundary Detection | ✅ Complete |
+| 3 | Highway detection on the real road | ✅ Complete |
 | 4 | Automated Toll Calculation Pipeline | ✅ Complete |
 | 5 | Smart Request & Admin Approval System (5 operations) | ✅ Complete |
 | 6 | Proactive Fraud & Anomaly Detection | ✅ Complete |
@@ -402,7 +402,7 @@ run-simulator.bat
 | 1 | Registration Flow | Admin approval, wallet auto-seeding |
 | 2 | IoT Simulation Flow | Simulator vehicle sync, telemetry |
 | 3 | Tolling & Billing Flow | Wallet deduction, bill generation |
-| 4 | Fraud Detection Flow | Anomaly detection, notification push |
+| 4 | Fraud Detection Flow | Lost signal, admin alert page |
 | 5 | Smart Request Workflow | Request queue, admin notes delivery |
 | 6 | Profile Update Request | Approval and notification |
 
@@ -434,9 +434,9 @@ run-simulator.bat
 | Feature | Implementation | What to Say at Viva |
 |---------|---------------|---------------------|
 | **Distance Calculation** | Haversine Formula | "Geodetically accurate — accounts for Earth's curvature" |
-| **Highway Detection** | IoT Grid bounding box | "Scalable coordinate check — works for any number of highways" |
+| **Highway Detection** | Distance to the real road | "Only vehicles within 50 m of the road are charged, not everyone in a box around it" |
 | **Toll Calculation** | Rate × Haversine distance | "Fully automated inside the GPS pipeline — zero manual steps" |
-| **Fraud Detection** | Rule-based anomaly engine | "Proactive — pushes alerts automatically, no manual review" |
+| **Fraud Detection** | Rule-based anomaly engine | "One open alert per vehicle and problem, reviewed by an admin" |
 | **Admin Approval** | Request queue + state machine | "Prevents unauthorized data changes at the architecture level" |
 | **Billing** | Spring Scheduler + BillService | "Fully automated monthly audit trail" |
 | **Notifications** | HTTP polling every 30s | "Pragmatic real-time — simpler and reliable vs WebSockets at this scale" |
@@ -454,7 +454,7 @@ run-simulator.bat
 - [x] Full backend REST API (controllers, services, repositories)
 - [x] MySQL schema — 11 tables, fully normalized
 - [x] GPS ingestion and processing pipeline
-- [x] IoT Grid highway boundary detection
+- [x] Highway detection on the real road
 - [x] Haversine formula distance calculation
 - [x] Automated toll calculation (embedded in pipeline)
 - [x] Rule-based fraud and anomaly detection

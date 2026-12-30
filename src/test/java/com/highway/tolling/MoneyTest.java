@@ -182,7 +182,7 @@ class MoneyTest extends ApiTest {
         open.setDistanceTraveled(10.0);
         open = usage.save(open);
 
-        usageService.addDistanceToSession(open, highway, at(firstOfThisMonth.minusSeconds(1)), firstOfThisMonth.plusSeconds(1), 3);
+        usageService.addDistance(open.getId(), highway, at(firstOfThisMonth.minusSeconds(1)), firstOfThisMonth.plusSeconds(1), 3);
 
         assertThat(billFor(asha).getTotalAmount()).isEqualByComparingTo("20");
         assertThat(usage.findById(open.getId()).orElseThrow().getExitTimestamp()).isEqualTo(firstOfThisMonth.minusSeconds(1));
@@ -197,7 +197,7 @@ class MoneyTest extends ApiTest {
         billFor(asha);
 
         LocalDateTime late = MONTH.atEndOfMonth().atTime(23, 30);
-        usageService.addDistanceToSession(open, highway, at(late.minusMinutes(1)), late, 4);
+        usageService.addDistance(open.getId(), highway, at(late.minusMinutes(1)), late, 4);
 
         assertThat(billFor(asha).getTotalAmount()).isEqualByComparingTo("8");
         assertThat(totalBilled()).isEqualByComparingTo("28");

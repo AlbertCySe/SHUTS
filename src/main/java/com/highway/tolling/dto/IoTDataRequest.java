@@ -24,8 +24,6 @@ public class IoTDataRequest {
     @NotNull(message = "Timestamp is required")
     private String timestamp;
 
-    private Boolean isHighway;
-
     @DecimalMin(value = "0.0", message = "Speed must be zero or greater")
     private Double speedKmH;
 
@@ -80,14 +78,6 @@ public class IoTDataRequest {
         this.timestamp = timestamp;
     }
 
-    public Boolean getIsHighway() {
-        return isHighway;
-    }
-
-    public void setIsHighway(Boolean isHighway) {
-        this.isHighway = isHighway;
-    }
-
     public Double getSpeedKmH() {
         return speedKmH;
     }
@@ -119,7 +109,6 @@ public class IoTDataRequest {
                 ", latitude=" + latitude +
                 ", longitude=" + longitude +
                 ", timestamp='" + timestamp + '\'' +
-                ", isHighway=" + isHighway +
                 ", speedKmH=" + speedKmH +
                 ", status='" + status + '\'' +
                 ", routeName='" + routeName + '\'' +

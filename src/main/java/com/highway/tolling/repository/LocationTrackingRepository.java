@@ -14,21 +14,7 @@ import java.util.Optional;
 @Repository
 public interface LocationTrackingRepository extends JpaRepository<LocationTracking, Long> {
 
-    /**
-     * Find all location records for a specific vehicle
-     * 
-     * @param vehicleId the vehicle ID
-     * @return list of location tracking records
-     */
-    List<LocationTracking> findByVehicleId(Long vehicleId);
-
-    /**
-     * Find all location records for a vehicle, ordered by timestamp descending
-     * 
-     * @param vehicleId the vehicle ID
-     * @return list of location tracking records in reverse chronological order
-     */
-    List<LocationTracking> findByVehicleIdOrderByTimestampDesc(Long vehicleId);
+    List<LocationTracking> findTop20ByVehicleIdOrderByTimestampDesc(Long vehicleId);
 
     /**
      * Find the latest location record for a vehicle

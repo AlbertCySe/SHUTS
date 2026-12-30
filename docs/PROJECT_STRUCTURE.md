@@ -108,7 +108,6 @@ DTOs define the exact shape of JSON data coming into and going out of the API. T
 | `speedKmH` | Double | Optional | Current vehicle speed |
 | `status` | String | Optional | Vehicle movement status |
 | `routeName` | String | Optional | Name of the current route |
-| `isHighway` | Boolean | Optional | Whether simulator considers this on a highway |
 
 - **Used by:** `IoTController`, `IoTIdentificationService`
 - **If deleted:** The `/api/iot/data` endpoint loses its input model — the controller cannot parse incoming GPS payloads.
@@ -255,7 +254,7 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `highwayId` | Long (nullable) | Which highway, if on one |
 | `distanceFromPrevious` | Double | Haversine distance from the last GPS ping |
 
-- **Used by:** `IoTIdentificationService`, `LocationTrackingService`, `AnomalyDetectionService`, `VehicleTrackingModal.jsx`
+- **Used by:** `IoTIdentificationService`, `LocationTrackingService`, `HighwayStateProcessor`, `VehicleTrackingModal.jsx`
 
 ---
 
@@ -291,12 +290,24 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `description` | String | Human-readable explanation |
 | `severity` | Enum (AnomalySeverity) | How serious it is |
 | `detectedAt` | LocalDateTime | When the anomaly was detected |
-| `relatedLocationId` | Long (nullable) | Links to the GPS ping that triggered it |
+| `relatedLocationId` | Long (nullable) | Only in old rows |
+| `occurrences`, `lastSeenAt` | Integer, LocalDateTime | How often the problem returned, and when last |
+| `reviewedAt` | LocalDateTime (nullable) | Empty while the alert is open |
 
 ---
 
 ### `model/AnomalyType.java` — Enum
-- **Values:** `MISSING_DATA`, `SUDDEN_DISCONNECTION`, `INACTIVITY_ON_HIGHWAY`, `REPEATED_PATTERN`
+- **Values:** `INACTIVITY_ON_HIGHWAY`, `SUDDEN_DISCONNECTION`, `SUSPICIOUS_DISTANCE`, `INACTIVE_VEHICLE`; `MISSING_DATA`, `REPEATED_PATTERN` and `GPS_TAMPERING` only for old rows
+
+---
+
+### `model/HighwayPath.java` → table: `highway_paths`
+The shape of a highway's road, one line of points per driving direction.
+
+---
+
+### `model/VehicleState.java` → table: `vehicle_state`
+What is remembered about a vehicle between two pings: last ping, current highway, open trip and the last counted place.
 
 ---
 
@@ -368,7 +379,7 @@ Each repository is a Spring Data JPA interface. Spring auto-generates the SQL im
 | `HighwayUsageRepository` | Open session queries, monthly distance sums, distinct vehicle IDs, per-vehicle monthly totals |
 | `LocationTrackingRepository` | `findByVehicleIdOrderByTimestampDesc()` — most recent pings first |
 | `BillRepository` | Find by user+month, find by vehicle+month, find recent bills |
-| `DataAnomalyRepository` | Find by vehicle, count anomalies by type since a given date (for repeat-pattern detection) |
+| `DataAnomalyRepository` | Open alerts, and the open alert of a vehicle and type |
 | `ProfileUpdateRequestRepository` | Find pending requests by user |
 | `VehicleRequestRepository` | `findAllByOrderByCreatedAtDesc()`, `findByUserIdOrderByCreatedAtDesc()`, `countByStatus()` |
 | `UserNotificationRepository` | Find unread notifications for a user, count unread |
@@ -401,9 +412,9 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `LocationTrackingService.java`
-- **Purpose:** Saves GPS pings to the database and retrieves location history for a vehicle.
-- **Methods:** `saveLocation()`, `getLocationsByVehicleId()`, `getLatestLocationForVehicle()`
-- **Used by:** `IoTIdentificationService`, `AnomalyDetectionService`, `LocationTrackingController`
+- **Purpose:** Recent locations of a vehicle.
+- **Methods:** `getHistory(vehicleId)` (latest 20), `getLatestLocationByVehicleId(vehicleId)`
+- **Used by:** `LocationTrackingController`
 
 ---
 
@@ -411,19 +422,21 @@ Services contain all business logic. Controllers call services; services use rep
 - **Purpose:** Pure mathematical service implementing the **Haversine Formula** for geodetic distance calculation. Has no database access — it is purely a math utility.
 - **Methods:**
   - `calculateDistance(lat1, lon1, lat2, lon2)` → returns distance in km as a Double
-  - `calculateDistanceRounded(lat1, lon1, lat2, lon2, decimalPlaces)` → returns rounded result
-- **Used by:** `HighwayStateProcessor`, `AnomalyDetectionService`, `HighwayDetectionService`
+- **Used by:** `HighwayStateProcessor`, `Road`
 - **If deleted:** All distance calculations break. No toll can be computed.
 
 ---
 
 ### `HighwayDetectionService.java`
-- **Purpose:** Given a vehicle's GPS coordinate, checks whether it falls inside a highway's bounding box (with a ±0.05° tolerance buffer). Returns a `HighwayDetectionResult` inner object with the detected highway (if any) and distance to the nearest boundary.
-- **Methods:**
-  - `isWithinHighwayRange(lat, lon, highway)` — two overloads
-  - `getDistanceToNearestHighwayPoint(lat, lon, highway)`
-  - `detectHighwayUsage(lat, lon)` → returns `HighwayDetectionResult`
-- **Used by:** `IoTIdentificationService`
+- **Purpose:** Finds the highway whose road is within 50 m of a coordinate, and keeps the roads in memory.
+- **Methods:** `findHighway(lat, lon, highways)`, `roadOf(highway)`
+- **Used by:** `HighwayStateProcessor`, `HighwayService`
+
+---
+
+### `Road.java` and `RoadFinder.java`
+- `Road` is the shape of a highway: distance of a point to it, and distance along it between two points.
+- `RoadFinder` gets that shape from `resources/roads.json` or the OSRM route server. Used by `HighwayService` when a highway is added or moved.
 
 ---
 
@@ -438,7 +451,7 @@ Services contain all business logic. Controllers call services; services use rep
 | Exit | Vehicle was on highway X, now off-highway | Close session (set exit time + coordinates) |
 | Switch | Vehicle was on highway X, now on highway Y | Close session for X, open new session for Y |
 
-- **Methods:** `processHighwayDetectionAndDistance()`, `handleSameHighway()`, `handleHighwayEntry()`, `handleHighwayExit()`, `handleHighwaySwitch()`
+- **Methods:** `process(vehicle, ping)`, `endSilentTrip(vehicleId)` (called every 5 minutes by `SilentTripScheduler`)
 - **Used by:** `IoTIdentificationService`
 
 ---
@@ -446,31 +459,24 @@ Services contain all business logic. Controllers call services; services use rep
 ### `IoTIdentificationService.java`
 - **Purpose:** The **main GPS pipeline orchestrator**. This is the most important service in the backend. Every GPS ping flows through this service.
 - **What it does in order:**
-  1. Validates the vehicle exists (via `IoTValidationService`)
-  2. Parses the timestamp string into a `LocalDateTime`
-  3. Normalizes GPS coordinates to 6 decimal places
-  4. Fetches all registered highways
-  5. Calls `HighwayDetectionService` to determine if the vehicle is on a highway
-  6. Builds a `LocationTracking` object with all the data
-  7. Calls `HighwayStateProcessor` to handle the session state change
-  8. Saves the location to the database
-  9. Triggers `AnomalyDetectionService` checks
-  10. Returns an `IoTDataResponse`
-- **Methods:** `processIoTData(IoTDataRequest)`, `detectHighway(lat, lon)`
+  1. Locks the vehicle, so its pings are handled one after the other
+  2. Parses the timestamp and rounds the coordinates to 6 decimals
+  3. Calls `HighwayStateProcessor`, which finds the highway, updates the trip and raises alerts
+  4. Saves the ping
 - **Used by:** `IoTController` only
 
 ---
 
 ### `IoTValidationService.java`
 - **Purpose:** Input validation helpers called before any GPS processing begins. Ensures data quality at the entry point.
-- **Methods:** `validateVehicleExists(vehicleId)`, `parseAndValidateTimestamp(timestampString)`, `normalizeCoordinate(coordinate)`
+- **Methods:** `lockVehicle(vehicleId)`, `parseAndValidateTimestamp(timestampString)`, `normalizeCoordinate(coordinate)`
 - **Used by:** `IoTIdentificationService`
 
 ---
 
 ### `HighwayUsageService.java`
 - **Purpose:** Manages highway trip sessions — creates them on vehicle entry, accumulates distance during the trip, and closes them on exit. Also provides monthly aggregation queries for billing.
-- **Methods:** `createHighwaySession()`, `getActiveSession(vehicleId)`, `addDistanceToSession()` (starts a new trip at month end, after a sale or once billed), `closeSession()`, `getMonthlyUsageForUser()`
+- **Methods:** `startTrip()`, `addDistance()` (starts a new trip at month end, after a sale or once billed), `closeTrip()`
 - **Used by:** `HighwayStateProcessor`, `IoTIdentificationService`, `HighwayUsageAggregationService`
 
 ---
@@ -482,19 +488,10 @@ Services contain all business logic. Controllers call services; services use rep
 
 ---
 
-### `AnomalyDetectionService.java`
-- **Purpose:** After each GPS ping is saved, runs automated fraud/anomaly checks. Persists findings to `data_anomalies` table.
-- **Detection checks:**
-
-| Method | What It Checks | Threshold |
-|--------|---------------|-----------|
-| `detectMissingData()` | No GPS ping received for a vehicle | 2+ hours |
-| `detectInactivity()` | Vehicle on highway but not moving | 30+ minutes |
-| `detectDisconnection()` | Abrupt loss of signal mid-session | Session open but no new pings |
-| `detectRepeatedPatterns()` | Same anomaly type detected repeatedly | 3+ times for same vehicle |
-
-- **Key methods:** `runAllChecks(vehicleId, locationId)`, `flagAnomaly(vehicleId, type, description, severity)`, `getVehicleAnomalies(vehicleId)`
-- **Used by:** `IoTIdentificationService`
+### `AlertService.java`
+- **Purpose:** Problems with GPS data for an admin to look at. At most one open alert per vehicle and type; it counts repeats.
+- **Methods:** `raise(vehicleId, type, severity, description)`, `getOpen()`, `review(id)`, `reviewAll()`
+- **Used by:** `HighwayStateProcessor`, `AlertController`
 
 ---
 
@@ -943,6 +940,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `/admin/highways` | `AdminHighways.jsx` | Admin |
 | `/admin/billing` | `AdminBilling.jsx` | Admin |
 | `/admin/reports` | `AdminReports.jsx` | Admin |
+| `AdminAlerts.jsx` | `/admin/alerts` | Open GPS alerts, close one or all |
 | `/admin/wallets` | `AdminWallets.jsx` | Admin |
 | `/set-password` | `SetPassword.jsx` | Public |
 
@@ -1106,20 +1104,13 @@ Main Backend (Port 8080)
   IoTController
       ↓ @Valid validation
   IoTIdentificationService.processIoTData()
-      ├── IoTValidationService.validateVehicleExists()
-      ├── IoTValidationService.parseAndValidateTimestamp()
-      ├── IoTValidationService.normalizeCoordinate()
-      ├── HighwayService.getAllHighways()
-      ├── HighwayDetectionService.detectHighwayUsage()
-      │     └── DistanceCalculatorService.calculateDistance()
-      ├── HighwayStateProcessor.processHighwayDetectionAndDistance()
-      │     ├── ENTRY  → HighwayUsageService.createHighwaySession()
-      │     ├── SAME   → HighwayUsageService.addDistanceToSession()
-      │     ├── EXIT   → HighwayUsageService.closeSession()
-      │     └── SWITCH → closeSession() + createHighwaySession()
-      ├── LocationTrackingService.saveLocation()
-      └── AnomalyDetectionService.runAllChecks()
-            └── (if anomaly found) → UserNotificationRepository.save()
+      ├── IoTValidationService.lockVehicle(), parseAndValidateTimestamp(), normalizeCoordinate()
+      ├── HighwayStateProcessor.process()
+      │     ├── HighwayDetectionService → which highway
+      │     ├── Road.alongKm()          → distance along the road
+      │     ├── HighwayUsageService     → startTrip() / addDistance() / closeTrip()
+      │     └── AlertService.raise()    → if something is wrong
+      └── save LocationTracking
       ↓
   IoTDataResponse returned to simulator
 ```

@@ -22,52 +22,12 @@ public class LocationTrackingService {
         this.locationTrackingRepository = locationTrackingRepository;
     }
 
-    /**
-     * Save location data from vehicle IoT device
-     * 
-     * @param locationTracking the location data to save
-     * @return the saved location tracking record
-     */
-    public LocationTracking saveLocation(LocationTracking locationTracking) {
-        return locationTrackingRepository.save(locationTracking);
+    /** Up to 20 locations of a vehicle, latest first */
+    public List<LocationTracking> getHistory(Long vehicleId) {
+        return locationTrackingRepository.findTop20ByVehicleIdOrderByTimestampDesc(vehicleId);
     }
 
-    /**
-     * Get all location records for a specific vehicle
-     * 
-     * @param vehicleId the vehicle ID
-     * @return list of location tracking records
-     */
-    public List<LocationTracking> getLocationsByVehicleId(Long vehicleId) {
-        return locationTrackingRepository.findByVehicleIdOrderByTimestampDesc(vehicleId);
-    }
-
-    /**
-     * Get latest location record for a specific vehicle
-     *
-     * @param vehicleId the vehicle ID
-     * @return Optional containing the latest location record if found
-     */
     public Optional<LocationTracking> getLatestLocationByVehicleId(Long vehicleId) {
         return locationTrackingRepository.findFirstByVehicleIdOrderByTimestampDesc(vehicleId);
-    }
-
-    /**
-     * Get a single location record by ID
-     * 
-     * @param id the location tracking ID
-     * @return Optional containing the location record if found
-     */
-    public Optional<LocationTracking> getLocationById(Long id) {
-        return locationTrackingRepository.findById(id);
-    }
-
-    /**
-     * Get all location records
-     * 
-     * @return list of all location tracking records
-     */
-    public List<LocationTracking> getAllLocations() {
-        return locationTrackingRepository.findAll();
     }
 }
