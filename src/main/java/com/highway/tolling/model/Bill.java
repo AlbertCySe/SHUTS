@@ -1,5 +1,6 @@
 package com.highway.tolling.model;
 
+import java.math.BigDecimal;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -25,8 +26,8 @@ public class Bill {
     @Column(nullable = false)
     private Double totalDistance;
 
-    @Column(nullable = false)
-    private Double totalAmount;
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal totalAmount;
 
     @Column(nullable = false, length = 7)
     private String billMonth; // Format: "2026-01" (YYYY-MM)
@@ -35,7 +36,8 @@ public class Bill {
     private LocalDate dueDate;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    // Plain text, because MySQL enum columns are not extended when a value is added to BillStatus
+    @Column(nullable = false, columnDefinition = "varchar(20)")
     private BillStatus status;
 
     @Column(nullable = false)
@@ -47,13 +49,13 @@ public class Bill {
     // Constructors
     public Bill() {
         this.totalDistance = 0.0;
-        this.totalAmount = 0.0;
+        this.totalAmount = BigDecimal.ZERO;
         this.status = BillStatus.PENDING;
         this.createdAt = LocalDateTime.now();
         this.autoDeductAttempted = false;
     }
 
-    public Bill(Long userId, Double totalDistance, Double totalAmount,
+    public Bill(Long userId, Double totalDistance, BigDecimal totalAmount,
             String billMonth, LocalDate dueDate) {
         this.userId = userId;
         this.totalDistance = totalDistance;
@@ -65,7 +67,7 @@ public class Bill {
         this.autoDeductAttempted = false;
     }
 
-    public Bill(Long userId, Long vehicleId, Double totalDistance, Double totalAmount,
+    public Bill(Long userId, Long vehicleId, Double totalDistance, BigDecimal totalAmount,
             String billMonth, LocalDate dueDate) {
         this.userId = userId;
         this.vehicleId = vehicleId;
@@ -111,11 +113,11 @@ public class Bill {
         this.totalDistance = totalDistance;
     }
 
-    public Double getTotalAmount() {
+    public BigDecimal getTotalAmount() {
         return totalAmount;
     }
 
-    public void setTotalAmount(Double totalAmount) {
+    public void setTotalAmount(BigDecimal totalAmount) {
         this.totalAmount = totalAmount;
     }
 

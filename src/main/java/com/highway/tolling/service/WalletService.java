@@ -1,233 +1,104 @@
 package com.highway.tolling.service;
 
-import com.highway.tolling.model.UserRole;
 import com.highway.tolling.model.User;
+import com.highway.tolling.model.UserRole;
 import com.highway.tolling.model.Wallet;
+import com.highway.tolling.model.WalletTransaction;
+import com.highway.tolling.model.WalletTransactionType;
 import com.highway.tolling.repository.UserRepository;
 import com.highway.tolling.repository.WalletRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.highway.tolling.repository.WalletTransactionRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 
 /**
  * Wallet Service
- * Manages wallet operations including toll deductions and balance management
+ * The only place that changes a balance. Every change locks the wallet and records a WalletTransaction.
  */
 @Service
 public class WalletService {
 
     private final WalletRepository walletRepository;
+    private final WalletTransactionRepository transactionRepository;
     private final UserRepository userRepository;
     private final Random random = new Random();
 
-    @Autowired
-    public WalletService(WalletRepository walletRepository, UserRepository userRepository) {
+    public WalletService(WalletRepository walletRepository, WalletTransactionRepository transactionRepository,
+            UserRepository userRepository) {
         this.walletRepository = walletRepository;
+        this.transactionRepository = transactionRepository;
         this.userRepository = userRepository;
     }
 
-    /**
-     * Create a new wallet for a user
-     * 
-     * @param user           The user for whom to create wallet
-     * @param initialBalance Initial balance amount
-     * @param minimumBalance Minimum balance threshold
-     * @return Created wallet
-     */
-    public Wallet createWallet(User user, Double initialBalance, Double minimumBalance) {
-        // Check if wallet already exists for this user
-        if (walletRepository.existsByUser_UserId(user.getUserId())) {
-            throw new RuntimeException("Wallet already exists for user: " + user.getUserId());
-        }
-
-        Wallet wallet = new Wallet(user, initialBalance, minimumBalance);
-        return walletRepository.save(wallet);
-    }
-
-    /**
-     * Get wallet by wallet ID
-     * 
-     * @param walletId The wallet ID
-     * @return Optional containing wallet if found
-     */
-    public Optional<Wallet> getWalletById(Long walletId) {
-        return walletRepository.findById(walletId);
-    }
-
-    /**
-     * Get wallet by user ID
-     * 
-     * @param userId The user ID
-     * @return Optional containing wallet if found
-     */
     public Optional<Wallet> getWalletByUserId(Long userId) {
         return walletRepository.findByUser_UserId(userId);
     }
 
+    /** Latest movements first */
+    public List<WalletTransaction> getTransactions(Long userId) {
+        return transactionRepository.findTop100ByUserIdOrderByIdDesc(userId);
+    }
+
+    /** Add money. Creates the wallet if the user has none. */
+    @Transactional
+    public void credit(User user, BigDecimal amount, WalletTransactionType type, String reference) {
+        Wallet wallet = walletRepository.findWithLockByUser_UserId(user.getUserId())
+                .orElseGet(() -> walletRepository.save(new Wallet(user, BigDecimal.ZERO, BigDecimal.ZERO)));
+        move(wallet, amount, type, reference);
+    }
+
     /**
-     * Add money to wallet (recharge)
-     * 
-     * @param walletId The wallet ID
-     * @param amount   Amount to add
-     * @return Updated wallet
+     * Take money out, in the same transaction as whatever it pays for.
+     *
+     * @return false, with nothing changed, if there is no wallet or not enough money
      */
-    public Wallet addBalance(Long walletId, Double amount) {
-        if (amount <= 0) {
-            throw new IllegalArgumentException("Amount must be positive");
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean debit(Long userId, BigDecimal amount, WalletTransactionType type, String reference) {
+        Wallet wallet = walletRepository.findWithLockByUser_UserId(userId).orElse(null);
+        if (wallet == null || wallet.getBalance().compareTo(amount) < 0) {
+            return false;
         }
-
-        Wallet wallet = walletRepository.findById(walletId)
-                .orElseThrow(() -> new RuntimeException("Wallet not found with id: " + walletId));
-
-        wallet.setBalance(wallet.getBalance() + amount);
-        return walletRepository.save(wallet);
+        move(wallet, amount.negate(), type, reference);
+        return true;
     }
 
-    /**
-     * Deduct toll amount from wallet
-     * Allows negative balance (user can go into deficit)
-     * 
-     * @param walletId   The wallet ID
-     * @param tollAmount Toll amount to deduct
-     * @return Updated wallet with deduction result
-     */
-    public WalletDeductionResult deductToll(Long walletId, Double tollAmount) {
-        if (tollAmount <= 0) {
-            throw new IllegalArgumentException("Toll amount must be positive");
+    private void move(Wallet wallet, BigDecimal amount, WalletTransactionType type, String reference) {
+        Long userId = wallet.getUser().getUserId();
+        BigDecimal before = wallet.getBalance().setScale(2, RoundingMode.HALF_UP);
+        if (before.signum() != 0 && !transactionRepository.existsByUserId(userId)) {
+            transactionRepository.save(
+                    new WalletTransaction(userId, before, before, WalletTransactionType.OPENING, "opening-" + userId));
         }
-
-        Wallet wallet = walletRepository.findById(walletId)
-                .orElseThrow(() -> new RuntimeException("Wallet not found with id: " + walletId));
-
-        // Store previous balance
-        double previousBalance = wallet.getBalance();
-
-        // Deduct toll amount (allows negative balance)
-        double newBalance = previousBalance - tollAmount;
-        wallet.setBalance(newBalance);
-
-        // Save updated wallet
-        Wallet updatedWallet = walletRepository.save(wallet);
-
-        // Create result with deficit status
-        boolean isDeficit = updatedWallet.isInDeficit();
-
-        return new WalletDeductionResult(
-                updatedWallet,
-                previousBalance,
-                newBalance,
-                tollAmount,
-                isDeficit);
+        BigDecimal after = before.add(amount);
+        wallet.setBalance(after);
+        walletRepository.save(wallet);
+        transactionRepository.save(new WalletTransaction(userId, amount, after, type, reference));
     }
 
     /**
-     * Check if wallet is in deficit
-     * 
-     * @param walletId The wallet ID
-     * @return true if balance is below minimum balance
-     */
-    public boolean isWalletInDeficit(Long walletId) {
-        Wallet wallet = walletRepository.findById(walletId)
-                .orElseThrow(() -> new RuntimeException("Wallet not found with id: " + walletId));
-        return wallet.isInDeficit();
-    }
-
-    /**
-     * Get deficit amount (how much below minimum balance)
-     * 
-     * @param walletId The wallet ID
-     * @return Deficit amount (0 if not in deficit)
-     */
-    public double getDeficitAmount(Long walletId) {
-        Wallet wallet = walletRepository.findById(walletId)
-                .orElseThrow(() -> new RuntimeException("Wallet not found with id: " + walletId));
-
-        if (wallet.isInDeficit()) {
-            return wallet.getMinimumBalance() - wallet.getBalance();
-        }
-        return 0.0;
-    }
-
-    /**
-     * Seed random balances for all users:
-     * - Creates a wallet for users who don't have one.
-     * - Tops up existing wallets that have a ₹0.00 balance.
-     * Balance randomized between ₹1000 and ₹6000.
+     * For testing: give every user without money a random balance between ₹1000 and ₹6000.
      *
      * @return Number of wallets created or topped up.
      */
+    @Transactional
     public int seedWallets() {
-        List<User> allUsers = userRepository.findAll().stream().filter(u -> u.getRole() == UserRole.USER).toList();
         int count = 0;
-        for (User user : allUsers) {
-            double randomBalance = Math.round((1000 + random.nextDouble() * 5000) * 100.0) / 100.0;
-            Optional<Wallet> existing = walletRepository.findByUser_UserId(user.getUserId());
-            if (existing.isEmpty()) {
-                Wallet w = new Wallet(user, randomBalance, 0.0);
-                walletRepository.save(w);
-                count++;
-            } else if (existing.get().getBalance() <= 0) {
-                existing.get().setBalance(randomBalance);
-                walletRepository.save(existing.get());
+        for (User user : userRepository.findAll()) {
+            BigDecimal balance = walletRepository.findByUser_UserId(user.getUserId())
+                    .map(Wallet::getBalance).orElse(BigDecimal.ZERO);
+            if (user.getRole() == UserRole.USER && balance.signum() <= 0) {
+                BigDecimal amount = BigDecimal.valueOf(1000 + random.nextDouble() * 5000).setScale(2, RoundingMode.HALF_UP);
+                credit(user, amount, WalletTransactionType.SAMPLE, null);
                 count++;
             }
         }
         return count;
-    }
-
-    /**
-     * Inner class to hold wallet deduction results
-     */
-    public static class WalletDeductionResult {
-        private Wallet wallet;
-        private double previousBalance;
-        private double newBalance;
-        private double amountDeducted;
-        private boolean isDeficit;
-
-        public WalletDeductionResult(Wallet wallet, double previousBalance,
-                double newBalance, double amountDeducted,
-                boolean isDeficit) {
-            this.wallet = wallet;
-            this.previousBalance = previousBalance;
-            this.newBalance = newBalance;
-            this.amountDeducted = amountDeducted;
-            this.isDeficit = isDeficit;
-        }
-
-        // Getters
-        public Wallet getWallet() {
-            return wallet;
-        }
-
-        public double getPreviousBalance() {
-            return previousBalance;
-        }
-
-        public double getNewBalance() {
-            return newBalance;
-        }
-
-        public double getAmountDeducted() {
-            return amountDeducted;
-        }
-
-        public boolean isDeficit() {
-            return isDeficit;
-        }
-
-        @Override
-        public String toString() {
-            return "WalletDeductionResult{" +
-                    "walletId=" + wallet.getWalletId() +
-                    ", previousBalance=₹" + previousBalance +
-                    ", newBalance=₹" + newBalance +
-                    ", amountDeducted=₹" + amountDeducted +
-                    ", isDeficit=" + isDeficit +
-                    '}';
-        }
     }
 }

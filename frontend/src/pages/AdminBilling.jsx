@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { getRequest, postRequest } from '../services/api';
+import BillStatus from '../components/wallet/BillStatus';
 import './AdminBillingStyles.css';
 
 function AdminBilling() {
     const [users, setUsers] = useState([]);
     const [vehicles, setVehicles] = useState([]);
     const [recentBills, setRecentBills] = useState([]);
+    const [duplicates, setDuplicates] = useState([]);
     const [loading, setLoading] = useState(true);
 
     // Selection State
@@ -51,6 +53,7 @@ function AdminBilling() {
                 console.error('Failed to fetch recent bills:', e);
                 // If this is the only one failing, we can still show the page
             }
+            await fetchDuplicates();
 
         } catch (err) {
             console.error('Unexpected error in fetchInitialData:', err);
@@ -69,6 +72,19 @@ function AdminBilling() {
         }
     };
 
+    const fetchDuplicates = async () => {
+        try {
+            const data = await getRequest('/admin/bills/duplicates');
+            setDuplicates(Array.isArray(data) ? data : []);
+        } catch (err) {
+            console.error('Failed to fetch duplicate bills:', err);
+        }
+    };
+
+    const vehicleLabel = (bill) => bill.vehicleId
+        ? (vehicles.find(v => v.vehicleId === bill.vehicleId)?.vehicleNumber || `ID: ${bill.vehicleId}`)
+        : <span style={{ color: '#7f8c8d' }}>(Consolidated)</span>;
+
     const handleAction = async (endpoint, label) => {
         setActionLoading(true);
         setStatus({ type: '', message: '' });
@@ -79,6 +95,7 @@ function AdminBilling() {
                 message: response.message || `Successfully triggered ${label}` 
             });
             fetchRecentBills(); // Refresh history
+            fetchDuplicates();
         } catch (err) {
             setStatus({ 
                 type: 'error', 
@@ -124,6 +141,13 @@ function AdminBilling() {
                             disabled={actionLoading}
                         >
                             Generate All (Consolidated)
+                        </button>
+                        <button 
+                            className="action-btn btn-success"
+                            onClick={() => handleAction('/admin/generate-all-vehicle-bills', 'Bulk Vehicle Billing')}
+                            disabled={actionLoading}
+                        >
+                            Generate All (Individual Vehicles)
                         </button>
                     </div>
                 </div>
@@ -216,6 +240,41 @@ function AdminBilling() {
                     </button>
                 </div>
 
+                {duplicates.length > 0 && (
+                    <div className="billing-card recent-activity">
+                        <h3>♻️ Duplicate Bills ({duplicates.length})</h3>
+                        <p>These unpaid bills repeat trips that another bill already charges. They are never deducted. Cancel them to clear them from the user's list.</p>
+                        <div className="table-container" style={{ maxHeight: '300px', overflowY: 'auto' }}>
+                            <table className="table">
+                                <thead>
+                                    <tr><th>ID</th><th>User ID</th><th>Vehicle</th><th>Month</th><th>Amount</th><th>Action</th></tr>
+                                </thead>
+                                <tbody>
+                                    {duplicates.map(bill => (
+                                        <tr key={bill.billId}>
+                                            <td>#{bill.billId}</td>
+                                            <td>User #{bill.userId}</td>
+                                            <td>{vehicleLabel(bill)}</td>
+                                            <td>{bill.billMonth}</td>
+                                            <td style={{ fontWeight: 600 }}>₹{bill.totalAmount.toFixed(2)}</td>
+                                            <td>
+                                                <button
+                                                    className="btn-small"
+                                                    disabled={actionLoading}
+                                                    onClick={() => window.confirm(`Cancel duplicate bill #${bill.billId}?`)
+                                                        && handleAction(`/admin/bills/${bill.billId}/void`, 'Cancel Bill')}
+                                                >
+                                                    Cancel bill
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
+
                 {/* Recent Billing Activity Table */}
                 <div className="billing-card recent-activity">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -239,13 +298,11 @@ function AdminBilling() {
                                     <tr key={bill.billId}>
                                         <td>#{bill.billId}</td>
                                         <td>User #{bill.userId}</td>
-                                        <td>{bill.vehicleId ? (vehicles.find(v => v.vehicleId === bill.vehicleId)?.vehicleNumber || `ID: ${bill.vehicleId}`) : <span style={{color: '#7f8c8d'}}>(Consolidated)</span>}</td>
+                                        <td>{vehicleLabel(bill)}</td>
                                         <td>{bill.billMonth}</td>
                                         <td style={{ fontWeight: 600 }}>₹{bill.totalAmount.toFixed(2)}</td>
                                         <td>
-                                            <span className={`badge ${bill.status === 'PAID' ? 'bg-success' : 'bg-warning'}`}>
-                                                {bill.status}
-                                            </span>
+                                            <BillStatus status={bill.status} />
                                         </td>
                                     </tr>
                                 )) : (

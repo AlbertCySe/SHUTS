@@ -1,5 +1,6 @@
 package com.highway.tolling.service;
 
+import com.highway.tolling.repository.HighwayUsageRepository;
 import com.highway.tolling.model.Highway;
 import com.highway.tolling.repository.HighwayRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,9 +17,11 @@ import java.util.Optional;
 public class HighwayService {
 
     private final HighwayRepository highwayRepository;
+    private final HighwayUsageRepository usageRepository;
 
     @Autowired
-    public HighwayService(HighwayRepository highwayRepository) {
+    public HighwayService(HighwayRepository highwayRepository, HighwayUsageRepository usageRepository) {
+        this.usageRepository = usageRepository;
         this.highwayRepository = highwayRepository;
     }
 
@@ -97,6 +100,9 @@ public class HighwayService {
     public void deleteHighway(Long highwayId) {
         if (!highwayRepository.existsById(highwayId)) {
             throw new RuntimeException("Highway not found with id: " + highwayId);
+        }
+        if (usageRepository.existsByHighwayId(highwayId)) {
+            throw new IllegalStateException("This highway has recorded trips, so it cannot be deleted.");
         }
         highwayRepository.deleteById(highwayId);
     }

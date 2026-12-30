@@ -356,8 +356,8 @@ run-simulator.bat
 2. Create a User account (Register page)
 3. Submit a Vehicle ADD Request (Vehicles page)
 4. Switch to Admin view → approve the request
-5. Wallet is auto-seeded
-6. GPS simulation begins — watch toll deduct from wallet
+5. Recharge the wallet (it starts at ₹0) and approve the recharge as admin
+6. GPS simulation begins — watch this month's toll grow on the dashboard
 
 ---
 
@@ -370,7 +370,7 @@ run-simulator.bat
 | Database connected | Backend terminal | No `Connection refused` errors |
 | Simulator running | Visit http://localhost:8082 | Telemetry dashboard loads |
 | GPS flowing | Check `location_tracking` table | New rows every few seconds |
-| Toll deducting | Wallet balance in User Dashboard | Decreasing while on highway |
+| Toll adding up | This month's toll in User Dashboard | Increasing while on highway |
 
 ---
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getRequest } from '../../services/api';
+import { totalBilled } from '../wallet/BillStatus';
 
 export default function AdminUserProfileModal({ viewingUser, setViewingUser }) {
     const [wallet, setWallet] = useState(null);
@@ -63,7 +64,7 @@ export default function AdminUserProfileModal({ viewingUser, setViewingUser }) {
 
     if (!viewingUser) return null;
 
-    const totalTollsPaid = bills.reduce((sum, bill) => sum + (bill.totalAmount || 0), 0);
+    const totalTolls = totalBilled(bills);
     const totalRealtimeDistance = Object.values(vehicleStats)
         .reduce((sum, stat) => sum + (stat?.totalDistance || 0), 0);
 
@@ -113,7 +114,7 @@ export default function AdminUserProfileModal({ viewingUser, setViewingUser }) {
                         <div style={{ flex: '1', backgroundColor: '#eef2f5', padding: '12px', borderRadius: '8px', textAlign: 'center' }}>
                             <div style={{ fontSize: '11px', color: '#7f8c8d', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Tolls Billed</div>
                             <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#34495e', marginTop: '4px' }}>
-                                {loadingStats ? '...' : `₹${totalTollsPaid.toFixed(2)}`}
+                                {loadingStats ? '...' : `₹${totalTolls.toFixed(2)}`}
                             </div>
                         </div>
                     </div>

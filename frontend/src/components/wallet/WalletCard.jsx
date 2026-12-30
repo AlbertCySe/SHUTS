@@ -37,7 +37,7 @@ function WalletCard({ wallet, loading, addAmount, setAddAmount, addLoading, addM
                 <div style={{ textAlign: 'center', padding: '16px 28px', background: 'linear-gradient(135deg, #667eea, #764ba2)', borderRadius: '12px', color: 'white', minWidth: '160px' }}>
                     <div style={{ fontSize: '13px', opacity: 0.8 }}>Current Balance</div>
                     <div style={{ fontSize: '28px', fontWeight: '800', marginTop: '4px' }}>
-                        ₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        ₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                     {wallet.notInitialized && <div style={{ fontSize: '11px', opacity: 0.7, marginTop: '4px' }}>Not initialized yet</div>}
                 </div>

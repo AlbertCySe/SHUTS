@@ -92,12 +92,15 @@ highways ──1:many──► highway_usage
 |--------|-----------|----------|----|----|-------|
 | `wallet_id` | `Long` | `BIGINT` AUTO | ✅ | ✅ PK | `@Id @GeneratedValue(IDENTITY)` |
 | `user_id` | `Long` (FK → users) | `BIGINT` | ✅ | ✅ | `@JoinColumn(unique=true, nullable=false)` — one wallet per user enforced |
-| `balance` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Default `0.0`; **can go negative** (deficit mode by design) |
-| `minimum_balance` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Default `0.0`; deficit triggered when `balance < minimumBalance` |
+| `balance` | `BigDecimal` | `DECIMAL(12,2)` | ✅ | ❌ | Default `0`; always equals the sum of the user's `wallet_transactions` once it has any |
+| `minimum_balance` | `BigDecimal` | `DECIMAL(12,2)` | ✅ | ❌ | Default `0`; deficit triggered when `balance < minimumBalance` |
 | `created_at` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set in constructor |
-| `last_updated` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Updated automatically by `setBalance()` on every deduction |
+| `last_updated` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Updated automatically by `setBalance()` |
 
-**Design note:** The system deliberately allows negative balances. Vehicles continue using highways even if the wallet goes into deficit. The outstanding amount is collected via `BillDeductionScheduler` when the monthly bill is processed.
+**Design note:** Tolls are not taken while driving. They are collected when the monthly bill is paid, which is refused if the balance is too low.
+
+### `wallet_transactions`
+**Entity:** `WalletTransaction.java`. One row per change of a balance, never edited: `id`, `user_id`, `amount` (negative when money leaves), `balance_after`, `type` (`OPENING`, `RECHARGE`, `TOP_UP`, `BILL`, `SAMPLE`), `reference` (unique, for example `bill-12`, so nothing is paid twice) and `created_at`.
 
 ---
 
@@ -128,7 +131,10 @@ highways ──1:many──► highway_usage
 | `id` | `Long` | `BIGINT` AUTO | ✅ | ✅ PK | `@Id @GeneratedValue(IDENTITY)` |
 | `vehicle_id` | `Long` | `BIGINT` | ✅ | ❌ | Raw ID stored (no `@JoinColumn` FK annotation) |
 | `highway_id` | `Long` | `BIGINT` | ✅ | ❌ | Raw ID stored (no `@JoinColumn` FK annotation) |
-| `distance_traveled` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Default `0.0`; accumulated via `addDistance()` method |
+| `distance_traveled` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Default `0.0`; increased by each ping on the highway |
+| `user_id` | `Long` | `BIGINT` | ❌ | ❌ | Owner of the vehicle when the trip began, who pays for it |
+| `rate_per_km` | `BigDecimal` | `DECIMAL(10,4)` | ❌ | ❌ | Rate when the trip began |
+| `bill_id` | `Long` | `BIGINT` | ❌ | ❌ | The bill that charged this trip; `NULL` until billed |
 | `entry_timestamp` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set when vehicle enters the highway boundary |
 | `exit_timestamp` | `LocalDateTime` | `DATETIME(6)` | ❌ | ❌ | `NULL` while session is active (vehicle still on highway) |
 | `entry_latitude` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | GPS coordinates at entry point |
@@ -139,6 +145,7 @@ highways ──1:many──► highway_usage
 **How a session works:**
 - A new row is INSERTed when the first GPS ping inside a highway boundary arrives
 - Each subsequent on-highway ping UPDATEs `distance_traveled`
+- At month end, after a sale, or once the trip is billed, the next ping closes the session and starts a new one
 - When the vehicle leaves the highway, `exit_timestamp`, `exit_latitude`, `exit_longitude` are set
 
 ---
@@ -173,14 +180,14 @@ highways ──1:many──► highway_usage
 | `user_id` | `Long` | `BIGINT` | ✅ | ❌ | Owner of the bill |
 | `vehicle_id` | `Long` | `BIGINT` | ❌ | ❌ | `NULL` for consolidated user-level bills; set for per-vehicle bills |
 | `total_distance` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Total km driven on highways in the billing month |
-| `total_amount` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Total toll in ₹ |
+| `total_amount` | `BigDecimal` | `DECIMAL(12,2)` | ✅ | ❌ | Total toll in ₹ |
 | `bill_month` | `String` | `VARCHAR(7)` | ✅ | ❌ | Format: `"YYYY-MM"` e.g. `"2026-04"` |
 | `due_date` | `LocalDate` | `DATE` | ✅ | ❌ | Set to `now + 15 days` at generation time |
-| `status` | `BillStatus` enum | `VARCHAR(20)` | ✅ | ❌ | `@Enumerated(STRING)`; default `PENDING`; values: `PENDING`, `PAID`, `OVERDUE` |
+| `status` | `BillStatus` enum | `VARCHAR(20)` | ✅ | ❌ | `@Enumerated(STRING)`; default `PENDING`; values: `PENDING`, `PAID`, `OVERDUE`, `VOID` (cancelled duplicate) |
 | `created_at` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set in constructor |
-| `auto_deduct_attempted` | `boolean` | `BIT(1)` | ✅ | ❌ | Default `false`; set to `true` after `BillDeductionScheduler` runs — prevents double-deduction |
+| `auto_deduct_attempted` | `boolean` | `BIT(1)` | ✅ | ❌ | Default `false`; set to `true` once `BillDeductionScheduler` has tried this bill, because it tries only once |
 
-**Duplicate-bill protection:** The scheduler checks `getBillByVehicleAndMonth()` before generating. If a bill for the same vehicle + same month already exists, generation is skipped. This prevents double-billing if the backend restarts on the 1st of the month.
+**Duplicate-bill protection:** Creating a bill sets `highway_usage.bill_id` on its trips, and only trips without a bill can be taken. Running billing again, or mixing consolidated and per-vehicle bills, never charges a trip twice. Unpaid bills without any trips are duplicates from older versions; an admin can cancel them.
 
 ---
 
@@ -259,7 +266,7 @@ highways ──1:many──► highway_usage
 |--------|-----------|----------|----|----|-------|
 | `request_id` | `Long` | `BIGINT` AUTO | ✅ | ✅ PK | `@Id @GeneratedValue(IDENTITY)` |
 | `user_id` | `Long` (FK → users) | `BIGINT` | ✅ | ❌ | `@JoinColumn(name="user_id", nullable=false)`, EAGER fetch |
-| `amount` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Requested top-up amount in ₹ |
+| `amount` | `BigDecimal` | `DECIMAL(12,2)` | ✅ | ❌ | Requested top-up amount in ₹ |
 | `status` | `RechargeStatus` enum | `VARCHAR(255)` | ✅ | ❌ | Values: `PENDING`, `APPROVED`, `REJECTED` |
 | `request_date` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set in constructor |
 | `processed_date` | `LocalDateTime` | `DATETIME(6)` | ❌ | ❌ | `NULL` until admin approves or rejects |
@@ -320,6 +327,8 @@ The H2 web console is off. To look inside, stop the simulator and open the file 
 | `users` | `email` (UNIQUE) | Fast login lookup + prevents duplicate accounts |
 | `vehicles` | `vehicle_number` (UNIQUE) | Prevents duplicate plates |
 | `wallets` | `user_id` (UNIQUE) | Enforces one-wallet-per-user |
+| `wallet_transactions` | `user_id`; `reference` (UNIQUE) | Wallet history; stops the same payment being taken twice |
+| `highway_usage` | `user_id` + `entry_timestamp`; `vehicle_id` + `entry_timestamp`; `bill_id` | Billing |
 | `simulated_vehicles` | `core_vehicle_id` (UNIQUE) | Prevents duplicate simulator entries per main vehicle |
 
 ---
@@ -335,7 +344,7 @@ UPDATE → highway_usage (distance_traveled += haversine_distance)
     OR
 INSERT → highway_usage (new session: entry_timestamp, entry_lat, entry_lon)
     ↓
-UPDATE → wallets (balance -= toll_amount, last_updated = now())
+(the wallet is not touched: tolls are paid with the monthly bill)
     ↓ (if anomaly detected)
 INSERT → data_anomalies (anomaly record)
 INSERT → user_notifications (alert to user)

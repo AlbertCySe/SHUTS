@@ -1,5 +1,10 @@
 package com.highway.tolling.service;
 
+import com.highway.tolling.model.Highway;
+import com.highway.tolling.model.LocationTracking;
+import com.highway.tolling.model.Vehicle;
+import com.highway.tolling.repository.VehicleRepository;
+import org.springframework.transaction.annotation.Transactional;
 import com.highway.tolling.model.HighwayUsage;
 import com.highway.tolling.repository.HighwayUsageRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +13,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -18,24 +24,22 @@ import java.util.Optional;
 public class HighwayUsageService {
 
     private final HighwayUsageRepository highwayUsageRepository;
+    private final VehicleRepository vehicleRepository;
 
     @Autowired
-    public HighwayUsageService(HighwayUsageRepository highwayUsageRepository) {
+    public HighwayUsageService(HighwayUsageRepository highwayUsageRepository, VehicleRepository vehicleRepository) {
         this.highwayUsageRepository = highwayUsageRepository;
+        this.vehicleRepository = vehicleRepository;
     }
 
     /**
-     * Create a new highway usage session when vehicle enters a highway
+     * Create a new highway usage session when vehicle enters a highway.
+     * The session keeps today's owner and rate, whatever changes later.
      */
-    public HighwayUsage createHighwaySession(Long vehicleId, Long highwayId, LocalDateTime entryTimestamp,
+    public HighwayUsage createHighwaySession(Long vehicleId, Highway highway, LocalDateTime entryTimestamp,
             Double entryLatitude, Double entryLongitude) {
-        HighwayUsage session = new HighwayUsage(
-                vehicleId,
-                highwayId,
-                entryTimestamp,
-                entryLatitude,
-                entryLongitude);
-        return highwayUsageRepository.save(session);
+        return highwayUsageRepository.save(new HighwayUsage(findVehicle(vehicleId), highway, entryTimestamp,
+                entryLatitude, entryLongitude));
     }
 
     /**
@@ -46,22 +50,36 @@ public class HighwayUsageService {
     }
 
     /**
-     * Add distance to an existing highway session
+     * Add distance to an existing highway session. If the month has changed, the vehicle was sold or the session
+     * is already on a bill, the session ends at the previous location and the distance starts a new one.
      */
-    public HighwayUsage addDistanceToSession(HighwayUsage session, Double distance) {
-        session.addDistance(distance);
-        return highwayUsageRepository.save(session);
+    @Transactional
+    public void addDistanceToSession(HighwayUsage session, Highway highway, LocationTracking previousLocation,
+            LocalDateTime timestamp, double distance) {
+        boolean sameMonth = YearMonth.from(session.getEntryTimestamp()).equals(YearMonth.from(timestamp));
+        boolean sameOwner = Objects.equals(session.getUserId(), findVehicle(session.getVehicleId()).getOwnerId());
+        if (sameMonth && sameOwner && highwayUsageRepository.addDistanceIfUnbilled(session.getId(), distance) == 1) {
+            return;
+        }
+        closeSession(session, previousLocation.getTimestamp(),
+                previousLocation.getLatitude(), previousLocation.getLongitude());
+        HighwayUsage next = createHighwaySession(session.getVehicleId(), highway, timestamp,
+                previousLocation.getLatitude(), previousLocation.getLongitude());
+        highwayUsageRepository.addDistanceIfUnbilled(next.getId(), distance);
     }
 
     /**
      * Close highway session when vehicle exits the highway
      */
-    public HighwayUsage closeSession(HighwayUsage session, LocalDateTime exitTimestamp,
+    @Transactional
+    public void closeSession(HighwayUsage session, LocalDateTime exitTimestamp,
             Double exitLatitude, Double exitLongitude) {
-        session.setExitTimestamp(exitTimestamp);
-        session.setExitLatitude(exitLatitude);
-        session.setExitLongitude(exitLongitude);
-        return highwayUsageRepository.save(session);
+        highwayUsageRepository.close(session.getId(), exitTimestamp, exitLatitude, exitLongitude);
+    }
+
+    private Vehicle findVehicle(Long vehicleId) {
+        return vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new RuntimeException("Vehicle not found: " + vehicleId));
     }
 
     /**
@@ -86,37 +104,10 @@ public class HighwayUsageService {
     }
 
     /**
-     * Get total distance traveled by a vehicle in a specific month
+     * Get all trips a user made in a specific month, including with vehicles they have sold since
      */
-    public Double getMonthlyDistanceForVehicle(Long vehicleId, YearMonth month) {
-        LocalDateTime startDate = month.atDay(1).atStartOfDay();
-        LocalDateTime endDate = month.plusMonths(1).atDay(1).atStartOfDay();
-        return highwayUsageRepository.getTotalDistanceByVehicleIdAndDateRange(vehicleId, startDate, endDate);
-    }
-
-    /**
-     * Get detailed usage records for a vehicle in a specific month
-     */
-    public List<HighwayUsage> getMonthlyUsageForVehicle(Long vehicleId, YearMonth month) {
-        LocalDateTime startDate = month.atDay(1).atStartOfDay();
-        LocalDateTime endDate = month.plusMonths(1).atDay(1).atStartOfDay();
-        return highwayUsageRepository.findByVehicleIdAndDateRange(vehicleId, startDate, endDate);
-    }
-    /**
-     * Get total distance traveled by all vehicles of a user in a specific month
-     */
-    public Double getMonthlyDistanceForUser(Long userId, YearMonth month) {
-        LocalDateTime startDate = month.atDay(1).atStartOfDay();
-        LocalDateTime endDate = month.plusMonths(1).atDay(1).atStartOfDay();
-        return highwayUsageRepository.getTotalDistanceByUserIdAndDateRange(userId, startDate, endDate);
-    }
-
-    /**
-     * Get all distinct vehicle IDs that have usage in a specific month
-     */
-    public List<Long> getDistinctVehicleIdsWithUsage(YearMonth month) {
-        LocalDateTime startDate = month.atDay(1).atStartOfDay();
-        LocalDateTime endDate = month.plusMonths(1).atDay(1).atStartOfDay();
-        return highwayUsageRepository.findDistinctVehicleIdsByDateRange(startDate, endDate);
+    public List<HighwayUsage> getMonthlyUsageForUser(Long userId, YearMonth month) {
+        return highwayUsageRepository.findByUserAndPeriod(userId,
+                month.atDay(1).atStartOfDay(), month.plusMonths(1).atDay(1).atStartOfDay());
     }
 }

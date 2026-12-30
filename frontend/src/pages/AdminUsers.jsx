@@ -89,7 +89,7 @@ function AdminUsers() {
             // Remove user from local state to update UI immediately
             setUsers(users.filter(u => u.userId !== id));
         } catch (err) {
-            alert('Failed to delete user. Please try again.');
+            alert(err.response?.data?.message || 'Failed to delete user. Please try again.');
         }
     };
 

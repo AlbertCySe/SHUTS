@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
@@ -45,6 +46,7 @@ public abstract class ApiTest {
     @Autowired protected VehicleRepository vehicles;
     @Autowired protected HighwayRepository highways;
     @Autowired protected WalletRepository wallets;
+    @Autowired protected WalletTransactionRepository transactions;
     @Autowired protected BillRepository bills;
     @Autowired protected HighwayUsageRepository usage;
     @Autowired protected LocationTrackingRepository locations;
@@ -73,6 +75,7 @@ public abstract class ApiTest {
         locations.deleteAll();
         usage.deleteAll();
         bills.deleteAll();
+        transactions.deleteAll();
         wallets.deleteAll();
         vehicles.deleteAll();
         highways.deleteAll();
@@ -88,7 +91,7 @@ public abstract class ApiTest {
     }
 
     protected Wallet wallet(User owner, double balance) {
-        return wallets.save(new Wallet(owner, balance, 0.0));
+        return wallets.save(new Wallet(owner, BigDecimal.valueOf(balance), BigDecimal.ZERO));
     }
 
     /** Runs north from (10, 78) to (11, 78). Rates per km: car 2, bike 1, truck 4. */

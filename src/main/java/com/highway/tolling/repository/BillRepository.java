@@ -2,9 +2,16 @@ package com.highway.tolling.repository;
 
 import com.highway.tolling.model.Bill;
 import com.highway.tolling.model.BillStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,54 +22,31 @@ import java.util.Optional;
 @Repository
 public interface BillRepository extends JpaRepository<Bill, Long> {
 
-    /**
-     * Find all bills for a specific user
-     * 
-     * @param userId the user ID
-     * @return list of bills
-     */
+    String NO_TRIPS = "NOT EXISTS (SELECT 1 FROM HighwayUsage u WHERE u.billId = b.billId)";
+
     List<Bill> findByUserId(Long userId);
 
-    /**
-     * Find all bills for a user with specific status
-     * 
-     * @param userId the user ID
-     * @param status the bill status
-     * @return list of bills
-     */
-    List<Bill> findByUserIdAndStatus(Long userId, BillStatus status);
-
-    /**
-     * Find bill by user ID and bill month
-     * 
-     * @param userId    the user ID
-     * @param billMonth the bill month (format: "2026-01")
-     * @return Optional containing the bill if found
-     */
-    Optional<Bill> findByUserIdAndBillMonth(Long userId, String billMonth);
-
-    /**
-     * Find bills for a specific vehicle by month
-     */
-    Optional<Bill> findByVehicleIdAndBillMonth(Long vehicleId, String billMonth);
-
-    /**
-     * Find all bills for a specific vehicle
-     */
-    List<Bill> findAllByVehicleId(Long vehicleId);
-
-    /**
-     * Find all bills by status
-     * 
-     * @param status the bill status
-     * @return list of bills
-     */
     List<Bill> findByStatus(BillStatus status);
 
-    /**
-     * Find bills pending for 24h auto-deduction check.
-     */
-    List<Bill> findByStatusAndAutoDeductAttemptedFalseAndCreatedAtBefore(BillStatus status, java.time.LocalDateTime cutoffTime);
+    boolean existsByUserId(Long userId);
 
     boolean existsByBillIdAndUserId(Long billId, Long userId);
+
+    /** Locks the bill until the transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Bill> findWithLockByBillId(Long billId);
+
+    /** Bills due for their one automatic payment. Duplicates are left out until an admin has checked them. */
+    @Query("SELECT b.billId FROM Bill b WHERE b.status = com.highway.tolling.model.BillStatus.PENDING "
+            + "AND b.autoDeductAttempted = false AND b.createdAt < :createdBefore AND NOT " + NO_TRIPS + " ORDER BY b.billId")
+    List<Long> findIdsToDeduct(@Param("createdBefore") LocalDateTime createdBefore);
+
+    @Query("SELECT b FROM Bill b WHERE b.status IN (com.highway.tolling.model.BillStatus.PENDING, "
+            + "com.highway.tolling.model.BillStatus.OVERDUE) AND " + NO_TRIPS + " ORDER BY b.billId")
+    List<Bill> findUnpaidWithoutTrips();
+
+    @Modifying
+    @Query("UPDATE Bill b SET b.status = com.highway.tolling.model.BillStatus.OVERDUE "
+            + "WHERE b.status = com.highway.tolling.model.BillStatus.PENDING AND b.dueDate < :today")
+    int markOverdue(@Param("today") LocalDate today);
 }

@@ -142,7 +142,7 @@ private void handleHighwaySwitch(Long vehicleId, Double lat, Double lon, Highway
 
 | Previous State | Current Detection | Handler | Action |
 |---------------|------------------|---------|--------|
-| On Highway X | On Highway X | `handleSameHighway` | Calculate Haversine distance → add to session → deduct toll |
+| On Highway X | On Highway X | `handleSameHighway` | Calculate Haversine distance → add to session |
 | Off highway | On Highway X | `handleHighwayEntry` | Create new `highway_usage` session — set `entry_timestamp`, `entry_lat/lon` |
 | On Highway X | Off highway | `handleHighwayExit` | Close session — set `exit_timestamp`, `exit_lat/lon` |
 | On Highway X | On Highway Y | `handleHighwaySwitch` | Close X session + open new Y session |
@@ -168,7 +168,6 @@ private Highway detectHighway(double lat, double lon);
 6. Build LocationTracking object with all fields
 7. HighwayStateProcessor.processHighwayDetectionAndDistance(...)
    → Haversine distance calculated
-   → WalletService.deductToll(userId, tollAmount) called inside processor
    → highway_usage session updated
 8. LocationTrackingService.saveLocation(locationTracking)
 9. AnomalyDetectionService.runAllChecks(locationTracking)  [async]
@@ -178,9 +177,8 @@ private Highway detectHighway(double lat, double lon);
 **Toll formula:**
 ```
 distance_km = DistanceCalculatorService.calculateDistance(prevLat, prevLon, currLat, currLon)
-rate = highway.getRateForVehicleType(vehicleType)   // CAR/BIKE/TRUCK (BUS uses TRUCK rate)
-toll = distance_km × rate
-WalletService.deductToll(userId, toll)
+rate = highway.rateFor(vehicleType)   // CAR/BIKE/TRUCK (BUS uses TRUCK rate), stored when the trip begins
+toll = distance_km × rate              // charged with the monthly bill, not while driving
 ```
 
 ---
@@ -253,36 +251,29 @@ After any approval or rejection: `userNotificationRepository.save(new UserNotifi
 **Class:** `com.highway.tolling.scheduler.MonthlyBillingScheduler`
 
 ```java
-@Scheduled(cron = "0 0 0 1 * ?")   // Midnight on the 1st of every month
+@Scheduled(cron = "0 30 0 1 * ?")   // 00:30 on the 1st of every month
 public void generateMonthlyBills();
 
-public int generateBillsForAllVehicles();
-public Bill generateBillForUser(Long userId, YearMonth month);
-public Bill generateBillForVehicle(Long vehicleId, YearMonth month);
-public void triggerBillGeneration();   // Manual trigger from Admin UI
+public Result generateBillsForAllUsers();      // Result = bills created and failed
+public Result generateBillsForAllVehicles();
+public Optional<Bill> generateBillForUser(Long userId, YearMonth month);
+public List<Bill> generateBillsForVehicle(Long vehicleId, YearMonth month);   // one per owner
 ```
 
 **Cron expression breakdown:**
 ```
-"0 0 0 1 * ?"
- │ │ │ │ │ └── Day of week: any
- │ │ │ │ └──── Month: every month
- │ │ │ └────── Day of month: 1st
- │ │ └──────── Hour: 0 (midnight)
- │ └────────── Minute: 0
- └──────────── Second: 0
+"0 30 0 1 * ?"
+ │ │  │ │ │ └── Day of week: any
+ │ │  │ │ └──── Month: every month
+ │ │  │ └────── Day of month: 1st
+ │ │  └──────── Hour: 0 (midnight)
+ │ └─────────── Minute: 30
+ └───────────── Second: 0
 ```
 
-**Duplicate-bill protection:**
-```java
-// Before generating, always check:
-Bill existing = billService.getBillByVehicleAndMonth(vehicleId, month);
-if (existing != null) {
-    return; // skip — bill already exists for this vehicle + month
-}
-```
+**Duplicate-bill protection:** `BillService` creates the bill, then claims the trips that no bill has charged yet (`UPDATE highway_usage SET bill_id = ... WHERE bill_id IS NULL ...`) in the same transaction. If nothing was claimed, no bill is kept.
 
-**Daily deduction companion:** `BillDeductionScheduler` runs daily. It finds all `PENDING` bills whose `due_date` has passed and calls `WalletService.deductToll()` for each, then sets `auto_deduct_attempted = true` and `status = PAID` or `OVERDUE`.
+**Deduction companion:** `BillDeductionScheduler` runs every hour. It tries once to pay each bill older than 24 hours from the wallet, notifies the user if the balance is too low, and marks unpaid bills past their due date as `OVERDUE`.
 
 ---
 

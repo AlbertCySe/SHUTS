@@ -1,5 +1,7 @@
 package com.highway.tolling.repository;
 
+import java.math.BigDecimal;
+import org.springframework.data.jpa.repository.Modifying;
 import com.highway.tolling.model.HighwayUsage;
 import com.highway.tolling.model.Vehicle;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -47,50 +49,64 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
     Double getTotalDistanceByVehicleId(@Param("vehicleId") Long vehicleId);
 
     /**
-     * Find all usage records for a vehicle in a date range
-     */
-    @Query("SELECT hu FROM HighwayUsage hu " +
-            "WHERE hu.vehicleId = :vehicleId " +
-            "AND hu.entryTimestamp >= :startDate AND hu.entryTimestamp < :endDate " +
-            "ORDER BY hu.entryTimestamp DESC")
-    List<HighwayUsage> findByVehicleIdAndDateRange(
-            @Param("vehicleId") Long vehicleId,
-            @Param("startDate") LocalDateTime startDate,
-            @Param("endDate") LocalDateTime endDate);
-
-    /**
-     * Get total distance traveled by a vehicle in a date range
-     */
-    @Query("SELECT COALESCE(SUM(hu.distanceTraveled), 0.0) FROM HighwayUsage hu " +
-            "WHERE hu.vehicleId = :vehicleId " +
-            "AND hu.entryTimestamp >= :startDate AND hu.entryTimestamp < :endDate")
-    Double getTotalDistanceByVehicleIdAndDateRange(
-            @Param("vehicleId") Long vehicleId,
-            @Param("startDate") LocalDateTime startDate,
-            @Param("endDate") LocalDateTime endDate);
-
-    /**
-     * Get all distinct vehicle IDs that have usage in a date range
-     */
-    @Query("SELECT DISTINCT h.vehicleId FROM HighwayUsage h WHERE h.entryTimestamp >= :startDate AND h.entryTimestamp < :endDate")
-    List<Long> findDistinctVehicleIdsByDateRange(
-            @Param("startDate") LocalDateTime startDate,
-            @Param("endDate") LocalDateTime endDate);
-
-    /**
-     * Get total distance traveled by all vehicles of a user in a date range
-     */
-    @Query("SELECT COALESCE(SUM(hu.distanceTraveled), 0.0) FROM HighwayUsage hu, Vehicle v " +
-            "WHERE hu.vehicleId = v.vehicleId AND v.user.userId = :userId " +
-            "AND hu.entryTimestamp >= :startDate AND hu.entryTimestamp < :endDate")
-    Double getTotalDistanceByUserIdAndDateRange(
-            @Param("userId") Long userId,
-            @Param("startDate") LocalDateTime startDate,
-            @Param("endDate") LocalDateTime endDate);
-
-    /**
      * Get total distance traveled by a vehicle on a specific highway
      */
     @Query("SELECT COALESCE(SUM(hu.distanceTraveled), 0.0) FROM HighwayUsage hu WHERE hu.vehicleId = :vehicleId AND hu.highwayId = :highwayId")
     Double getTotalDistanceByVehicleAndHighway(@Param("vehicleId") Long vehicleId, @Param("highwayId") Long highwayId);
+
+    // ---- Billing. "Unbilled" means that no bill has charged the trip yet. ----
+
+    String UNBILLED = " u.billId IS NULL AND u.distanceTraveled > 0 AND u.entryTimestamp >= :start AND u.entryTimestamp < :end ";
+
+    @Query("SELECT DISTINCT u.userId FROM HighwayUsage u WHERE u.userId IS NOT NULL AND" + UNBILLED)
+    List<Long> findUnbilledOwners(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT DISTINCT u.vehicleId FROM HighwayUsage u WHERE u.userId IS NOT NULL AND" + UNBILLED)
+    List<Long> findUnbilledVehicles(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT DISTINCT u.userId FROM HighwayUsage u WHERE u.userId IS NOT NULL AND u.vehicleId = :vehicleId AND" + UNBILLED)
+    List<Long> findUnbilledOwnersOfVehicle(@Param("vehicleId") Long vehicleId,
+            @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    /** Puts the trips on the bill in one step, so two billing runs at once cannot both take a trip. */
+    @Modifying
+    @Query("UPDATE HighwayUsage u SET u.billId = :billId WHERE u.userId = :userId AND" + UNBILLED)
+    int claimForUser(@Param("billId") Long billId, @Param("userId") Long userId,
+            @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Modifying
+    @Query("UPDATE HighwayUsage u SET u.billId = :billId WHERE u.userId = :userId AND u.vehicleId = :vehicleId AND" + UNBILLED)
+    int claimForVehicle(@Param("billId") Long billId, @Param("userId") Long userId, @Param("vehicleId") Long vehicleId,
+            @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    List<HighwayUsage> findByBillId(Long billId);
+
+    boolean existsByBillId(Long billId);
+
+    boolean existsByUserId(Long userId);
+
+    boolean existsByHighwayId(Long highwayId);
+
+    @Query("SELECT u FROM HighwayUsage u WHERE u.userId = :userId AND u.entryTimestamp >= :start AND u.entryTimestamp < :end")
+    List<HighwayUsage> findByUserAndPeriod(@Param("userId") Long userId,
+            @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    /** Returns 0 when the trip is already on a bill, whose total must not change any more. */
+    @Modifying
+    @Query(nativeQuery = true, value = "UPDATE highway_usage SET distance_traveled = distance_traveled + :km "
+            + "WHERE id = :id AND bill_id IS NULL")
+    int addDistanceIfUnbilled(@Param("id") Long id, @Param("km") double km);
+
+    @Modifying
+    @Query("UPDATE HighwayUsage u SET u.exitTimestamp = :exit, u.exitLatitude = :lat, u.exitLongitude = :lon WHERE u.id = :id")
+    int close(@Param("id") Long id, @Param("exit") LocalDateTime exit, @Param("lat") Double lat, @Param("lon") Double lon);
+
+    // ---- Used once per old row by DatabaseUpgrade ----
+
+    List<HighwayUsage> findByUserIdIsNull();
+
+    @Modifying
+    @Query("UPDATE HighwayUsage u SET u.userId = :userId, u.ratePerKm = :rate, u.billId = :billId WHERE u.id = :id")
+    int completeOldTrip(@Param("id") Long id, @Param("userId") Long userId, @Param("rate") BigDecimal rate,
+            @Param("billId") Long billId);
 }

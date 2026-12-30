@@ -78,8 +78,8 @@ The entire system — from vehicle registration to monthly billing — is manage
 | Solution | What It Does |
 |---------|--------------|
 | ✅ **GPS-Based Distance Tracking** | Charges users only for the exact distance they travel on the highway |
-| ✅ **Automated Cashless Billing** | No toll booths, no cash — deductions happen from a digital wallet in real time |
-| ✅ **Digital Wallet Integration** | Each user has a wallet; toll is deducted automatically as the vehicle moves |
+| ✅ **Automated Cashless Billing** | No toll booths, no cash — monthly bills are paid from a digital wallet |
+| ✅ **Digital Wallet Integration** | Each user has a wallet; bills are deducted from it automatically |
 | ✅ **Monthly Consolidated Billing** | Full monthly records with a complete audit trail |
 | ✅ **Dual-Mode IoT Simulation** | GPS data fed continuously from a simulation engine behaving like real hardware |
 | ✅ **Admin Dashboard & Controls** | Administrators monitor, approve, and manage everything from one place |
@@ -99,7 +99,7 @@ The entire system — from vehicle registration to monthly billing — is manage
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  STEP 1: Smart Registration Request + Vehicle Sync              │
-│  User requests → Admin Approves → Wallet Seeded                │
+│  User requests → Admin Approves → Vehicle Added                │
 │  IoT Simulator auto-syncs vehicle metadata on boot             │
 └─────────────────────────────────────────────────────────────────┘
                               ↓
@@ -126,20 +126,20 @@ The entire system — from vehicle registration to monthly billing — is manage
 └─────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│  STEP 6: Automated Wallet Deduction                             │
-│  Toll instantly deducted → Balance updated → Transaction logged │
+│  STEP 6: Consolidated Billing                                   │
+│  1st of the month: trips not billed yet → one bill per user     │
 └─────────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────────┐
-│  STEP 7: Consolidated Billing                                   │
-│  Monthly scheduler generates audit trail → Dashboard updated    │
+│  STEP 7: Automated Wallet Deduction                             │
+│  A day later: bill paid → balance updated → movement recorded   │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 ### Plain English: Step-by-Step
 
 **Step 1 — Smart Registration + Vehicle Sync:**
-A user submits a vehicle registration request. It enters the Admin approval queue — it does not take effect immediately. Once the Admin approves it, the vehicle is registered and a digital wallet is auto-created. When the Standalone IoT Simulator next boots, it queries the main backend and syncs all registered vehicles (Number, Type, Owner Name) into its own embedded H2 database automatically.
+A user submits a vehicle registration request. It enters the Admin approval queue — it does not take effect immediately. Once the Admin approves it, the vehicle is registered. The digital wallet already exists since the user signed up. When the Standalone IoT Simulator next boots, it queries the main backend and syncs all registered vehicles (Number, Type, Owner Name) into its own embedded H2 database automatically.
 
 **Step 2 — Decoupled GPS Data Collection:**
 The Standalone Simulator runs as a completely separate Spring Boot application on Port 8082, with its own H2 database. It manages vehicle movement states and broadcasts live GPS coordinate payloads to the main backend — behaving exactly like real physical GPS tracking hardware would in a production environment.
@@ -155,11 +155,11 @@ For consecutive GPS points while on a highway, the Haversine Formula computes th
 **Step 5 — Toll Calculation:**
 Toll = Distance × Rate per km for the vehicle's type. Rates are stored per highway — so different highways charge different rates. CAR, BIKE, BUS, and TRUCK each have separate rates. The calculation happens automatically inside the GPS pipeline.
 
-**Step 6 — Wallet Deduction:**
-The calculated toll is immediately deducted from the owner's digital wallet. The balance is updated in the same database transaction and every deduction is logged for auditing.
+**Step 6 — Monthly Billing:**
+On the 1st of each month, a Spring Scheduler automatically aggregates all highway usage records per user into a consolidated monthly bill, stores it in the `bills` table, and makes it visible on the user's billing dashboard.
 
-**Step 7 — Monthly Billing:**
-At the end of each month, a Spring Scheduler automatically aggregates all highway usage records per user into a consolidated monthly bill, stores it in the `bills` table, and makes it visible on the user's billing dashboard.
+**Step 7 — Wallet Deduction:**
+Tolls are not taken while driving. A day after the monthly bill is created, it is deducted from the owner's wallet. The bill, the balance and a permanent wallet record change in one database transaction.
 
 ---
 
@@ -334,8 +334,8 @@ run-simulator.bat
 1. Open http://localhost:3000
 2. Create a User account
 3. Submit a Vehicle Registration Request
-4. In Admin view — approve the request (wallet auto-created)
-5. GPS simulation begins — toll deducts in real time
+4. In Admin view — approve the request
+5. GPS simulation begins — this month's toll grows on the dashboard
 
 > 📋 If any step fails → **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**
 > 🔧 Non-Windows or advanced setup → **[docs/MANUAL_SETUP.md](docs/MANUAL_SETUP.md)**

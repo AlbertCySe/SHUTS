@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.math.BigDecimal;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -30,11 +31,11 @@ class WalletRechargeTest extends ApiTest {
     }
 
     private double balance() {
-        return wallets.findByUser_UserId(asha.getUserId()).orElseThrow().getBalance();
+        return wallets.findByUser_UserId(asha.getUserId()).orElseThrow().getBalance().doubleValue();
     }
 
     private WalletRechargeRequest pendingRequest() {
-        return recharges.save(new WalletRechargeRequest(asha, 200.0, "UPI-TEST"));
+        return recharges.save(new WalletRechargeRequest(asha, new BigDecimal("200"), "UPI-TEST"));
     }
 
     @Test
@@ -88,9 +89,9 @@ class WalletRechargeTest extends ApiTest {
     @Test
     void approvalCreatesAWalletWhenTheUserHasNone() throws Exception {
         User ravi = user("Ravi");
-        Long id = recharges.save(new WalletRechargeRequest(ravi, 200.0, "UPI-TEST")).getRequestId();
+        Long id = recharges.save(new WalletRechargeRequest(ravi, new BigDecimal("200"), "UPI-TEST")).getRequestId();
         mvc.perform(post("/api/admin/wallets/recharge-requests/{id}/approve", id)).andExpect(status().isOk());
-        assertThat(wallets.findByUser_UserId(ravi.getUserId()).orElseThrow().getBalance()).isEqualTo(200);
+        assertThat(wallets.findByUser_UserId(ravi.getUserId()).orElseThrow().getBalance()).isEqualByComparingTo("200");
     }
 
     @Test

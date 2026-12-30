@@ -1,5 +1,6 @@
 package com.highway.tolling.model;
 
+import java.math.BigDecimal;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -19,11 +20,11 @@ public class Wallet {
     @JoinColumn(name = "user_id", nullable = false, unique = true)
     private User user;
 
-    @Column(nullable = false)
-    private Double balance;
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal balance;
 
-    @Column(nullable = false)
-    private Double minimumBalance;
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal minimumBalance;
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
@@ -33,13 +34,13 @@ public class Wallet {
 
     // Constructors
     public Wallet() {
-        this.balance = 0.0;
-        this.minimumBalance = 0.0;
+        this.balance = BigDecimal.ZERO;
+        this.minimumBalance = BigDecimal.ZERO;
         this.createdAt = LocalDateTime.now();
         this.lastUpdated = LocalDateTime.now();
     }
 
-    public Wallet(User user, Double balance, Double minimumBalance) {
+    public Wallet(User user, BigDecimal balance, BigDecimal minimumBalance) {
         this.user = user;
         this.balance = balance;
         this.minimumBalance = minimumBalance;
@@ -64,20 +65,20 @@ public class Wallet {
         this.user = user;
     }
 
-    public Double getBalance() {
+    public BigDecimal getBalance() {
         return balance;
     }
 
-    public void setBalance(Double balance) {
+    public void setBalance(BigDecimal balance) {
         this.balance = balance;
         this.lastUpdated = LocalDateTime.now();
     }
 
-    public Double getMinimumBalance() {
+    public BigDecimal getMinimumBalance() {
         return minimumBalance;
     }
 
-    public void setMinimumBalance(Double minimumBalance) {
+    public void setMinimumBalance(BigDecimal minimumBalance) {
         this.minimumBalance = minimumBalance;
     }
 
@@ -103,7 +104,7 @@ public class Wallet {
      * @return true if wallet is in deficit, false otherwise
      */
     public boolean isInDeficit() {
-        return balance < minimumBalance;
+        return balance.compareTo(minimumBalance) < 0;
     }
 
     @Override

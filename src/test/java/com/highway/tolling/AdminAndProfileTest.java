@@ -16,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AdminAndProfileTest extends ApiTest {
 
     private void trip(Vehicle vehicle, Highway highway, LocalDateTime entry, double km) {
-        HighwayUsage trip = new HighwayUsage(vehicle.getVehicleId(), highway.getHighwayId(), entry, 10.0, 78.0);
+        HighwayUsage trip = new HighwayUsage(vehicle, highway, entry, 10.0, 78.0);
         trip.setDistanceTraveled(km);
         trip.setExitTimestamp(entry.plusMinutes(30));
         usage.save(trip);

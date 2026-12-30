@@ -105,12 +105,7 @@ public class AdminController {
      */
     @PostMapping("/generate-bills")
     public ResponseEntity<Map<String, Object>> generateBills() {
-        int count = monthlyBillingScheduler.triggerBillGeneration();
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", true);
-        response.put("message", bulkMessage(count));
-        response.put("billsGenerated", count);
-        return ResponseEntity.ok(response);
+        return bulkResponse(monthlyBillingScheduler.generateBillsForAllUsers());
     }
 
     /**
@@ -120,19 +115,8 @@ public class AdminController {
     @PostMapping("/generate-bill/user/{userId}")
     public ResponseEntity<Map<String, Object>> generateUserBill(@PathVariable Long userId) {
         YearMonth previousMonth = YearMonth.now().minusMonths(1);
-        Bill bill = monthlyBillingScheduler.generateBillForUser(userId, previousMonth);
-        
-        Map<String, Object> response = new HashMap<>();
-        if (bill != null) {
-            response.put("success", true);
-            response.put("message", "Bill generated successfully for User " + userId);
-            response.put("billId", bill.getBillId());
-            return ResponseEntity.ok(response);
-        } else {
-            response.put("success", false);
-            response.put("message", "No bill created for User " + userId + ": no usage last month, or already billed.");
-            return ResponseEntity.ok(response);
-        }
+        return singleResponse(monthlyBillingScheduler.generateBillForUser(userId, previousMonth).stream().toList(),
+                "User " + userId);
     }
 
     /**
@@ -142,19 +126,8 @@ public class AdminController {
     @PostMapping("/generate-bill/vehicle/{vehicleId}")
     public ResponseEntity<Map<String, Object>> generateVehicleBill(@PathVariable Long vehicleId) {
         YearMonth previousMonth = YearMonth.now().minusMonths(1);
-        Bill bill = monthlyBillingScheduler.generateBillForVehicle(vehicleId, previousMonth);
-        
-        Map<String, Object> response = new HashMap<>();
-        if (bill != null) {
-            response.put("success", true);
-            response.put("message", "Bill generated successfully for Vehicle " + vehicleId);
-            response.put("billId", bill.getBillId());
-            return ResponseEntity.ok(response);
-        } else {
-            response.put("success", false);
-            response.put("message", "No bill created for Vehicle " + vehicleId + ": no usage last month, or already billed.");
-            return ResponseEntity.ok(response);
-        }
+        return singleResponse(monthlyBillingScheduler.generateBillsForVehicle(vehicleId, previousMonth),
+                "Vehicle " + vehicleId);
     }
 
     /**
@@ -163,12 +136,7 @@ public class AdminController {
      */
     @PostMapping("/generate-all-vehicle-bills")
     public ResponseEntity<Map<String, Object>> generateAllVehicleBills() {
-        int count = monthlyBillingScheduler.generateBillsForAllVehicles();
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", true);
-        response.put("message", bulkMessage(count));
-        response.put("billsGenerated", count);
-        return ResponseEntity.ok(response);
+        return bulkResponse(monthlyBillingScheduler.generateBillsForAllVehicles());
     }
 
     /**
@@ -194,9 +162,30 @@ public class AdminController {
         }
     }
 
-    private static String bulkMessage(int count) {
-        return count == 0
+    private static ResponseEntity<Map<String, Object>> singleResponse(List<Bill> bills, String who) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", !bills.isEmpty());
+        if (bills.isEmpty()) {
+            response.put("message", "No bill created for " + who + ": no usage last month, or already billed.");
+        } else {
+            response.put("message", "Bill generated successfully for " + who);
+            response.put("billId", bills.get(0).getBillId());
+        }
+        return ResponseEntity.ok(response);
+    }
+
+    private static ResponseEntity<Map<String, Object>> bulkResponse(MonthlyBillingScheduler.Result result) {
+        int count = result.created();
+        String message = count == 0 && result.failed() == 0
                 ? "No new bills: there was no usage last month, or it is already billed."
                 : count + (count == 1 ? " bill" : " bills") + " created for last month.";
+        if (result.failed() > 0) {
+            message += " " + result.failed() + " could not be created. See the backend log.";
+        }
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", result.failed() == 0);
+        response.put("message", message);
+        response.put("billsGenerated", count);
+        return ResponseEntity.ok(response);
     }
 }

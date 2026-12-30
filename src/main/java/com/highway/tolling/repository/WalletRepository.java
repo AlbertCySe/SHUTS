@@ -1,5 +1,7 @@
 package com.highway.tolling.repository;
 
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import com.highway.tolling.model.Wallet;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -28,4 +30,8 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
      * @return true if wallet exists, false otherwise
      */
     boolean existsByUser_UserId(Long userId);
+
+    /** Locks the wallet until the transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Wallet> findWithLockByUser_UserId(Long userId);
 }

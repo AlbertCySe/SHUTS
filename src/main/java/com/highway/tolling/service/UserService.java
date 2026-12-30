@@ -1,5 +1,11 @@
 package com.highway.tolling.service;
 
+import com.highway.tolling.repository.WalletRechargeRequestRepository;
+import com.highway.tolling.repository.WalletTransactionRepository;
+import com.highway.tolling.repository.HighwayUsageRepository;
+import com.highway.tolling.repository.BillRepository;
+import java.math.BigDecimal;
+import org.springframework.transaction.annotation.Transactional;
 import com.highway.tolling.model.UserRole;
 import com.highway.tolling.model.User;
 import com.highway.tolling.repository.UserRepository;
@@ -20,9 +26,19 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final WalletRepository walletRepository;
+    private final BillRepository billRepository;
+    private final HighwayUsageRepository usageRepository;
+    private final WalletTransactionRepository transactionRepository;
+    private final WalletRechargeRequestRepository rechargeRepository;
 
     @Autowired
-    public UserService(UserRepository userRepository, WalletRepository walletRepository) {
+    public UserService(UserRepository userRepository, WalletRepository walletRepository,
+            BillRepository billRepository, HighwayUsageRepository usageRepository,
+            WalletTransactionRepository transactionRepository, WalletRechargeRequestRepository rechargeRepository) {
+        this.billRepository = billRepository;
+        this.usageRepository = usageRepository;
+        this.transactionRepository = transactionRepository;
+        this.rechargeRepository = rechargeRepository;
         this.userRepository = userRepository;
         this.walletRepository = walletRepository;
     }
@@ -32,6 +48,7 @@ public class UserService {
      *
      * @param passwordHash null when an admin adds the user, who then sets a password through a link
      */
+    @Transactional
     public User createUser(String name, String email, String phoneNumber, String passwordHash) {
         email = email.trim().toLowerCase();
         phoneNumber = phoneNumber.trim();
@@ -41,7 +58,9 @@ public class UserService {
 
         User user = new User(name.trim(), email, phoneNumber);
         user.setPasswordHash(passwordHash);
-        return userRepository.save(user);
+        user = userRepository.save(user);
+        walletRepository.save(new Wallet(user, BigDecimal.ZERO, BigDecimal.ZERO));
+        return user;
     }
 
     /**
@@ -96,6 +115,7 @@ public class UserService {
      * 
      * @param userId the user ID to delete
      */
+    @Transactional
     public void deleteUser(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
@@ -103,6 +123,11 @@ public class UserService {
             throw new RuntimeException("Admin accounts cannot be deleted here");
         }
         
+        if (billRepository.existsByUserId(userId) || usageRepository.existsByUserId(userId)
+                || transactionRepository.existsByUserId(userId) || rechargeRepository.existsByUser_UserId(userId)) {
+            throw new IllegalStateException("This user has trips, bills or wallet payments, so they cannot be deleted.");
+        }
+
         // Delete associated wallet first to prevent foreign key constraint violations
         Optional<Wallet> wallet = walletRepository.findByUser_UserId(userId);
         wallet.ifPresent(walletRepository::delete);

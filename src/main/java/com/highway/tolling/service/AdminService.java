@@ -1,5 +1,6 @@
 package com.highway.tolling.service;
 
+import java.math.BigDecimal;
 import com.highway.tolling.model.Bill;
 import com.highway.tolling.model.BillStatus;
 import com.highway.tolling.model.Highway;
@@ -87,7 +88,7 @@ public class AdminService {
     public List<Wallet> getWalletsWithNegativeBalance() {
         List<Wallet> allWallets = walletRepository.findAll();
         return allWallets.stream()
-                .filter(wallet -> wallet.getBalance() < 0)
+                .filter(wallet -> wallet.getBalance().signum() < 0)
                 .collect(Collectors.toList());
     }
 
@@ -108,20 +109,20 @@ public class AdminService {
      * 
      * @return Total amount collected
      */
-    public double getTotalTollCollected() {
+    public BigDecimal getTotalTollCollected() {
         return billRepository.findByStatus(BillStatus.PAID).stream()
-                .mapToDouble(Bill::getTotalAmount)
-                .sum();
+                .map(Bill::getTotalAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**
      * Calculate total toll on bills that are not paid yet
      */
-    public double getTotalTollOutstanding() {
+    public BigDecimal getTotalTollOutstanding() {
         return billRepository.findAll().stream()
-                .filter(bill -> bill.getStatus() != BillStatus.PAID)
-                .mapToDouble(Bill::getTotalAmount)
-                .sum();
+                .filter(bill -> bill.getStatus() == BillStatus.PENDING || bill.getStatus() == BillStatus.OVERDUE)
+                .map(Bill::getTotalAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**
@@ -133,7 +134,7 @@ public class AdminService {
         long totalVehicles = vehicleRepository.count();
         long totalWallets = walletRepository.count();
         long totalBills = billRepository.count();
-        double totalTollCollected = getTotalTollCollected();
+        BigDecimal totalTollCollected = getTotalTollCollected();
         long walletsInDeficit = getWalletsInDeficit().size();
 
         return new AdminStats(
@@ -179,8 +180,8 @@ public class AdminService {
                 double distance = 5.0 + (random.nextDouble() * 45.0); // 5km to 50km
                 
                 HighwayUsage usage = new HighwayUsage(
-                    vehicle.getVehicleId(),
-                    highway.getHighwayId(),
+                    vehicle,
+                    highway,
                     entryTime,
                     highway.getStartLatitude(),
                     highway.getStartLongitude()
@@ -218,12 +219,12 @@ public class AdminService {
         private long totalVehicles;
         private long totalWallets;
         private long totalBills;
-        private double totalTollCollected;
-        private double totalTollOutstanding;
+        private BigDecimal totalTollCollected;
+        private BigDecimal totalTollOutstanding;
         private long walletsInDeficit;
 
         public AdminStats(long totalVehicles, long totalWallets, long totalBills,
-                double totalTollCollected, double totalTollOutstanding, long walletsInDeficit) {
+                BigDecimal totalTollCollected, BigDecimal totalTollOutstanding, long walletsInDeficit) {
             this.totalVehicles = totalVehicles;
             this.totalWallets = totalWallets;
             this.totalBills = totalBills;
@@ -245,11 +246,11 @@ public class AdminService {
             return totalBills;
         }
 
-        public double getTotalTollCollected() {
+        public BigDecimal getTotalTollCollected() {
             return totalTollCollected;
         }
 
-        public double getTotalTollOutstanding() {
+        public BigDecimal getTotalTollOutstanding() {
             return totalTollOutstanding;
         }
 

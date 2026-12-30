@@ -1,8 +1,8 @@
 package com.highway.tolling.service;
 
+import com.highway.tolling.model.WalletTransactionType;
 import com.highway.tolling.model.RechargeStatus;
 import com.highway.tolling.model.User;
-import com.highway.tolling.model.Wallet;
 import com.highway.tolling.model.WalletRechargeRequest;
 import com.highway.tolling.repository.WalletRechargeRequestRepository;
 import org.springframework.stereotype.Service;
@@ -12,7 +12,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 
 /**
  * Wallet Recharge Service
@@ -57,15 +56,8 @@ public class WalletRechargeService {
     @Transactional
     public void approve(Long requestId) {
         WalletRechargeRequest request = process(requestId, RechargeStatus.APPROVED);
-        User user = request.getUser();
-
-        Optional<Wallet> wallet = walletService.getWalletByUserId(user.getUserId());
-        if (wallet.isPresent()) {
-            walletService.addBalance(wallet.get().getWalletId(), request.getAmount());
-        } else {
-            // Registration does not create a wallet, so the first recharge may have to
-            walletService.createWallet(user, request.getAmount(), 0.0);
-        }
+        walletService.credit(request.getUser(), request.getAmount(), WalletTransactionType.RECHARGE,
+                "recharge-" + requestId);
     }
 
     @Transactional
@@ -75,11 +67,10 @@ public class WalletRechargeService {
 
     /** Adds money without a request. Returns the amount added. */
     @Transactional
-    public double topUp(Long userId, Object amount) {
-        double value = parseAmount(amount);
-        Wallet wallet = walletService.getWalletByUserId(userId)
-                .orElseThrow(() -> new NoSuchElementException("Wallet not found for user."));
-        walletService.addBalance(wallet.getWalletId(), value);
+    public BigDecimal topUp(Long userId, Object amount) {
+        BigDecimal value = parseAmount(amount);
+        User user = userService.getUserById(userId).orElseThrow(() -> new NoSuchElementException("User not found."));
+        walletService.credit(user, value, WalletTransactionType.TOP_UP, null);
         return value;
     }
 
@@ -94,7 +85,7 @@ public class WalletRechargeService {
     }
 
     /** The frontend sends the amount as a number or as text, so both are accepted. */
-    private static double parseAmount(Object raw) {
+    private static BigDecimal parseAmount(Object raw) {
         BigDecimal amount;
         try {
             amount = new BigDecimal(String.valueOf(raw).trim());
@@ -110,6 +101,6 @@ public class WalletRechargeService {
         if (amount.stripTrailingZeros().scale() > 2) {
             throw new IllegalArgumentException("Amount can have at most 2 decimal places.");
         }
-        return amount.doubleValue();
+        return amount.setScale(2);
     }
 }

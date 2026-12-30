@@ -1,5 +1,7 @@
 package com.highway.tolling.controller;
 
+import java.util.List;
+import com.highway.tolling.model.WalletTransaction;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.highway.tolling.model.Wallet;
 import com.highway.tolling.service.WalletService;
@@ -33,5 +35,15 @@ public class WalletController {
         return walletService.getWalletByUserId(userId)
                 .map(wallet -> new ResponseEntity<>(wallet, HttpStatus.OK))
                 .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
+    }
+
+    /**
+     * Get the latest 100 movements of a wallet, newest first
+     * GET /api/wallets/user/{userId}/transactions
+     */
+    @GetMapping("/user/{userId}/transactions")
+    @PreAuthorize("@access.isSelf(#userId)")
+    public List<WalletTransaction> getTransactions(@PathVariable Long userId) {
+        return walletService.getTransactions(userId);
     }
 }

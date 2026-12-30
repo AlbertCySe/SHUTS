@@ -1,4 +1,5 @@
 import React from 'react';
+import BillStatus, { isUnpaid } from './BillStatus';
 
 const BILLS_PER_PAGE = 6;
 
@@ -29,6 +30,8 @@ function BillsTable({ bills, vehicles, loading, onExportCSV, onPayBill }) {
                         <option value="All">All Status</option>
                         <option value="PAID">✅ Paid</option>
                         <option value="PENDING">⏳ Pending</option>
+                        <option value="OVERDUE">⚠️ Overdue</option>
+                        <option value="VOID">🚫 Cancelled</option>
                     </select>
                     {vehicles.length > 0 && (
                         <select value={vehicleFilter} onChange={changeFilter(setVehicleFilter)} style={selectStyle}>
@@ -65,7 +68,6 @@ function BillsTable({ bills, vehicles, loading, onExportCSV, onPayBill }) {
                                 </thead>
                                 <tbody>
                                     {pagedBills.map((bill, i) => {
-                                        const isPaid = bill.status === 'PAID';
                                         return (
                                             <tr key={bill.billId || i}>
                                                 <td><span className="admin-id-pill">#{(currentPage - 1) * BILLS_PER_PAGE + i + 1}</span></td>
@@ -79,19 +81,13 @@ function BillsTable({ bills, vehicles, loading, onExportCSV, onPayBill }) {
                                                 <td>{parseFloat(bill.totalDistance || 0).toFixed(2)} km</td>
                                                 <td style={{ fontWeight: 'bold', color: '#8e44ad' }}>₹{parseFloat(bill.totalAmount || 0).toFixed(2)}</td>
                                                 <td>
-                                                    <span style={{
-                                                        padding: '3px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 'bold',
-                                                        background: isPaid ? 'rgba(39,174,96,0.12)' : 'rgba(231,76,60,0.1)',
-                                                        color: isPaid ? '#27ae60' : '#e74c3c'
-                                                    }}>
-                                                        {isPaid ? '✅ Paid' : '⏳ Pending'}
-                                                    </span>
+                                                    <BillStatus status={bill.status} />
                                                 </td>
                                                 <td style={{ color: '#7f8c8d', fontSize: '13px' }}>
                                                     {bill.dueDate ? new Date(bill.dueDate).toLocaleDateString('en-IN') : 'N/A'}
                                                 </td>
                                                 <td>
-                                                    {!isPaid && (
+                                                    {isUnpaid(bill) && (
                                                         <button 
                                                             onClick={() => onPayBill && onPayBill(bill.billId)}
                                                             className="btn btn-primary"

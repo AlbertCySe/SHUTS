@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { getRequest } from '../services/api';
 import { getSession } from '../services/auth';
 import './AdminUsersStyles.css';
+import BillStatus, { totalBilled } from '../components/wallet/BillStatus';
 
 function TollHistory() {
     const session = getSession();
@@ -47,7 +48,7 @@ function TollHistory() {
         }
     };
 
-    const totalSpent = bills.reduce((sum, b) => sum + (b.totalAmount || 0), 0);
+    const totalSpent = totalBilled(bills);
 
     return (
         <div className="page admin-users-page">
@@ -146,13 +147,7 @@ function TollHistory() {
                                                     ₹{parseFloat(bill.totalAmount || 0).toFixed(2)}
                                                 </td>
                                                 <td>
-                                                    <span style={{
-                                                        padding: '3px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 'bold',
-                                                        background: bill.status === 'PAID' ? 'rgba(39,174,96,0.1)' : 'rgba(231,76,60,0.1)',
-                                                        color: bill.status === 'PAID' ? '#27ae60' : '#e74c3c'
-                                                    }}>
-                                                        {bill.status === 'PAID' ? '✅ Paid' : '⏳ Pending'}
-                                                    </span>
+                                                    <BillStatus status={bill.status} />
                                                 </td>
                                                 <td style={{ color: '#7f8c8d', fontSize: '13px' }}>
                                                     {bill.dueDate ? new Date(bill.dueDate).toLocaleDateString('en-IN') : 'N/A'}

@@ -87,7 +87,6 @@ Scenario 6 → Profile Update Request   (requires existing users from Scenario 1
 **Expected Results:**
 - The request status changes to `APPROVED`
 - The vehicle TN01TEST01 appears in the main vehicles list
-- A new wallet is automatically created for the user
 - A notification is created for the user in `user_notifications`
 - The user's notification bell shows a new unread badge
 
@@ -98,7 +97,7 @@ Scenario 6 → Profile Update Request   (requires existing users from Scenario 1
 1. Navigate to the User Dashboard for the test user
 2. Check the wallet balance section
 ```
-**Expected:** Wallet shows an initial seeded balance (e.g. ₹1000.00 or whatever the seeding amount is set to).
+**Expected:** The wallet exists since registration, with a balance of ₹0.00.
 
 ---
 
@@ -114,7 +113,7 @@ Scenario 6 → Profile Update Request   (requires existing users from Scenario 1
 | Check | Expected |
 |-------|---------|
 | Vehicle appears in list | ✅ After approval only |
-| Wallet created automatically | ✅ With initial balance |
+| Wallet created at registration | ✅ With ₹0.00 |
 | Notification delivered to user | ✅ With admin notes included |
 | Request status in DB | ✅ `APPROVED` |
 
@@ -184,7 +183,7 @@ Scenario 6 → Profile Update Request   (requires existing users from Scenario 1
 
 ## 🧪 Scenario 3: The Tolling & Billing Flow
 
-**What This Tests:** Wallet deduction in real-time, highway detection, distance accumulation, monthly billing.
+**What This Tests:** Toll adding up while driving, highway detection, distance accumulation, monthly billing.
 
 ### Pre-Conditions
 - Scenario 2 is running (GPS simulation active)
@@ -193,15 +192,14 @@ Scenario 6 → Profile Update Request   (requires existing users from Scenario 1
 
 ### Steps
 
-**Step 3.1 — Watch Real-Time Wallet Deduction**
+**Step 3.1 — Watch the Toll Add Up**
 ```
-1. Open the User Dashboard (http://localhost:3000)
-2. Navigate to the wallet/balance section for Test User
-3. Note the current balance
-4. Wait 30-60 seconds while the simulation is running
-5. Refresh the wallet display or wait for auto-refresh
+1. Log in as the test user and open the Dashboard
+2. Note this month's toll
+3. Wait 30-60 seconds while the simulation is running
+4. Refresh the page
 ```
-**Expected:** The wallet balance decreases as the simulated vehicle travels across the highway. The amount deducted corresponds to: distance × rate per km for CAR type on that highway.
+**Expected:** This month's toll goes up by distance × rate per km for the vehicle type. The wallet balance stays the same until the monthly bill is paid.
 
 ---
 
@@ -226,17 +224,13 @@ SELECT * FROM highway_usage WHERE vehicle_id = 1 ORDER BY entry_time DESC;
 
 **Step 3.4 — Trigger Monthly Bill Generation**
 
-> The monthly bill is normally generated automatically by the Spring Scheduler at month-end. For testing, you can either wait or trigger it manually.
+> Bills cover the previous month and are created on the 1st at 00:30. For testing, create last month's trips first.
 
 ```
-Option A — Wait for the scheduler to run (default: end of month)
-
-Option B — Reduce the scheduler interval temporarily in the service class
-and restart the backend to trigger an immediate bill generation.
-
-Option C — Call the billing trigger directly if an admin endpoint exists:
-POST http://localhost:8080/api/admin/generate-bills
-(confirm this endpoint exists via Antigravity Prompt #3)
+1. Log in as admin
+2. POST http://localhost:8080/api/admin/populate-usage   (sample trips for last month)
+3. Admin → Billing → Generate All (Consolidated)
+4. Click it again, then Generate All (Individual Vehicles): both must say "No new bills"
 ```
 **Expected:** After bill generation, a record appears in the `bills` table for the test user and vehicle, with the correct month, total distance, and total amount.
 
@@ -244,7 +238,7 @@ POST http://localhost:8080/api/admin/generate-bills
 
 | Check | Expected |
 |-------|---------|
-| Wallet balance decreasing | ✅ In real time while on highway |
+| This month's toll increasing | ✅ While on the highway |
 | `highway_usage` session records | ✅ Entry/exit tracked correctly |
 | `total_distance_km` accumulating | ✅ Via API and in DB |
 | Monthly bill generated | ✅ In `bills` table with correct amounts |

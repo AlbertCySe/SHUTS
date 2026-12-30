@@ -74,6 +74,7 @@
 | GET | `/api/wallets/user/{id}` | User | Get wallet balance |
 | POST | `/api/wallets/user/{id}/recharge-request` | User | Request top-up |
 | GET | `/api/wallets/user/{id}/recharge-requests` | User | Recharge history |
+| GET | `/api/wallets/user/{id}/transactions` | User | Wallet history |
 | GET | `/api/bills` | Admin | All bills |
 | GET | `/api/bills/user/{id}` | User | User's bills |
 | POST | `/api/bills/{id}/pay` | User | Pay bill from wallet |
@@ -84,7 +85,9 @@
 | GET | `/api/admin/stats` | Admin | System statistics |
 | GET | `/api/admin/vehicles` | Admin | Enriched vehicle list |
 | GET | `/api/admin/wallets/negative` | Admin | Deficit wallets |
-| GET | `/api/admin/bills/recent` | Admin | Recent 10 bills |
+| GET | `/api/admin/bills/recent` | Admin | Recent 20 bills |
+| GET | `/api/admin/bills/duplicates` | Admin | Unpaid bills that repeat another bill |
+| POST | `/api/admin/bills/{id}/void` | Admin | Cancel a duplicate bill |
 | POST | `/api/admin/seed-wallets` | Admin | Seed wallets |
 | POST | `/api/admin/populate-usage` | Admin | Seed test data |
 | POST | `/api/admin/generate-bills` | Admin | Trigger monthly bills |
@@ -211,7 +214,7 @@ Request:  { "name": "Updated Name", "phoneNumber": "9999999999" }
 
 ### DELETE `/api/users/{userId}` — Delete User
 **Success (204):** Empty body.
-**Errors:** `404` — empty body.
+**Errors:** `404` — empty body. `400 { "success": false, "message": "..." }` if the user has trips, bills or wallet payments. Highways with recorded trips are refused the same way.
 
 ---
 
@@ -531,6 +534,16 @@ Request: { "amount": 500.0 }
 
 ---
 
+### GET `/api/wallets/user/{userId}/transactions` — Wallet History
+**Success (200):** the latest 100 movements, newest first. The balance is always the sum of all movements.
+```json
+[{ "id": 7, "userId": 1, "amount": -362.75, "balanceAfter": 3088.0,
+   "type": "BILL", "reference": "bill-1", "createdAt": "2026-04-02T01:00:00" }]
+```
+`type` is `OPENING` (balance before history began), `RECHARGE`, `TOP_UP`, `BILL` or `SAMPLE` (from seed-wallets).
+
+---
+
 ## 11. Bills — `/api/bills`
 
 ### GET `/api/bills` — All Bills (Admin/Diagnostic)
@@ -562,6 +575,13 @@ Request: { "amount": 500.0 }
 | 404 | `{ "success": false, "message": "Bill not found." }` |
 | 400 | `{ "success": false, "message": "Bill is already paid." }` |
 | 400 | `{ "success": false, "message": "Insufficient wallet balance." }` |
+| 400 | `{ "success": false, "message": "This bill was cancelled." }` |
+| 400 | `{ "success": false, "message": "This bill repeats trips from another bill. An admin has to check it first." }` |
+
+`status` is `PENDING`, `PAID`, `OVERDUE` (past its due date, can still be paid) or `VOID` (cancelled duplicate).
+
+### GET `/api/admin/bills/duplicates` and POST `/api/admin/bills/{billId}/void`
+Lists unpaid bills whose trips are already on another bill, and cancels one. Any other bill is refused with `400`.
 
 ---
 
@@ -654,13 +674,13 @@ Success (200): { "success": true, "message": "18 bills created for last month.",
 ---
 
 ### POST `/api/admin/generate-bill/user/{userId}`
-**Success (200):** `{ "success": true, "message": "Bill generated for User 1", "billId": 42 }`
+**Success (200):** `{ "success": true, "message": "Bill generated successfully for User 1", "billId": 42 }`
 **Nothing to bill (200):** `{ "success": false, "message": "No bill created for User 1: no usage last month, or already billed." }`
 
 ---
 
 ### POST `/api/admin/generate-bill/vehicle/{vehicleId}`
-**Success (200):** `{ "success": true, "message": "Bill generated for Vehicle 5", "billId": 43 }`
+**Success (200):** `{ "success": true, "message": "Bill generated successfully for Vehicle 5", "billId": 43 }`
 **Nothing to bill (200):** `{ "success": false, "message": "No bill created for Vehicle 5: no usage last month, or already billed." }`
 
 ---
@@ -700,8 +720,8 @@ Success (200): { "success": true, "message": "18 bills created for last month.",
 ### POST `/api/admin/wallets/user/{userId}/topup` — Manual Top-Up
 ```json
 Request:  { "amount": 1000.0 }
-Success:  { "success": true, "message": "₹1000.0 added to user wallet successfully." }
-Errors:   404 { "success": false, "message": "Wallet not found for user." }
+Success:  { "success": true, "message": "₹1000.00 added to user wallet successfully." }
+Errors:   404 { "success": false, "message": "User not found." }
           400 for the same invalid amounts as a recharge request
 ```
 

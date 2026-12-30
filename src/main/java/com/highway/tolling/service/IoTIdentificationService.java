@@ -79,7 +79,7 @@ public class IoTIdentificationService {
                 locationTracking.setHighwayId(currentHighway.getHighwayId());
                 highwayUsageService.createHighwaySession(
                         request.getVehicleId(),
-                        currentHighway.getHighwayId(),
+                        currentHighway,
                         timestamp,
                         normalizedLatitude,
                         normalizedLongitude);

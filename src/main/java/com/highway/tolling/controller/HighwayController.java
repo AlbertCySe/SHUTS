@@ -1,5 +1,6 @@
 package com.highway.tolling.controller;
 
+import java.util.Map;
 import com.highway.tolling.model.Highway;
 import com.highway.tolling.service.HighwayService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,10 +90,12 @@ public class HighwayController {
      * DELETE /api/highways/{highwayId}
      */
     @DeleteMapping("/{highwayId}")
-    public ResponseEntity<Void> deleteHighway(@PathVariable Long highwayId) {
+    public ResponseEntity<?> deleteHighway(@PathVariable Long highwayId) {
         try {
             highwayService.deleteHighway(highwayId);
             return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
         } catch (RuntimeException e) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }

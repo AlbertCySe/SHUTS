@@ -172,11 +172,11 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 |-------|------|-------------|
 | `walletId` | Long (PK) | Auto-generated |
 | `user` | FK → User | One wallet per user |
-| `balance` | Double | Current balance in ₹ |
-| `minimumBalance` | Double | Threshold — wallet enters deficit if below this |
+| `balance` | BigDecimal | Current balance in ₹ |
+| `minimumBalance` | BigDecimal | Threshold — wallet enters deficit if below this |
 
 - **Key methods:** `isInDeficit()` — returns true if `balance < minimumBalance`. `getAvailableBalance()` — returns spendable amount.
-- **Design note:** The system allows negative balances (deficit mode) — vehicles can continue using highways even if the wallet dips below minimum. The deficit is recovered during monthly billing.
+- **Design note:** Tolls are collected with the monthly bill, not while driving. Paying is refused if the balance is too low. Every change is recorded in `WalletTransaction` (table `wallet_transactions`).
 
 ---
 
@@ -235,7 +235,8 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `distanceTravelled` | Double | Cumulative km for this session |
 | `sessionClosed` | Boolean | False = vehicle still on highway |
 
-- **Used by:** `HighwayUsageService`, `HighwayStateProcessor`, `BillDeductionScheduler`, `MonthlyBillingScheduler`
+- Also stores `userId`, `ratePerKm` (both from when the trip began) and `billId` (the bill that charged it).
+- **Used by:** `HighwayUsageService`, `HighwayStateProcessor`, `BillService`
 
 ---
 
@@ -266,16 +267,16 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `userId` | Long (FK) | Which user |
 | `vehicleId` | Long (nullable FK) | Which vehicle (null = consolidated user-level bill) |
 | `totalDistance` | Double | Total km driven on highways that month |
-| `totalAmount` | Double | Total toll amount for the month |
+| `totalAmount` | BigDecimal | Total toll amount for the month |
 | `billMonth` | String | Format: `YYYY-MM` (e.g. `2026-04`) |
 | `dueDate` | LocalDate | When payment is due |
-| `status` | Enum (BillStatus) | `PENDING`, `PAID`, or `OVERDUE` |
+| `status` | Enum (BillStatus) | `PENDING`, `PAID`, `OVERDUE` or `VOID` |
 | `createdAt` | LocalDateTime | When the bill was generated |
 
 ---
 
 ### `model/BillStatus.java` — Enum
-- **Values:** `PENDING`, `PAID`, `OVERDUE`
+- **Values:** `PENDING`, `PAID`, `OVERDUE`, `VOID` (cancelled duplicate)
 - **Used by:** `Bill`, `BillDeductionScheduler`
 
 ---
@@ -469,15 +470,15 @@ Services contain all business logic. Controllers call services; services use rep
 
 ### `HighwayUsageService.java`
 - **Purpose:** Manages highway trip sessions — creates them on vehicle entry, accumulates distance during the trip, and closes them on exit. Also provides monthly aggregation queries for billing.
-- **Methods:** `createHighwaySession()`, `getActiveSession(vehicleId, highwayId)`, `addDistanceToSession()`, `closeSession()`, `getMonthlyDistanceForUser()`, `getMonthlyDistanceForVehicle()`, `getDistinctVehicleIdsWithUsage()`
-- **Used by:** `HighwayStateProcessor`, `IoTIdentificationService`, `MonthlyBillingScheduler`, `BillDeductionScheduler`
+- **Methods:** `createHighwaySession()`, `getActiveSession(vehicleId)`, `addDistanceToSession()` (starts a new trip at month end, after a sale or once billed), `closeSession()`, `getMonthlyUsageForUser()`
+- **Used by:** `HighwayStateProcessor`, `IoTIdentificationService`, `HighwayUsageAggregationService`
 
 ---
 
 ### `HighwayUsageAggregationService.java`
-- **Purpose:** Calculates the total monetary toll owed for a specific vehicle or user for a given billing month. Does this by looking up the highway-specific rate for the vehicle's type and multiplying by the distance driven on that highway.
-- **Methods:** `calculateTollForMonth(vehicleId, month)`, `calculateTotalUserTollForMonth(userId, month)`
-- **Used by:** `MonthlyBillingScheduler`
+- **Purpose:** Usage summary of a vehicle, and a user's toll for the current month so far.
+- **Methods:** `getVehicleUsageSummary(vehicleId)`, `getCurrentMonthToll(userId)`
+- **Used by:** `HighwayUsageController`
 
 ---
 
@@ -498,16 +499,16 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `WalletService.java`
-- **Purpose:** All wallet money operations. The service allows negative balances (deficit mode) by design — this means vehicles can continue using highways even if the wallet goes below minimum. The inner class `WalletDeductionResult` carries before/after state of each deduction for audit purposes.
-- **Methods:** `createWallet()`, `getWalletById()`, `getWalletByUserId()`, `addBalance(userId, amount)`, `deductToll(userId, amount)`, `isWalletInDeficit(userId)`, `getDeficitAmount(userId)`, `seedWallets()` (bulk wallet creation for all users)
-- **Used by:** `AdminController`, `WalletController`, `BillDeductionScheduler`, `HighwayUsageService`
+- **Purpose:** The only class that changes a balance. Each change locks the wallet and writes a `WalletTransaction`.
+- **Methods:** `getWalletByUserId()`, `getTransactions(userId)`, `credit(...)` (creates the wallet if needed), `debit(...)` (false if the balance is too low), `seedWallets()`
+- **Used by:** `BillService`, `WalletRechargeService`, `AdminController`, `WalletController`
 
 ---
 
 ### `BillService.java`
-- **Purpose:** Creates and retrieves bill records. Supports both user-level consolidated bills and per-vehicle bills.
-- **Methods:** `createBill(userId, month, distance, amount)` (consolidated), `createBill(vehicleId, month, distance, amount)` (per-vehicle), `getBillByUserAndMonth()`, `getBillByVehicleAndMonth()`, `getBillsByUser(userId)`
-- **Used by:** `MonthlyBillingScheduler`, `BillController`
+- **Purpose:** Creates bills from trips that are not billed yet, takes payments, marks late bills overdue and cancels old duplicates.
+- **Methods:** `billUser()`, `billVehicle()`, `pay()`, `autoDeduct()`, `markOverdue()`, `getDuplicates()`, `voidDuplicate()`
+- **Used by:** `MonthlyBillingScheduler`, `BillDeductionScheduler`, `BillController`
 
 ---
 
@@ -552,23 +553,23 @@ Services contain all business logic. Controllers call services; services use rep
 ## 🔵 SECTION 6: Core Backend — Schedulers
 
 ### `scheduler/MonthlyBillingScheduler.java`
-- **Purpose:** Automatically runs on the 1st of every month at midnight. Generates one consolidated bill per user for the previous month based on total distance × highway rates. Sends an email notification. Also exposes manual trigger endpoints for admin use.
-- **Schedule:** `@Scheduled(cron = "0 0 0 1 * ?")` — midnight on the 1st of every month
+- **Purpose:** Automatically runs on the 1st of every month at 00:30. Generates one consolidated bill per user for the previous month from the trips not billed yet. Sends an email notification. Also exposes manual trigger endpoints for admin use.
+- **Schedule:** `@Scheduled(cron = "0 30 0 1 * ?")`
 - **Methods:**
   - `generateMonthlyBills()` — the scheduled main method
   - `generateBillForUser(userId, month)` — single user bill
-  - `generateBillForVehicle(vehicleId, month)` — single vehicle bill
-  - `generateBillsForAllVehicles(month)` — all vehicles
-  - `triggerBillGeneration()` — admin manual trigger
+  - `generateBillsForVehicle(vehicleId, month)` — single vehicle, one bill per owner
+  - `generateBillsForAllVehicles()` — all vehicles
+  - `generateBillsForAllUsers()` — admin manual trigger
 - **Used by:** `AdminController` (for manual triggers)
 - **If deleted:** Monthly bills are never generated automatically.
 
 ---
 
 ### `scheduler/BillDeductionScheduler.java`
-- **Purpose:** Runs daily. Scans for all `PENDING` bills whose `dueDate` has passed. For each overdue bill, it deducts the amount from the user's wallet via `WalletService` and updates the bill status to `PAID` (if successful) or `OVERDUE` (if wallet insufficient).
-- **Schedule:** Daily (exact cron expression to confirm via Antigravity Prompt #2)
-- **Methods:** `processDueBills()` — the scheduled main method
+- **Purpose:** Tries once to pay bills older than 24 hours from the wallet, and marks bills past their due date as `OVERDUE`.
+- **Schedule:** Hourly, starting one minute after the backend
+- **Methods:** `processDelayedAutoDeductions()`
 - **If deleted:** Overdue bills are never collected — users can accumulate indefinitely unpaid tolls.
 
 ---
@@ -700,14 +701,15 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `controller/BillController.java`
-- **Purpose:** Returns bills for a user or vehicle.
+- **Purpose:** Lists and pays bills, and cancels old duplicates.
 - **Endpoints:**
 
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/bills/user/{userId}` | All bills for a user |
-| `GET` | `/api/bills/vehicle/{vehicleId}` | Bills for a vehicle |
-| `GET` | `/api/bills/{billId}` | Single bill detail |
+| `POST` | `/api/bills/{billId}/pay` | Pay from the wallet |
+| `GET` | `/api/admin/bills/duplicates` | Unpaid bills that repeat another bill |
+| `POST` | `/api/admin/bills/{billId}/void` | Cancel one of those |
 
 ---
 
@@ -1113,7 +1115,6 @@ Main Backend (Port 8080)
       ├── HighwayStateProcessor.processHighwayDetectionAndDistance()
       │     ├── ENTRY  → HighwayUsageService.createHighwaySession()
       │     ├── SAME   → HighwayUsageService.addDistanceToSession()
-      │     │             └── WalletService.deductToll()
       │     ├── EXIT   → HighwayUsageService.closeSession()
       │     └── SWITCH → closeSession() + createHighwaySession()
       ├── LocationTrackingService.saveLocation()

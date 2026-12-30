@@ -2,7 +2,6 @@ package com.highway.tolling;
 
 import com.highway.tolling.model.*;
 import com.highway.tolling.scheduler.MonthlyBillingScheduler;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -61,14 +60,14 @@ class TripToPaymentTest extends ApiTest {
         wallet(asha, 100);
         YearMonth month = drive(car("TEST-1", asha));
 
-        Bill bill = billing.generateBillForUser(asha.getUserId(), month);
+        Bill bill = billing.generateBillForUser(asha.getUserId(), month).orElseThrow();
         double expected = 2 * KM_PER_PING * 2.0;
-        assertThat(bill.getTotalAmount()).isCloseTo(expected, within(0.02));
+        assertThat(bill.getTotalAmount().doubleValue()).isCloseTo(expected, within(0.02));
 
         mvc.perform(post("/api/bills/{id}/pay", bill.getBillId())).andExpect(status().isOk());
 
         assertThat(bills.findById(bill.getBillId()).orElseThrow().getStatus()).isEqualTo(BillStatus.PAID);
-        assertThat(wallets.findByUser_UserId(asha.getUserId()).orElseThrow().getBalance())
+        assertThat(wallets.findByUser_UserId(asha.getUserId()).orElseThrow().getBalance().doubleValue())
                 .isCloseTo(100 - expected, within(0.02));
 
         mvc.perform(post("/api/bills/{id}/pay", bill.getBillId())).andExpect(status().isBadRequest());
@@ -79,16 +78,15 @@ class TripToPaymentTest extends ApiTest {
         highway();
         User asha = user("Asha");
         wallet(asha, 1);
-        Bill bill = billing.generateBillForUser(asha.getUserId(), drive(car("TEST-1", asha)));
+        Bill bill = billing.generateBillForUser(asha.getUserId(), drive(car("TEST-1", asha))).orElseThrow();
 
         mvc.perform(post("/api/bills/{id}/pay", bill.getBillId())).andExpect(status().isBadRequest());
 
         assertThat(bills.findById(bill.getBillId()).orElseThrow().getStatus()).isEqualTo(BillStatus.PENDING);
-        assertThat(wallets.findByUser_UserId(asha.getUserId()).orElseThrow().getBalance()).isEqualTo(1);
+        assertThat(wallets.findByUser_UserId(asha.getUserId()).orElseThrow().getBalance()).isEqualByComparingTo("1");
     }
 
     @Test
-    @Tag("known-defect") // MON-2
     void sameTripIsNotBilledTwice() throws Exception {
         highway();
         User asha = user("Asha");
@@ -96,7 +94,7 @@ class TripToPaymentTest extends ApiTest {
         YearMonth month = drive(car);
 
         billing.generateBillForUser(asha.getUserId(), month);
-        billing.generateBillForVehicle(car.getVehicleId(), month);
+        billing.generateBillsForVehicle(car.getVehicleId(), month);
 
         assertThat(bills.findAll()).hasSize(1);
     }

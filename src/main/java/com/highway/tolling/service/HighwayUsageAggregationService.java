@@ -1,10 +1,6 @@
 package com.highway.tolling.service;
 
-import com.highway.tolling.model.Highway;
 import com.highway.tolling.model.HighwayUsage;
-import com.highway.tolling.model.Vehicle;
-import com.highway.tolling.model.VehicleType;
-import com.highway.tolling.repository.VehicleRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -22,15 +18,12 @@ public class HighwayUsageAggregationService {
 
     private final HighwayUsageService highwayUsageService;
     private final HighwayService highwayService;
-    private final VehicleRepository vehicleRepository;
 
     @Autowired
     public HighwayUsageAggregationService(HighwayUsageService highwayUsageService,
-            HighwayService highwayService,
-            VehicleRepository vehicleRepository) {
+            HighwayService highwayService) {
         this.highwayUsageService = highwayUsageService;
         this.highwayService = highwayService;
-        this.vehicleRepository = vehicleRepository;
     }
 
     /**
@@ -54,60 +47,15 @@ public class HighwayUsageAggregationService {
     }
 
     /**
-     * Calculate total toll for a single vehicle in a specific month using highway-specific rates.
-     */
-    public double calculateTollForMonth(Long vehicleId, YearMonth month) {
-        List<HighwayUsage> usageRecords = highwayUsageService.getVehicleHighwayUsage(vehicleId);
-        Vehicle vehicle = vehicleRepository.findById(vehicleId).orElse(null);
-        if (vehicle == null) return 0.0;
-
-        double totalToll = 0.0;
-        for (HighwayUsage usage : usageRecords) {
-            if (usage.getEntryTimestamp() != null &&
-                    YearMonth.from(usage.getEntryTimestamp()).equals(month)) {
-                Highway highway = highwayService.getHighwayById(usage.getHighwayId()).orElse(null);
-                if (highway != null) {
-                    double rate = getRateForVehicleType(highway, vehicle.getVehicleType());
-                    totalToll += usage.getDistanceTraveled() * rate;
-                }
-            }
-        }
-        return totalToll;
-    }
-
-    /**
-     * Calculate total consolidated toll for all vehicles of a user for a specific month.
-     */
-    public double calculateTotalUserTollForMonth(Long userId, YearMonth month) {
-        List<Vehicle> vehicles = vehicleRepository.findByUser_UserId(userId);
-        double totalToll = 0.0;
-        for (Vehicle vehicle : vehicles) {
-            totalToll += calculateTollForMonth(vehicle.getVehicleId(), month);
-        }
-        return totalToll;
-    }
-
-    /**
-     * Toll and distance for a user so far this month. Bills exist only for past months,
-     * so this is worked out from usage.
+     * This month's trips so far. They are billed next month.
      */
     public Map<String, Object> getCurrentMonthToll(Long userId) {
         YearMonth month = YearMonth.now();
+        List<HighwayUsage> trips = highwayUsageService.getMonthlyUsageForUser(userId, month);
         return Map.of(
                 "month", month.toString(),
-                "totalDistance", highwayUsageService.getMonthlyDistanceForUser(userId, month),
-                "totalAmount", calculateTotalUserTollForMonth(userId, month));
-    }
-
-    private double getRateForVehicleType(Highway highway, VehicleType type) {
-        if (type == null) return highway.getRatePerKmForCar();
-        switch (type) {
-            case CAR:  return highway.getRatePerKmForCar();
-            case BIKE: return highway.getRatePerKmForBike();
-            case TRUCK:
-            case BUS:  return highway.getRatePerKmForTruck();
-            default:   return highway.getRatePerKmForCar();
-        }
+                "totalDistance", trips.stream().mapToDouble(HighwayUsage::getDistanceTraveled).sum(),
+                "totalAmount", BillService.totalToll(trips));
     }
 
     /**

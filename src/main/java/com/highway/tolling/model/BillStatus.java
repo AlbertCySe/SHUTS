@@ -7,5 +7,7 @@ package com.highway.tolling.model;
 public enum BillStatus {
     PENDING,
     PAID,
-    OVERDUE
+    OVERDUE,
+    /** Cancelled by an admin because it repeated another bill */
+    VOID
 }

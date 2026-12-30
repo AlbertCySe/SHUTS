@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -82,7 +83,7 @@ public class WalletRechargeController {
      */
     @PostMapping("/admin/wallets/user/{userId}/topup")
     public Map<String, Object> topUp(@PathVariable Long userId, @RequestBody Map<String, Object> payload) {
-        double amount = rechargeService.topUp(userId, payload.get("amount"));
+        BigDecimal amount = rechargeService.topUp(userId, payload.get("amount"));
         return Map.of("success", true, "message", "₹" + amount + " added to user wallet successfully.");
     }
 

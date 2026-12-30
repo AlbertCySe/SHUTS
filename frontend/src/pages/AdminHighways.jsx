@@ -102,7 +102,7 @@ function AdminHighways() {
             await deleteRequest(`/highways/${id}`);
             setHighways(highways.filter(h => h.highwayId !== id));
         } catch (err) {
-            alert('Failed to delete highway. Active vehicle logs might still be referencing it.');
+            alert(err.response?.data?.message || 'Failed to delete highway. Please try again.');
         }
     };
 

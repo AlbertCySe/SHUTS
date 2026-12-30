@@ -53,7 +53,7 @@ public class HighwayStateProcessor {
 
         if (currentHighway != null && previousHighway != null
                 && currentHighway.getHighwayId().equals(previousHighway.getHighwayId())) {
-            handleSameHighway(currentLocation, currentHighway, distance, isValidDistance);
+            handleSameHighway(currentLocation, previousLocation, currentHighway, timestamp, distance, isValidDistance);
         } else if (currentHighway != null && previousHighway == null) {
             handleHighwayEntry(currentLocation, currentHighway, timestamp);
         } else if (currentHighway == null && previousHighway != null) {
@@ -66,15 +66,16 @@ public class HighwayStateProcessor {
         }
     }
 
-    private void handleSameHighway(LocationTracking currentLocation, Highway highway,
-            double distance, boolean isValidDistance) {
+    private void handleSameHighway(LocationTracking currentLocation, LocationTracking previousLocation,
+            Highway highway, LocalDateTime timestamp, double distance, boolean isValidDistance) {
         currentLocation.setIsOnHighway(true);
         currentLocation.setHighwayId(highway.getHighwayId());
 
         if (isValidDistance) {
             Optional<HighwayUsage> activeSession = highwayUsageService
                     .getActiveSession(currentLocation.getVehicleId());
-            activeSession.ifPresent(session -> highwayUsageService.addDistanceToSession(session, distance));
+            activeSession.ifPresent(session -> highwayUsageService.addDistanceToSession(
+                    session, highway, previousLocation, timestamp, distance));
         }
     }
 
@@ -85,7 +86,7 @@ public class HighwayStateProcessor {
 
         highwayUsageService.createHighwaySession(
                 currentLocation.getVehicleId(),
-                highway.getHighwayId(),
+                highway,
                 timestamp,
                 currentLocation.getLatitude(),
                 currentLocation.getLongitude());
@@ -118,7 +119,7 @@ public class HighwayStateProcessor {
         currentLocation.setHighwayId(currentHighway.getHighwayId());
         highwayUsageService.createHighwaySession(
                 currentLocation.getVehicleId(),
-                currentHighway.getHighwayId(),
+                currentHighway,
                 timestamp,
                 currentLocation.getLatitude(),
                 currentLocation.getLongitude());

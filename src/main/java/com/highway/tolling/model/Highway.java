@@ -1,5 +1,6 @@
 package com.highway.tolling.model;
 
+import java.math.BigDecimal;
 import jakarta.persistence.*;
 
 /**
@@ -141,5 +142,14 @@ public class Highway {
                 ", ratePerKmForBike=" + ratePerKmForBike +
                 ", ratePerKmForTruck=" + ratePerKmForTruck +
                 '}';
+    }
+
+    /** Buses pay the truck rate. */
+    public BigDecimal rateFor(VehicleType type) {
+        return BigDecimal.valueOf(switch (type) {
+            case CAR -> ratePerKmForCar;
+            case BIKE -> ratePerKmForBike;
+            case TRUCK, BUS -> ratePerKmForTruck;
+        });
     }
 }

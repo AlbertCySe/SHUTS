@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { getRequest, postRequest } from '../services/api';
 import { getSession } from '../services/auth';
 import WalletCard from '../components/wallet/WalletCard';
+import WalletHistory from '../components/wallet/WalletHistory';
 import BillsTable from '../components/wallet/BillsTable';
 import './AdminUsersStyles.css';
 
@@ -18,6 +19,7 @@ function WalletBills() {
 
     // Data state
     const [bills, setBills] = useState([]);
+    const [transactions, setTransactions] = useState([]);
     const [vehicles, setVehicles] = useState([]);
     const [billsLoading, setBillsLoading] = useState(true);
 
@@ -26,14 +28,16 @@ function WalletBills() {
     const fetchAll = async () => {
         setWalletLoading(true);
         setBillsLoading(true);
-        const [walletData, billData, vehicleData] = await Promise.all([
+        const [walletData, billData, vehicleData, history] = await Promise.all([
             getRequest(`/wallets/user/${userId}`).catch(e => e.response?.status === 404 ? { balance: 0, notInitialized: true } : null),
             getRequest(`/bills/user/${userId}`).catch(() => []),
             getRequest(`/users/${userId}/vehicles`).catch(() => []),
+            getRequest(`/wallets/user/${userId}/transactions`).catch(() => null),
         ]);
         setWallet(walletData);
         setBills(Array.isArray(billData) ? billData : []);
         setVehicles(Array.isArray(vehicleData) ? vehicleData : []);
+        setTransactions(history);
         setWalletLoading(false);
         setBillsLoading(false);
     };
@@ -106,6 +110,8 @@ function WalletBills() {
                     }
                 }}
             />
+
+            {!walletLoading && <WalletHistory transactions={transactions} />}
         </div>
     );
 }

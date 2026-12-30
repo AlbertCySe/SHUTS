@@ -345,6 +345,8 @@ Restart the simulator after ensuring vehicles are approved — it re-syncs on bo
 
 ## Issue 13: Wallet Not Deducting
 
+Tolls are not taken while driving. They are added up on the user dashboard and leave the wallet when the monthly bill is paid. If the dashboard toll stays at 0:
+
 **Fix A — Vehicle not crossing a highway boundary:**
 ```sql
 SELECT is_on_highway, COUNT(*) FROM location_tracking
@@ -448,21 +450,9 @@ SELECT * FROM user_notifications ORDER BY created_at DESC LIMIT 5;
 
 **Symptom:** A user has two bills for the same month.
 
-**Root cause:** This was a known bug during development — the scheduler could generate duplicate bills if triggered multiple times in the same month.
+This can be correct: one bill can cover all vehicles while another covers a trip added later. A trip is never on two bills.
 
-**Fix (already implemented in code):** The `MonthlyBillingScheduler` now calls `getBillByVehicleAndMonth()` before generating. If a bill for the same vehicle + same `billMonth` (e.g. `"2026-04"`) already exists, generation is skipped. The `auto_deduct_attempted` flag also prevents the `BillDeductionScheduler` from deducting the same bill twice.
-
-**If you see duplicates in your database:**
-```sql
--- Find duplicates:
-SELECT user_id, bill_month, COUNT(*) as count
-FROM bills
-GROUP BY user_id, bill_month
-HAVING count > 1;
-
--- Delete the duplicate (keep the lower bill_id):
-DELETE FROM bills WHERE bill_id = <higher_duplicate_id>;
-```
+Older versions did create real duplicates. Those are listed under **Admin → Billing → Duplicate Bills**, are never deducted, and can be cancelled there. Do not delete bills with SQL: their trips would keep pointing at the missing bill and never be charged.
 
 ---
 

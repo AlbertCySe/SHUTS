@@ -1,5 +1,6 @@
 package com.highway.tolling.model;
 
+import java.math.BigDecimal;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -9,7 +10,10 @@ import java.time.LocalDateTime;
  * Records entry/exit points and accumulated distance
  */
 @Entity
-@Table(name = "highway_usage")
+@Table(name = "highway_usage", indexes = {
+        @Index(name = "idx_usage_user", columnList = "userId, entryTimestamp"),
+        @Index(name = "idx_usage_vehicle", columnList = "vehicleId, entryTimestamp"),
+        @Index(name = "idx_usage_bill", columnList = "billId") })
 public class HighwayUsage {
 
     @Id
@@ -43,15 +47,29 @@ public class HighwayUsage {
     @Column
     private Double exitLongitude;
 
+    /** Who owned the vehicle at the time, and so who pays. */
+    @Column
+    private Long userId;
+
+    /** Price when the trip began. Later price changes do not affect it. */
+    @Column(precision = 10, scale = 4)
+    private BigDecimal ratePerKm;
+
+    /** The bill that charged this trip. Set only by the claim queries, so saving a trip cannot undo it. */
+    @Column(updatable = false)
+    private Long billId;
+
     // Constructors
     public HighwayUsage() {
         this.distanceTraveled = 0.0;
     }
 
-    public HighwayUsage(Long vehicleId, Long highwayId, LocalDateTime entryTimestamp,
+    public HighwayUsage(Vehicle vehicle, Highway highway, LocalDateTime entryTimestamp,
             Double entryLatitude, Double entryLongitude) {
-        this.vehicleId = vehicleId;
-        this.highwayId = highwayId;
+        this.vehicleId = vehicle.getVehicleId();
+        this.userId = vehicle.getOwnerId();
+        this.highwayId = highway.getHighwayId();
+        this.ratePerKm = highway.rateFor(vehicle.getVehicleType());
         this.entryTimestamp = entryTimestamp;
         this.entryLatitude = entryLatitude;
         this.entryLongitude = entryLongitude;
@@ -149,8 +167,21 @@ public class HighwayUsage {
     /**
      * Add distance to the current session
      */
-    public void addDistance(Double distance) {
-        this.distanceTraveled += distance;
+    public Long getUserId() {
+        return userId;
+    }
+
+    public BigDecimal getRatePerKm() {
+        return ratePerKm;
+    }
+
+    public Long getBillId() {
+        return billId;
+    }
+
+    /** Not rounded. Round the total of a bill, not each trip. */
+    public BigDecimal toll() {
+        return ratePerKm == null ? BigDecimal.ZERO : ratePerKm.multiply(BigDecimal.valueOf(distanceTraveled));
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.highway.tolling.model;
 
+import java.math.BigDecimal;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -19,8 +20,8 @@ public class WalletRechargeRequest {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Column(nullable = false)
-    private Double amount;
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal amount;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -37,7 +38,7 @@ public class WalletRechargeRequest {
     public WalletRechargeRequest() {
     }
 
-    public WalletRechargeRequest(User user, Double amount, String upiReference) {
+    public WalletRechargeRequest(User user, BigDecimal amount, String upiReference) {
         this.user = user;
         this.amount = amount;
         this.upiReference = upiReference;
@@ -61,11 +62,11 @@ public class WalletRechargeRequest {
         this.user = user;
     }
 
-    public Double getAmount() {
+    public BigDecimal getAmount() {
         return amount;
     }
 
-    public void setAmount(Double amount) {
+    public void setAmount(BigDecimal amount) {
         this.amount = amount;
     }
 

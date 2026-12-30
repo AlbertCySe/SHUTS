@@ -106,7 +106,7 @@ class AccessTest extends ApiTest {
 
     @Test
     void usersGet403OnEverythingThatIsNotTheirs() throws Exception {
-        Bill bill = bills.save(new Bill(ben.getUserId(), 10.0, 20.0, "2026-11", LocalDate.now()));
+        Bill bill = bills.save(new Bill(ben.getUserId(), 10.0, new java.math.BigDecimal("20.00"), "2026-11", LocalDate.now()));
         UserNotification note = notifications.save(new UserNotification(ben.getUserId(), "Hi", "Private"));
         MockHttpSession session = login("asha");
 
@@ -132,7 +132,7 @@ class AccessTest extends ApiTest {
         long id = ben.getUserId();
         long car = bensCar.getVehicleId();
         for (String url : List.of("/api/users/" + id, "/api/users/" + id + "/vehicles", "/api/wallets/user/" + id,
-                "/api/wallets/user/" + id + "/recharge-requests", "/api/bills/user/" + id,
+                "/api/wallets/user/" + id + "/recharge-requests", "/api/wallets/user/" + id + "/transactions", "/api/bills/user/" + id,
                 "/api/highway-usage/user/" + id + "/current-month", "/api/highway-usage/summary/" + car,
                 "/api/locations/vehicle/" + car + "/history", "/api/notifications/user/" + id,
                 "/api/notifications/user/" + id + "/unread-count", "/api/profile-requests/user/" + id,

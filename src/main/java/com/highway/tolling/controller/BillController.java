@@ -1,88 +1,78 @@
 package com.highway.tolling.controller;
 
-import org.springframework.security.access.prepost.PreAuthorize;
 import com.highway.tolling.model.Bill;
 import com.highway.tolling.repository.BillRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.highway.tolling.service.BillService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
 
 /**
  * Bill Controller
- * Provides endpoints for bill retrieval
+ * Handles bill lookup, payment and duplicates
  */
 @RestController
-@RequestMapping("/api/bills")
+@RequestMapping("/api")
 public class BillController {
 
     private final BillRepository billRepository;
-    private final com.highway.tolling.service.BillService billService;
-    private final com.highway.tolling.service.WalletService walletService;
+    private final BillService billService;
 
-    @Autowired
-    public BillController(BillRepository billRepository, com.highway.tolling.service.BillService billService, com.highway.tolling.service.WalletService walletService) {
+    public BillController(BillRepository billRepository, BillService billService) {
         this.billRepository = billRepository;
         this.billService = billService;
-        this.walletService = walletService;
     }
 
-    /**
-     * Get all bills (Diagnostic View)
-     * GET /api/bills
-     */
-    @GetMapping
-    public ResponseEntity<List<Bill>> getAllBills() {
-        return ResponseEntity.ok(billRepository.findAll());
+    /** GET /api/bills — every bill (admin) */
+    @GetMapping("/bills")
+    public List<Bill> getAllBills() {
+        return billRepository.findAll();
     }
 
-    /**
-     * Get all bills for a specific user
-     * GET /api/bills/user/{userId}
-     */
-    @GetMapping("/user/{userId}")
+    /** GET /api/bills/user/{userId} */
+    @GetMapping("/bills/user/{userId}")
     @PreAuthorize("@access.isSelf(#userId)")
-    public ResponseEntity<List<Bill>> getBillsByUserId(@org.springframework.web.bind.annotation.PathVariable("userId") Long userId) {
-        return ResponseEntity.ok(billRepository.findByUserId(userId));
+    public List<Bill> getBillsByUserId(@PathVariable Long userId) {
+        return billRepository.findByUserId(userId);
     }
 
-    /**
-     * Pay a pending bill manually using wallet balance
-     * POST /api/bills/{billId}/pay
-     */
-    @org.springframework.web.bind.annotation.PostMapping("/{billId}/pay")
+    /** POST /api/bills/{billId}/pay — pay from the wallet */
+    @PostMapping("/bills/{billId}/pay")
     @PreAuthorize("@access.ownsBill(#billId)")
-    public ResponseEntity<java.util.Map<String, Object>> payBill(@org.springframework.web.bind.annotation.PathVariable("billId") Long billId) {
-        java.util.Map<String, Object> response = new java.util.HashMap<>();
-        
-        Bill bill = billService.getBillById(billId).orElse(null);
-        if (bill == null) {
-            response.put("success", false);
-            response.put("message", "Bill not found.");
-            return ResponseEntity.status(org.springframework.http.HttpStatus.NOT_FOUND).body(response);
-        }
+    public Map<String, Object> payBill(@PathVariable Long billId) {
+        billService.pay(billId);
+        return Map.of("success", true, "message", "Bill paid successfully!");
+    }
 
-        if (bill.getStatus() == com.highway.tolling.model.BillStatus.PAID) {
-            response.put("success", false);
-            response.put("message", "Bill is already paid.");
-            return ResponseEntity.badRequest().body(response);
-        }
+    /** GET /api/admin/bills/duplicates — unpaid bills that repeat trips from another bill */
+    @GetMapping("/admin/bills/duplicates")
+    public List<Bill> getDuplicates() {
+        return billService.getDuplicates();
+    }
 
-        com.highway.tolling.model.Wallet wallet = walletService.getWalletByUserId(bill.getUserId()).orElse(null);
-        if (wallet == null || wallet.getBalance() < bill.getTotalAmount()) {
-            response.put("success", false);
-            response.put("message", "Insufficient wallet balance.");
-            return ResponseEntity.badRequest().body(response);
-        }
+    /** POST /api/admin/bills/{billId}/void — cancel one of those */
+    @PostMapping("/admin/bills/{billId}/void")
+    public Map<String, Object> voidDuplicate(@PathVariable Long billId) {
+        billService.voidDuplicate(billId);
+        return Map.of("success", true, "message", "Bill #" + billId + " was cancelled.");
+    }
 
-        walletService.deductToll(wallet.getWalletId(), bill.getTotalAmount());
-        billService.updateBillStatus(billId, com.highway.tolling.model.BillStatus.PAID);
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<Map<String, Object>> notFound(NoSuchElementException e) {
+        return failure(HttpStatus.NOT_FOUND, e);
+    }
 
-        response.put("success", true);
-        response.put("message", "Bill paid successfully!");
-        return ResponseEntity.ok(response);
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, Object>> refused(IllegalStateException e) {
+        return failure(HttpStatus.BAD_REQUEST, e);
+    }
+
+    private static ResponseEntity<Map<String, Object>> failure(HttpStatus status, RuntimeException e) {
+        return ResponseEntity.status(status).body(Map.of("success", false, "message", e.getMessage()));
     }
 }
