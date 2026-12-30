@@ -1,46 +1,104 @@
 @echo off
-SETLOCAL EnableDelayedExpansion
+setlocal EnableExtensions DisableDelayedExpansion
+rem Starts the vehicle simulator (port 8082) and opens its dashboard.
+rem   /nopause   returns without waiting for a key
+rem   /quiet     also does not open the browser
 
-title IoT Simulator Launcher
-color 0B
+cd /d "%~dp0"
+set "QUIET="
+set "NOPAUSE="
+:args
+if "%~1"=="" goto args_done
+if /i "%~1"=="/nopause" set "NOPAUSE=1"
+if /i "%~1"=="/quiet" set "QUIET=1"
+if /i "%~1"=="/quiet" set "NOPAUSE=1"
+shift /1
+goto args
+:args_done
+if not defined NOPAUSE title SHUTS simulator launcher
+if not defined NOPAUSE color 0B
+if not defined NOPAUSE echo.
+if not defined NOPAUSE echo   SHUTS VEHICLE SIMULATOR
+if not defined NOPAUSE echo.
 
-echo #####################################################################################
-echo #                      ..IOT VEHICLE SIMULATOR LAUNCHER..                           #
-echo #####################################################################################
-echo.
+rem Two simulators would fight over the same database file
+call :port_used 8082
+if errorlevel 1 goto not_running
+echo       The simulator is already running.
+goto ready
+:not_running
 
-REM 1. Set Path for Node.js if it exists in Default Location
-if exist "C:\Program Files\nodejs\node.exe" (
-    set "PATH=%PATH%;C:\Program Files\nodejs"
+set "JAVA_VERSION="
+for /f "tokens=3" %%v in ('java -version 2^>^&1 ^| findstr /i /c:" version "') do set "JAVA_VERSION=%%~v"
+if not defined JAVA_VERSION (
+    set "PROBLEM=Java was not found. Install Java 17 or newer from https://adoptium.net/"
+    goto failed
+)
+for /f "tokens=1 delims=.-+" %%v in ("%JAVA_VERSION%") do set "JAVA_MAJOR=%%v"
+if %JAVA_MAJOR% LSS 17 (
+    set "PROBLEM=Java %JAVA_VERSION% is too old. Install Java 17 or newer from https://adoptium.net/"
+    goto failed
 )
 
-REM 2. Identify Maven Command
-set MAVEN_CMD=mvn
+if defined IOT_API_KEY goto have_key
+findstr /r /b /c:"IOT_API_KEY=[0-9A-Za-z]" "..\.env" >nul 2>&1
+if not errorlevel 1 goto have_key
+set "PROBLEM=The key IOT_API_KEY is missing in .env. Run start-project.bat once, it adds the key."
+goto failed
+:have_key
 
-REM Check local wrapper first
-if exist "mvnw.cmd" (
-    set MAVEN_CMD=".\mvnw.cmd"
+call :port_used 8080
+if errorlevel 1 echo       The backend is not running yet. The simulator waits for it: run start-project.bat
+
+rem The wrapper downloads Maven on first use. Without internet, use an installed one.
+set "MVN=%~dp0..\mvnw.cmd"
+call "%MVN%" -v >nul 2>&1
+if not errorlevel 1 goto have_maven
+set "MVN=C:\maven-portable\apache-maven-3.9.6\bin\mvn.cmd"
+if exist "%MVN%" goto have_maven
+set "MVN=mvn"
+where mvn >nul 2>&1
+if not errorlevel 1 goto have_maven
+set "PROBLEM=Maven could not be downloaded. Run fix-maven.bat in the main folder."
+goto failed
+:have_maven
+
+if not exist "target\" mkdir "target"
+del "target\simulator-stopped.txt" >nul 2>&1
+start "SHUTS simulator - port 8082" cmd /k "color 0D & call "%MVN%" -q spring-boot:run & echo stopped>target\simulator-stopped.txt & echo. & echo The simulator has stopped. The reason is above."
+echo       Waiting for the simulator (the first time takes a few minutes)
+set /a LEFT=150
+:wait_again
+curl -s -o nul --max-time 3 http://localhost:8082
+if not errorlevel 1 goto ready
+if exist "target\simulator-stopped.txt" (
+    set "PROBLEM=The simulator stopped. Its purple window shows why."
+    goto failed
 )
-if exist "..\mvnw.cmd" (
-    set MAVEN_CMD="..\mvnw.cmd"
+set /a LEFT-=1
+if %LEFT% LEQ 0 (
+    set "PROBLEM=The simulator does not answer. Look at its purple window."
+    goto failed
 )
+ping -n 2 127.0.0.1 >nul
+goto wait_again
 
-REM Always prioritize the global offline installation if it exists
-if exist "C:\maven-portable\apache-maven-3.9.6\bin\mvn.cmd" (
-    set MAVEN_CMD="C:\maven-portable\apache-maven-3.9.6\bin\mvn.cmd"
-)
-
-echo Start IoT Java Backend (Port 8082)...
-start "IoT Simulator Backend" cmd /k "!MAVEN_CMD! spring-boot:run"
-
-echo Waiting for Java backend to start...
-timeout /t 12 /nobreak >nul
-
-echo Opening IoT Dashboard...
-start http://localhost:8082
-
-echo.
-echo Standalone IoT Simulator is booting up securely!
-pause >nul
+:ready
+if not defined QUIET start "" http://localhost:8082
+echo       Simulator http://localhost:8082   purple window
+echo       Before closing it, press Stop All in the dashboard. Open trips raise alerts otherwise.
+if not defined NOPAUSE echo.
+if not defined NOPAUSE pause
 exit /b 0
 
+:failed
+echo.
+echo   PROBLEM: %PROBLEM%
+echo.
+if not defined NOPAUSE pause
+exit /b 1
+
+rem Returns 0 if a program listens on the port
+:port_used
+netstat -an | findstr /r /c:":%~1 .*LISTENING" >nul
+exit /b %errorlevel%

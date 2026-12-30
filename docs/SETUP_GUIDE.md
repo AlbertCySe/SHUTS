@@ -25,37 +25,23 @@
 
 ### `start-project.bat` ⭐ — Primary Launcher
 
-Here is exactly what happens, step by step, when you run this script:
+What it does, in this order. It stops with one clear message if something is missing.
 
-**Step 1 — Terminal Setup & Recursion Prevention**
-The script re-launches itself in a persistent `cmd /k` window with a green-on-black color scheme (`color 0A`) so the window doesn't close on error. Sets the window title.
+1. **Settings:** creates `.env` on the first run (asks for the MySQL login), adds the simulator key if it is missing, and passes everything in `.env` to the backend.
+2. **Programs:** checks Java 17 or newer, Node.js, that MySQL is running, and that ports 8080 and 3000 are free.
+3. **Backend:** builds it with the Maven wrapper, or with an installed Maven if the wrapper cannot be downloaded.
+4. **Website:** installs its packages if they are missing or outdated.
+5. **Start:** opens the backend (blue window) and the website (yellow window), waits until each one answers, asks whether to start the simulator too (purple window), and opens the browser.
 
-**Step 2 — `.env` Bootstrap**
-Looks for a `.env` file in the project root.
-- **If missing:** Enters interactive setup. Prompts for MySQL username (defaults to `root`) and password. Creates the `.env` file automatically with entered values plus email placeholder defaults.
-- **If found:** Loops through every line and exports each `KEY=VALUE` pair as a live Windows environment variable. Spring Boot reads these via `${DB_USERNAME}` and `${DB_PASSWORD}` property placeholders.
+| Option | Effect |
+|---|---|
+| `/sim` | Starts the simulator without asking |
+| `/nosim` | Does not start it |
+| `/quiet` | No questions, no browser, no pause at the end |
 
-**Step 3 — Dependency Validation**
-- **Java:** Runs `java -version`. Halts with download link if not found.
-- **Node.js:** Runs `node -v`. Falls back to checking `C:\Program Files\nodejs\node.exe`. Halts and directs to `install-nodejs.bat` if not found.
+### `iot-simulator\run-simulator.bat`: Vehicle Simulator
 
-**Step 4 — Backend Compilation (3-tier fallback)**
-Compiles the project into a runnable JAR using three fallback strategies:
-1. Try the local Maven Wrapper: `.\mvnw.cmd clean package -DskipTests`
-2. If wrapper fails: check for portable Maven at `C:\maven-portable\`
-3. Try global system Maven: `mvn clean package -DskipTests`
-If all three fail — halts with an ASCII-art guide to fix Maven.
-
-**Step 5 — Frontend Dependency Check**
-Checks if `frontend/node_modules/` exists. If not (first run), runs `npm install` automatically.
-
-**Step 6 — Process Spawning**
-Spawns two separate color-coded terminal windows:
-- **Blue window (Backend):** Executes `java -jar target\tolling-system-1.0.0.jar`. Waits 12 seconds for Tomcat to bind to Port 8080.
-- **Yellow window (Frontend):** Navigates to `frontend/` and runs `npm run dev`. Waits 8 seconds for Vite to boot.
-
-**Step 7 — Browser Launch**
-Runs `start http://localhost:3000` to open your default browser, then prints a success summary.
+Starts only the simulator, waits until it answers and opens http://localhost:8082. It can be started before or after the backend. If it is already running, only the dashboard is opened. Press **Stop All** in the dashboard before closing its window.
 
 ---
 
@@ -89,12 +75,11 @@ Installs Maven from a bundled archive without requiring an internet connection.
 
 Run `start-project.bat`. On first run with no `.env` file:
 ```
-No .env file found. Let's create one.
+[1/5] Settings
+      First start: your MySQL login is saved in the file .env on this computer.
 
-Enter MySQL Username (default: root): root
-Enter MySQL Password: ___________
-
-.env file created successfully.
+      MySQL username (Enter for root): root
+      MySQL password: ___________
 ```
 Credentials are saved and reused on every future launch.
 
@@ -333,18 +318,22 @@ start-project.bat     # Starts everything and opens browser
 
 **Expected terminal output:**
 ```
-[0/4] Loading environment...  ✓ .env loaded
-[1/4] Checking Java...        ✓ Java 17 found
-[2/4] Checking Node.js...     ✓ Node.js v18.x found
-[3/4] Checking Maven...       ✓ Maven found
-[4/4] Frontend dependencies...✓ node_modules ready
+[1/5] Settings
+      OK
+[2/5] Java, Node.js and MySQL
+      OK
+[3/5] Building the backend (the first time takes a few minutes)
+      OK
+[4/5] Website packages
+      OK
+[5/5] Starting
+      Backend   http://localhost:8080   blue window
+      Website   http://localhost:3000   yellow window
 
-Starting Backend...  → BLUE terminal (Spring Boot)
-Starting Frontend... → YELLOW terminal (Vite)
-Opening browser...   → http://localhost:3000
+      Start the vehicle simulator too? Y or N (N after 20 seconds):
 ```
 
-### Step 5 — (Optional) Launch Standalone IoT Simulator
+### Step 5 — (Optional) Launch the IoT Simulator Later
 ```bash
 cd iot-simulator
 run-simulator.bat
@@ -376,7 +365,7 @@ run-simulator.bat
 
 ## 🔄 Restarting & Stopping
 
-**Restart:** Close both terminal windows → run `start-project.bat` again.
+**Restart:** Close the blue and yellow windows → run `start-project.bat` again. It refuses to start a second copy.
 **Stop:** Close the blue (backend) and yellow (frontend) terminal windows.
 **Data:** All data persists in MySQL between restarts. H2 simulator data persists in `iot_simulator_db.mv.db`.
 

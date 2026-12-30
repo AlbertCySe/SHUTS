@@ -1,298 +1,217 @@
 @echo off
-SETLOCAL EnableDelayedExpansion
+setlocal EnableExtensions DisableDelayedExpansion
+rem Builds and starts SHUTS: backend (8080), website (3000) and, if wanted, the simulator (8082).
+rem   start-project.bat          asks whether to start the simulator
+rem   start-project.bat /sim     starts it without asking
+rem   start-project.bat /nosim   does not start it
+rem   /quiet                     no questions, no browser, no pause at the end
 
-REM Keep window open on error
-if not "%1"=="NESTED" (
-    cmd /k "%~f0" NESTED
-    exit /b
-)
-
+cd /d "%~dp0"
+title SHUTS launcher
 color 0A
-title Smart Highway Tolling System Launcher
-cls
 
-echo ####################################################################################
-echo #                  SMART HIGHWAY TOLLING SYSTEM - PROJECT LAUNCHER                #
-echo #                        SRM Institute of Technology - Trichy                     #
-echo ###################################################################################
+set "SIM=ask"
+set "QUIET="
+:args
+if "%~1"=="" goto args_done
+if /i "%~1"=="/sim" set "SIM=yes"
+if /i "%~1"=="/nosim" set "SIM=no"
+if /i "%~1"=="/quiet" set "QUIET=1"
+shift /1
+goto args
+:args_done
+
 echo.
-echo Developed by: Albert J (MCA Final Year)
+echo   SMART HIGHWAY USAGE-BASED TOLLING SYSTEM
+echo   SRM Institute of Science and Technology, Trichy - Albert J, MCA
 echo.
 
-timeout /t 1 /nobreak >nul
+rem ---------------------------------------------------------------- 1. Settings
+echo [1/5] Settings
+if exist ".env" goto have_env
+echo       First start: your MySQL login is saved in the file .env on this computer.
+echo.
+set "DB_USER="
+set "DB_PASS="
+set /p "DB_USER=      MySQL username (Enter for root): "
+if not defined DB_USER set "DB_USER=root"
+set /p "DB_PASS=      MySQL password: "
+setlocal EnableDelayedExpansion
+> ".env" echo # Database
+>>".env" echo DB_USERNAME=!DB_USER!
+>>".env" echo DB_PASSWORD=!DB_PASS!
+>>".env" echo.
+>>".env" echo # Email (optional)
+>>".env" echo EMAIL_USERNAME=your-email@gmail.com
+>>".env" echo EMAIL_PASSWORD=your-app-password
+>>".env" echo EMAIL_FROM=noreply@highwaytolling.com
+>>".env" echo EMAIL_ENABLED=false
+endlocal
+echo.
+:have_env
 
-REM Check and load .env file
-echo [0/3] Checking environment configuration...
-if not exist ".env" (
-    echo ⚠ .env file not found!
-    echo.
-    echo ##################################################################################
-    echo                             DATABASE CREDENTIALS SETUP
-    echo ##################################################################################
-    echo.
-    echo This is your first time running the project.
-    echo Please provide your MySQL database credentials:
-    echo.
-    
-    set /p DB_USER="Enter MySQL Username (default: root): "
-    if "!DB_USER!"=="" set DB_USER=root
-    
-    set /p DB_PASS="Enter MySQL Password: "
-    if "!DB_PASS!"=="" (
-        echo ❌ Password cannot be empty!
-        pause
-        exit /b 1
-    )
-    
-    echo.
-    echo Creating .env file with your credentials...
-    (
-        echo # Database Configuration
-        echo DB_USERNAME=!DB_USER!
-        echo DB_PASSWORD=!DB_PASS!
-        echo.
-        echo # Email Configuration (Optional - for future use^)
-        echo EMAIL_USERNAME=your-email@gmail.com
-        echo EMAIL_PASSWORD=your-app-password
-        echo EMAIL_FROM=noreply@highwaytolling.com
-        echo EMAIL_ENABLED=false
-    ) > .env
-    
-    echo ✓ .env file created successfully!
-    echo.
+rem The backend only accepts GPS data from a simulator that knows this key
+findstr /r /b /c:"IOT_API_KEY=[0-9A-Za-z]" ".env" >nul
+if not errorlevel 1 goto have_key
+>>".env" echo.
+for /f %%k in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')"') do >>".env" echo IOT_API_KEY=%%k
+echo       Simulator key added to .env
+:have_key
+
+for /f "usebackq eol=# tokens=1* delims==" %%a in (".env") do set "%%a=%%b"
+echo       OK
+
+rem ---------------------------------------------------------------- 2. Programs
+echo [2/5] Java, Node.js and MySQL
+set "JAVA_VERSION="
+for /f "tokens=3" %%v in ('java -version 2^>^&1 ^| findstr /i /c:" version "') do set "JAVA_VERSION=%%~v"
+if not defined JAVA_VERSION (
+    set "PROBLEM=Java was not found. Install Java 17 or newer from https://adoptium.net/"
+    goto failed
+)
+for /f "tokens=1 delims=.-+" %%v in ("%JAVA_VERSION%") do set "JAVA_MAJOR=%%v"
+if %JAVA_MAJOR% LSS 17 (
+    set "PROBLEM=Java %JAVA_VERSION% is too old. Install Java 17 or newer from https://adoptium.net/"
+    goto failed
 )
 
-REM The backend only accepts GPS data from a simulator that knows this key
-findstr /r /b /c:"IOT_API_KEY=[0-9A-Za-z]" .env >nul
+where node >nul 2>&1
+if errorlevel 1 if exist "%ProgramFiles%\nodejs\node.exe" set "PATH=%PATH%;%ProgramFiles%\nodejs"
+where node >nul 2>&1
 if errorlevel 1 (
-    echo.>> .env
-    for /f %%k in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')"') do echo IOT_API_KEY=%%k>> .env
-    echo ✓ Simulator key added to .env
+    set "PROBLEM=Node.js was not found. Run install-nodejs.bat as administrator, or install it from https://nodejs.org/"
+    goto failed
 )
 
-REM Load environment variables from .env file
-echo Loading environment variables...
-for /f "usebackq tokens=1,* delims==" %%a in (".env") do (
-    set "line=%%a"
-    REM Skip comments and empty lines
-    if not "!line:~0,1!"=="#" if not "!line!"=="" (
-        set "%%a=%%b"
-    )
-)
-echo ✓ Environment variables loaded
-echo.
-
-REM Check Java
-echo [1/3] Checking Java...
-java -version 2>nul
+rem Another database address can be set in .env as DB_URL
+if defined DB_URL goto mysql_ok
+call :port_used 3306
 if errorlevel 1 (
-    echo ❌ Java NOT found
-    echo.
-    echo Please install Java 17+: https://adoptium.net/
-    pause
-    exit /b 1
+    set "PROBLEM=MySQL is not running. Open Windows Services, start MySQL80 and run this again."
+    goto failed
 )
-echo ✓ Java installed
-echo.
+:mysql_ok
 
-REM Check Node.js
-echo [2/3] Checking Node.js...
-
-REM Try node command first (if in PATH)
-node -v >nul 2>&1
+call :port_used 8080
 if not errorlevel 1 (
-    echo ✓ Node.js installed
-    goto :nodejs_found
+    set "PROBLEM=Port 8080 is already in use. Close the old backend window and run this again."
+    goto failed
 )
-
-REM If not in PATH, check installation directory
-if exist "C:\Program Files\nodejs\node.exe" (
-    echo ✓ Node.js installed (found in C:\Program Files\nodejs)
-    REM Add to PATH for this session
-    set "PATH=%PATH%;C:\Program Files\nodejs"
-    goto :nodejs_found
+call :port_used 3000
+if not errorlevel 1 (
+    set "PROBLEM=Port 3000 is already in use. Close the old website window and run this again."
+    goto failed
 )
+echo       OK
 
-REM Not found anywhere
-echo ❌ Node.js NOT found
+rem ---------------------------------------------------------------- 3. Build
+echo [3/5] Building the backend (the first time takes a few minutes)
+set "LOG=%TEMP%\shuts-build.log"
+call "%~dp0mvnw.cmd" -q clean package -DskipTests >"%LOG%" 2>&1
+if not errorlevel 1 goto built
+findstr /c:"COMPILATION ERROR" "%LOG%" >nul && goto build_failed
+if not exist "C:\maven-portable\apache-maven-3.9.6\bin\mvn.cmd" goto system_maven
+call "C:\maven-portable\apache-maven-3.9.6\bin\mvn.cmd" -q clean package -DskipTests >"%LOG%" 2>&1
+if not errorlevel 1 goto built
+:system_maven
+where mvn >nul 2>&1
+if errorlevel 1 goto build_failed
+call mvn -q clean package -DskipTests >"%LOG%" 2>&1
+if not errorlevel 1 goto built
+:build_failed
 echo.
-echo ###################################################################################
-echo                         NODE.JS IS REQUIRED FOR FRONTEND
-echo ###################################################################################
+powershell -NoProfile -Command "Get-Content -LiteralPath $env:LOG -Tail 15"
 echo.
-echo You have 2 options:
-echo.
-echo   [Option 1] Auto-Install Node.js (Recommended)
-echo   Run: install-nodejs.bat (as Administrator)
-echo.
-echo   [Option 2] Manual Install
-echo   Download from: https://nodejs.org/
-echo   Install Node.js 18+ LTS version
-echo.
-echo ###################################################################################
-pause
-exit /b 1
+echo   Whole log: %LOG%
+echo   If Maven could not be downloaded, run fix-maven.bat, or without internet install-maven-offline.bat
+set "PROBLEM=The backend could not be built. See the messages above."
+goto failed
+:built
+echo       OK
 
-:nodejs_found
-echo.
-
-REM Build backend
-echo [3/3] Building backend...
-echo.
-
-REM Try Maven Wrapper first
-echo Attempting build with Maven Wrapper...
-call .\mvnw.cmd clean package -DskipTests >nul 2>&1
-if %errorlevel% EQU 0 (
-    echo ✓ Backend built successfully with Maven Wrapper
-    echo.
-    goto :build_complete
+rem ---------------------------------------------------------------- 4. Website parts
+echo [4/5] Website packages
+pushd frontend
+if not exist "node_modules\" goto install_packages
+call npm ls >nul 2>&1
+if not errorlevel 1 goto packages_ok
+call npm install --no-audit --no-fund
+goto packages_done
+:install_packages
+call npm ci --no-audit --no-fund
+:packages_done
+if errorlevel 1 (
+    popd
+    set "PROBLEM=The website packages could not be installed. Check the internet connection."
+    goto failed
 )
+:packages_ok
+popd
+echo       OK
 
-echo Maven Wrapper failed (network/firewall issue)
-echo Trying alternative build methods...
-echo.
-
-REM Fallback 1: Check for portable Maven (installed by fix-maven.bat)
-if not exist "C:\maven-portable\apache-maven-3.9.6\bin\mvn.cmd" goto :try_system_maven
-
-echo Using portable Maven (from fix-maven.bat)...
-call "C:\maven-portable\apache-maven-3.9.6\bin\mvn.cmd" clean package -DskipTests
-if errorlevel 1 goto :try_system_maven
-echo ✓ Backend built successfully with portable Maven
-echo.
-goto :build_complete
-
-:try_system_maven
-REM Fallback 2: Try system Maven
-call mvn -v >nul 2>&1
-if errorlevel 1 goto :maven_not_found
-
-echo Using system Maven...
-call mvn clean package -DskipTests
-if errorlevel 1 goto :maven_not_found
-echo ✓ Backend built successfully with system Maven
-echo.
-goto :build_complete
-
-:maven_not_found
-
-REM All build methods failed
-echo.
-echo ###################################################################################
-echo                             ⚠ MAVEN SETUP NEEDED
-echo ###################################################################################
-echo.
-echo Don't worry! This is easy to fix.
-echo.
-echo ┌──────────────────────────────────────────────────────────┐
-echo │                 OPTION 1: AUTO-FIX (Recommended - Takes 3 minutes)             │
-echo └──────────────────────────────────────────────────────────┘
-echo.
-echo   1. Close this window
-echo   2. Double-click: fix-maven.bat
-echo   3. Wait for it to finish
-echo   4. Run start-project.bat again
-echo.
-echo   The fix-maven.bat tool will:
-echo   → Download Maven automatically
-echo   → Install it for you
-echo   → Configure everything
-echo.
-echo ┌──────────────────────────────────────────────────────────┐
-echo │                  OPTION 2: OFFLINE FIX (If Option 1 doesn't work)              │
-echo └──────────────────────────────────────────────────────────┘
-echo.
-echo   If you see "No internet" or download fails:
-echo.
-echo   1. On ANY computer with internet, download:
-echo      https://dlcdn.apache.org/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.zip
-echo.
-echo   2. Copy the ZIP file to THIS computer's Desktop
-echo.
-echo   3. Double-click: install-maven-offline.bat
-echo.
-echo ###################################################################################
-echo.
-echo TIP: Option 1 is easiest! Just run fix-maven.bat
-echo.
-pause
-exit /b 1
-
-:build_complete
-
-
-
-REM Check frontend
-if not exist "frontend\" (
-    echo ❌ Frontend folder not found
-    pause
-    exit /b 1
+rem ---------------------------------------------------------------- 5. Start
+echo [5/5] Starting
+del "target\backend-stopped.txt" >nul 2>&1
+start "SHUTS backend - port 8080" cmd /k "color 0B & java -jar target\tolling-system-1.0.0.jar & echo stopped>target\backend-stopped.txt & echo. & echo The backend has stopped. The reason is above."
+call :wait_for http://localhost:8080/api/auth/me 90 "target\backend-stopped.txt"
+if errorlevel 2 (
+    set "PROBLEM=The backend stopped. Its blue window shows why. Often the MySQL password in .env is wrong."
+    goto failed
 )
-
-REM Install frontend dependencies
-if not exist "frontend\node_modules\" (
-    echo Installing frontend dependencies...
-    cd frontend
-    call npm install
-    if errorlevel 1 (
-        echo ❌ npm install failed
-        cd ..
-        pause
-        exit /b 1
-    )
-    cd ..
-    echo ✓ Dependencies installed
-) else (
-    echo ✓ Frontend dependencies ready
+if errorlevel 1 (
+    set "PROBLEM=The backend does not answer after 3 minutes. Look at its blue window."
+    goto failed
 )
+echo       Backend   http://localhost:8080   blue window
+
+start "SHUTS website - port 3000" cmd /k "color 0E & cd frontend & npm run dev"
+call :wait_for http://localhost:3000 30
+if errorlevel 1 (
+    set "PROBLEM=The website does not answer. Look at its yellow window."
+    goto failed
+)
+echo       Website   http://localhost:3000   yellow window
+
+if "%SIM%"=="ask" if defined QUIET set "SIM=no"
+if not "%SIM%"=="ask" goto sim_chosen
 echo.
+choice /c YN /n /t 20 /d N /m "      Start the vehicle simulator too? Y or N (N after 20 seconds): "
+if errorlevel 2 (set "SIM=no") else set "SIM=yes"
+:sim_chosen
+if not "%SIM%"=="yes" goto ready
+if defined QUIET (call "%~dp0iot-simulator\run-simulator.bat" /quiet) else call "%~dp0iot-simulator\run-simulator.bat" /nopause
+if errorlevel 1 echo       The simulator did not start. The rest of SHUTS runs without it.
 
-echo ###################################################################################
-echo #                              STARTING SERVICES                                  #
-echo ###################################################################################
+:ready
+if not defined QUIET start "" http://localhost:3000
 echo.
-
-REM Start backend with Maven
-echo [Backend] Starting backend server...
-
-REM Run the JAR file directly (more reliable than spring-boot:run)
-start "Backend - Spring Boot" cmd /c "cd /d "%~dp0" & title BACKEND SERVER (Port 8080) & color 0B & echo Starting Spring Boot backend... & echo. & java -jar target\tolling-system-1.0.0.jar & echo. & echo Backend stopped. & pause"
-echo ✓ Backend started in BLUE window
-echo   URL: http://localhost:8080
+echo   SHUTS is running. To stop it, close the blue and yellow windows.
+if not defined ADMIN_PASSWORD echo   First start? The admin password is shown once in the blue window. Search it for "admin".
 echo.
-echo Waiting 12 seconds for backend to initialize...
-timeout /t 12 /nobreak >nul
-
-
-
-
-
-REM Start frontend
-echo [Frontend] Starting with npm...
-start "Frontend - React" cmd /c "cd frontend & title FRONTEND SERVER (Port 3000) & color 0E & echo Starting React frontend... & echo. & npm run dev & echo. & echo Frontend stopped. & pause"
-echo ✓ Frontend started in YELLOW window
-echo   URL: http://localhost:3000
-echo.
-
-echo Waiting for frontend to start...
-timeout /t 8 /nobreak >nul
-
-echo Opening browser...
-start http://localhost:3000
-echo.
-
-echo ###################################################################################
-echo #                                STATUS SUMMARY                                   #
-echo ###################################################################################
-echo.
-echo ✓ Backend:  http://localhost:8080 (BLUE window)
-echo ✓ Frontend: http://localhost:3000 (YELLOW window)
-echo.
-echo Both services running! Check the colored terminal windows.
-echo.
-echo Close the colored terminal windows to stop servers.
-echo.
-echo Press any key to close this launcher...
-pause >nul
+if not defined QUIET pause
 exit /b 0
+
+:failed
+echo.
+echo   PROBLEM: %PROBLEM%
+echo.
+if not defined QUIET pause
+exit /b 1
+
+rem Returns 0 if a program listens on the port
+:port_used
+netstat -an | findstr /r /c:":%~1 .*LISTENING" >nul
+exit /b %errorlevel%
+
+rem Address, attempts of about 2 seconds, optional file that says the program stopped.
+rem Returns 0 when the address answers, 1 after the last attempt, 2 if the program stopped.
+:wait_for
+set /a LEFT=%~2
+:wait_again
+curl -s -o nul --max-time 3 "%~1"
+if not errorlevel 1 exit /b 0
+if not "%~3"=="" if exist "%~3" exit /b 2
+set /a LEFT-=1
+if %LEFT% LEQ 0 exit /b 1
+ping -n 2 127.0.0.1 >nul
+goto wait_again

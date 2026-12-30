@@ -275,7 +275,7 @@ The system uses **two databases**: MySQL for the main platform, H2 (embedded) fo
 3. Run start-project.bat     ← LAUNCHES EVERYTHING ⭐
 ```
 
-`start-project.bat` automatically verifies prerequisites, loads credentials, starts the backend (blue terminal), starts the frontend (yellow terminal), and opens http://localhost:3000 in your browser.
+`start-project.bat` checks what is needed, loads the credentials, starts the backend (blue window) and the frontend (yellow window), offers to start the simulator (purple window), and opens http://localhost:3000 in your browser. MySQL must be running.
 
 > 📋 **Full automated setup guide:** [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)
 > 🔧 **Manual setup (non-Windows or advanced):** [docs/MANUAL_SETUP.md](docs/MANUAL_SETUP.md)

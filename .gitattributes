@@ -1,3 +1,4 @@
 # Unix wrapper script must keep LF, or it fails after a Windows checkout
 /mvnw text eol=lf
 *.cmd text eol=crlf
+*.bat text eol=crlf
