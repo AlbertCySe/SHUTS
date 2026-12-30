@@ -1,188 +1,128 @@
 package com.highway.iot.controller;
 
-import com.highway.iot.service.ActiveVehicleRegistry;
-import com.highway.iot.service.RouteFetchService;
-import com.highway.iot.service.SimulatorSettingsService;
-import com.highway.simulator.entity.VehicleEntity;
-import com.highway.simulator.entity.VehicleHistory;
-import com.highway.simulator.repository.VehicleEntityRepository;
-import com.highway.simulator.repository.VehicleHistoryRepository;
+import com.highway.iot.entity.VehicleEntity;
 import com.highway.iot.model.VehicleSimulator;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.highway.iot.model.VehicleSimulator.Status;
+import com.highway.iot.service.PingSender;
+import com.highway.iot.service.SimulationService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Simulation Control Controller
- * Exposes REST endpoints to start/stop ALL vehicle simulations from the frontend.
- * Runs on the standalone IoT Simulator (port 8082).
- *
- * Endpoints:
- *   POST /api/simulation/start-all   → Wake all PARKED/STOPPED vehicles
- *   POST /api/simulation/stop-all    → Park all RUNNING vehicles
- *   GET  /api/simulation/status      → Live count and vehicle IDs
+ * Used by the simulator's own dashboard. The main website only reads /status.
  */
 @RestController
 @RequestMapping("/api/simulation")
 public class SimulationControlController {
 
-    private final VehicleEntityRepository vehicleRepo;
-    private final VehicleHistoryRepository historyRepo;
-    private final ActiveVehicleRegistry registry;
-    private final RouteFetchService routeFetchService;
-    private final SimulatorSettingsService settingsService;
+    private final SimulationService simulation;
+    private final PingSender sender;
 
-    @Autowired
-    public SimulationControlController(VehicleEntityRepository vehicleRepo,
-                                       VehicleHistoryRepository historyRepo,
-                                       ActiveVehicleRegistry registry,
-                                       RouteFetchService routeFetchService,
-                                       SimulatorSettingsService settingsService) {
-        this.vehicleRepo = vehicleRepo;
-        this.historyRepo = historyRepo;
-        this.registry = registry;
-        this.routeFetchService = routeFetchService;
-        this.settingsService = settingsService;
+    public SimulationControlController(SimulationService simulation, PingSender sender) {
+        this.simulation = simulation;
+        this.sender = sender;
     }
 
-    /**
-     * Force ALL vehicles to RUNNING state immediately.
-     * Assigns a random route to each vehicle that is not already running.
-     */
     @PostMapping("/start-all")
-    public ResponseEntity<Map<String, Object>> startAll() {
-        List<VehicleEntity> all = vehicleRepo.findAll();
-        int started = 0;
-        int alreadyRunning = 0;
-
-        Random rng = new Random();
-        int routeCount = routeFetchService.getSelectableRouteCount();
-
-        for (VehicleEntity v : all) {
-            if ("RUNNING".equals(v.getCurrentStatus())) {
-                alreadyRunning++;
-                continue;
-            }
-            // Set to RUNNING
-            v.setCurrentStatus("RUNNING");
-            v.setLastActiveTimestamp(LocalDateTime.now());
-            vehicleRepo.save(v);
-            historyRepo.save(new VehicleHistory(v.getCoreVehicleId(), "TRIP_START",
-                    "Manually started via Simulate All."));
-
-            // Assign a random route
-            int routeId = rng.nextInt(routeCount) + 1;
-            VehicleSimulator sim = routeFetchService.fetchAndAssignRouteForVehicle(
-                    v.getCoreVehicleId().intValue(), routeId);
-            if (sim != null) {
-                registry.add(v.getCoreVehicleId(), sim);
-            }
-            started++;
-        }
-
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("success", true);
-        response.put("started", started);
-        response.put("alreadyRunning", alreadyRunning);
-        response.put("totalActive", registry.getAll().size());
-        response.put("message", started + " vehicle(s) started, " + alreadyRunning + " already running.");
-        return ResponseEntity.ok(response);
+    public Map<String, Object> startAll() {
+        long started = simulation.vehicles().stream()
+                .filter(v -> simulation.start(v.vehicleId(), "Started by hand.")).count();
+        return Map.of("success", true, "started", started, "message", started + " vehicle(s) started.");
     }
 
-    /**
-     * Force ALL vehicles to PARKED state immediately (stop all simulations).
-     */
     @PostMapping("/stop-all")
-    public ResponseEntity<Map<String, Object>> stopAll() {
-        List<VehicleEntity> all = vehicleRepo.findAll();
-        int stopped = 0;
-
-        for (VehicleEntity v : all) {
-            if (!"PARKED".equals(v.getCurrentStatus())) {
-                v.setCurrentStatus("PARKED");
-                vehicleRepo.save(v);
-                historyRepo.save(new VehicleHistory(v.getCoreVehicleId(), "TRIP_END",
-                        "Manually stopped via Stop All."));
-                registry.remove(v.getCoreVehicleId());
-                stopped++;
-            }
-        }
-
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("success", true);
-        response.put("stopped", stopped);
-        response.put("totalActive", registry.getAll().size());
-        response.put("message", stopped + " vehicle(s) stopped.");
-        return ResponseEntity.ok(response);
+    public Map<String, Object> stopAll() {
+        long stopped = simulation.vehicles().stream()
+                .filter(v -> simulation.park(v, "Stopped by hand.")).count();
+        return Map.of("success", true, "stopped", stopped, "message", stopped + " vehicle(s) stopped.");
     }
 
-    /**
-     * Get all vehicles with their current live simulation data.
-     * Used by the IoT Simulator dashboard at http://localhost:8082
-     */
+    /** One vehicle: start, stop, or something that goes wrong on the road */
+    @PostMapping("/vehicles/{vehicleId}/{action}")
+    public ResponseEntity<Map<String, Object>> control(@PathVariable long vehicleId, @PathVariable String action) {
+        VehicleSimulator vehicle = simulation.vehicle(vehicleId);
+        if (vehicle == null) {
+            return ResponseEntity.status(404).body(Map.of("success", false, "message", "Vehicle not found."));
+        }
+        String message = switch (action) {
+            case "start" -> simulation.start(vehicleId, "Started by hand.") ? "Vehicle started." : null;
+            case "stop" -> simulation.park(vehicle, "Stopped by hand.") ? "Vehicle parked beside the road." : null;
+            case "lose-signal" -> {
+                vehicle.setSignalLost(true);
+                yield "Signal lost. After 30 minutes the main backend ends the trip and raises an alert.";
+            }
+            case "restore-signal" -> {
+                vehicle.setSignalLost(false);
+                yield "Signal is back. A gap of up to 30 minutes is charged.";
+            }
+            case "jump" -> vehicle.jump() ? "Jumped ahead or back. This is not charged, and raises an alert." : null;
+            case "detour" -> vehicle.startDetour()
+                    ? "Leaving the highway for 2 km. This is not charged, and a new trip begins afterwards." : null;
+            default -> "";
+        };
+        if (message == null) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message",
+                    "Not possible right now. Is the vehicle " + (action.equals("start") ? "already driving?" : "driving?")));
+        }
+        if (message.isEmpty()) {
+            return ResponseEntity.status(404).body(Map.of("success", false, "message", "Unknown action."));
+        }
+        return ResponseEntity.ok(Map.of("success", true, "message", message));
+    }
+
     @GetMapping("/vehicles")
-    public ResponseEntity<List<Map<String, Object>>> getAllVehiclesWithStatus() {
-        List<VehicleEntity> all = vehicleRepo.findAll();
-        DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
-
-        List<Map<String, Object>> result = new ArrayList<>();
-        for (VehicleEntity v : all) {
+    public List<Map<String, Object>> getAllVehiclesWithStatus() {
+        Map<Long, VehicleEntity> details = simulation.details();
+        String now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString();
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (VehicleSimulator v : simulation.vehicles()) {
+            VehicleEntity info = details.get(v.vehicleId());
+            double[] position = v.position();
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("vehicleId", v.getCoreVehicleId());
-            row.put("vehicleNumber", v.getVehicleNumber() != null ? v.getVehicleNumber() : "VH-" + v.getCoreVehicleId());
-            row.put("vehicleType", v.getVehicleType() != null ? v.getVehicleType() : "CAR");
-            row.put("ownerName", v.getOwnerName() != null ? v.getOwnerName() : "Unassigned");
-            row.put("iotStatus", v.getCurrentStatus());
-
-            com.highway.iot.model.VehicleSimulator sim = registry.get(v.getCoreVehicleId());
-
-            if (sim != null && sim.isRouteReady()) {
-                row.put("latitude", sim.getCurrentLat());
-                row.put("longitude", sim.getCurrentLng());
-                row.put("speedKmH", sim.getCurrentSpeedKmH());
-                row.put("status", sim.getCurrentState());
-                row.put("routeName", sim.getRouteName());
-                row.put("isOnHighway", "HIGHWAY".equalsIgnoreCase(sim.getTravelMode()));
-                row.put("timestamp", java.time.LocalDateTime.now().format(fmt));
-            } else {
-                row.put("latitude", null);
-                row.put("longitude", null);
-                row.put("speedKmH", null);
-                row.put("status", v.getCurrentStatus());
-                row.put("routeName", "—");
-                row.put("isOnHighway", false);
-                row.put("timestamp", null);
-            }
-
-            result.add(row);
+            row.put("vehicleId", v.vehicleId());
+            row.put("vehicleNumber", info == null ? "VH-" + v.vehicleId() : info.getVehicleNumber());
+            row.put("vehicleType", info == null ? "CAR" : info.getVehicleType());
+            row.put("ownerName", info == null ? "Unassigned" : info.getOwnerName());
+            row.put("iotStatus", v.status());
+            row.put("signalLost", v.isSignalLost());
+            row.put("latitude", position[0]);
+            row.put("longitude", position[1]);
+            row.put("speedKmH", v.speedKmH());
+            row.put("status", v.drivingState());
+            row.put("routeName", v.route().name());
+            row.put("routeKm", Math.round(v.km() * 10) / 10.0);
+            row.put("routeLengthKm", Math.round(v.route().lengthKm() * 10) / 10.0);
+            row.put("isOnHighway", v.isOnHighway());
+            row.put("timestamp", v.status() == Status.PARKED || v.isSignalLost() ? null : now);
+            rows.add(row);
         }
-        return ResponseEntity.ok(result);
+        return rows;
     }
-
 
     @GetMapping("/status")
-    public ResponseEntity<Map<String, Object>> getStatus() {
-        List<VehicleEntity> all = vehicleRepo.findAll();
-        List<Long> runningIds = new ArrayList<>();
-        List<Long> parkedIds = new ArrayList<>();
-
-        for (VehicleEntity v : all) {
-            if ("RUNNING".equals(v.getCurrentStatus())) {
-                runningIds.add(v.getCoreVehicleId());
-            } else {
-                parkedIds.add(v.getCoreVehicleId());
-            }
-        }
-
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("activeCount", runningIds.size());
-        response.put("parkedCount", parkedIds.size());
-        response.put("activeVehicleIds", runningIds);
-        response.put("totalVehicles", all.size());
-        return ResponseEntity.ok(response);
+    public Map<String, Object> getStatus() {
+        List<Long> running = simulation.vehicles().stream()
+                .filter(v -> v.status() == Status.RUNNING).map(VehicleSimulator::vehicleId).toList();
+        int total = simulation.vehicles().size();
+        Map<String, Object> status = new LinkedHashMap<>();
+        status.put("activeCount", running.size());
+        status.put("parkedCount", total - running.size());
+        status.put("activeVehicleIds", running);
+        status.put("totalVehicles", total);
+        status.put("waitingPings", sender.waiting());
+        status.put("problem", simulation.problem());
+        return status;
     }
 }

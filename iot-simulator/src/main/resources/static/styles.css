@@ -268,3 +268,11 @@ td { padding: 12px 14px; vertical-align: middle; }
 .btn-settings-save { flex: 1; }
 .btn-settings-reset { background: rgba(100,116,139,0.15); color: #94a3b8; border: 1px solid rgba(100,116,139,0.2); }
 .btn-settings-reset:hover { background: rgba(100,116,139,0.25); }
+
+/* ── Connection and scenarios ── */
+.problem-bar { margin: 12px 24px 0; padding: 12px 16px; border-radius: 8px; background: #451a1a; border: 1px solid #ef4444; color: #fecaca; font-size: 14px; }
+.iot-status.offline .iot-dot { background: #ef4444; animation: none; }
+.iot-status.offline .iot-status-text { color: #fca5a5; }
+.scenario-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0 0; }
+.scenario-bar .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.scenario-msg { padding: 10px 0 0; min-height: 38px; font-size: 13px; color: #cbd5e1; }

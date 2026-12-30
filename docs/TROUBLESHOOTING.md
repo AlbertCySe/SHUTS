@@ -32,7 +32,7 @@ Find your symptom in the Quick Reference table, then jump to the detailed sectio
 | Direct page links return 404 on deployment | [#17](#issue-17-spa-routing-404s-on-deployment) |
 | Anomaly detection never fires | [#18](#issue-18-anomaly-detection-not-firing) |
 | Monthly bills generated twice | [#19](#issue-19-duplicate-bills-generated) |
-| Simulator crashes after vehicle deleted | [#20](#issue-20-simulator-crashes-after-vehicle-deleted) |
+| Deleted vehicle still in the simulator | [#20](#issue-20-deleted-vehicle-still-in-the-simulator) |
 
 ---
 
@@ -297,27 +297,13 @@ SELECT * FROM vehicle_requests WHERE status = 'PENDING';
 
 ## Issue 11: Simulator Shows No Vehicles
 
-**Root cause:** Simulator syncs vehicles from the main backend on boot.
+**Look at the red bar in the simulator dashboard.** It says what is missing:
 
-**Fix A — Main backend not running when simulator started:**
-```
-1. Start main backend FIRST (wait for "Started TollingSystemApplication")
-2. THEN start run-simulator.bat
-```
+- *"cannot be reached"*: the main backend is not running, or `CORE_API_BASE` is wrong. The simulator connects by itself once it runs.
+- *"IOT_API_KEY must be the same"*: start both apps with the same `.env`.
+- *"no highways yet"*: add a highway in Admin → Highways.
 
-**Fix B — No approved vehicles exist:**
-```
-Simulator only syncs vehicles from GET /api/vehicles on the main backend.
-Complete Scenario 1 in TESTING_GUIDE.md first (create + approve a vehicle).
-Then restart the simulator.
-```
-
-**Fix C — Verify sync endpoint:**
-```bash
-# Use the IOT_API_KEY value from .env
-curl -H "X-Device-Key: YOUR_KEY" http://localhost:8080/api/vehicles
-# Must return at least one vehicle for the simulator to have something to show
-```
+No red bar but no vehicles: approve at least one vehicle in the main project. It appears within a minute.
 
 ---
 
@@ -328,7 +314,7 @@ curl -H "X-Device-Key: YOUR_KEY" http://localhost:8080/api/vehicles
 Check simulator's application.properties:
 core.api.base=http://localhost:8080
 
-If the simulator prints "Main backend refused the GPS data", IOT_API_KEY is missing or
+If the simulator says "The main backend refuses the GPS data", IOT_API_KEY is missing or
 different. The backend and simulator must both be started with the same value from .env.
 
 Check main backend terminal (blue window) for incoming POST /api/iot/data requests.
@@ -338,7 +324,7 @@ Check main backend terminal (blue window) for incoming POST /api/iot/data reques
 ```
 The simulator sends coreVehicleId values. If these don't match real
 vehicle IDs in MySQL, every ping is rejected with a 404.
-Restart the simulator after ensuring vehicles are approved — it re-syncs on boot.
+Approved vehicles appear in the simulator within a minute.
 ```
 
 ---
@@ -353,12 +339,12 @@ SELECT is_on_highway, COUNT(*) FROM location_tracking
 WHERE vehicle_id = 1 GROUP BY is_on_highway;
 -- If all is_on_highway = false: the vehicle was never within 50 m of a registered highway.
 ```
-Only some simulator routes follow a registered highway; the best are Guwahati-Shillong and Ahmedabad-Vadodara. Also check Admin → Highways: if a highway shows **Find road**, only a straight line between its ends is charged. Trips under 0.2 km and vehicles that are not `ACTIVE` are free.
+Simulated vehicles always drive on registered highways, except during a detour. Also check Admin → Highways: if a highway shows **Find road**, only a straight line between its ends is charged. Trips under 0.2 km and vehicles that are not `ACTIVE` are free.
 
 **Fix B — No highways registered:**
 ```sql
 SELECT * FROM highways;
--- If empty: POST /api/highways with coordinates matching the simulator route
+-- If empty: add one in Admin → Highways
 ```
 
 ---
@@ -422,9 +408,9 @@ This uses `vite.config.github.js` which sets `base: './'` for relative asset pat
 
 ## Issue 18: Anomaly Detection Not Firing
 
-**Symptom:** Stopped the simulator but no alert appeared in Admin → Alerts.
+**Symptom:** Closed the simulator but no alert appeared in Admin → Alerts.
 
-**Cause:** An alert comes after 30 minutes of silence, checked every 5 minutes, and only if the vehicle had an open trip on a highway. If an alert of the same type is already open for that vehicle, it counts the new one instead of adding a row.
+**Cause:** "Stop" parks the vehicles off the road, which ends their trips without an alert. Close the window or use "Lose signal" instead. An alert comes after 30 minutes of silence, checked every 5 minutes, and only if the vehicle had an open trip on a highway. If an alert of the same type is already open for that vehicle, it counts the new one instead of adding a row.
 
 For a faster test, lower `MAX_SILENCE` in `HighwayStateProcessor.java` and restart the backend. Change it back afterwards.
 
@@ -440,15 +426,9 @@ Older versions did create real duplicates. Those are listed under **Admin → Bi
 
 ---
 
-## Issue 20: Simulator Crashes After Vehicle Deleted
+## Issue 20: Deleted Vehicle Still in the Simulator
 
-**Symptom:** Simulator throws a NullPointerException or HTTP 404 when trying to broadcast GPS data for a vehicle that was deleted from the main backend.
-
-**Root cause:** The simulator keeps vehicles in its in-memory `ActiveVehicleRegistry` even after they are deleted from MySQL.
-
-**Fix:** Restart the simulator. On boot, `syncLocalDbWithMainBackend()` will detect the missing vehicle (it no longer appears in `GET /api/vehicles`) and remove it from the H2 `simulated_vehicles` table and the active registry.
-
-**Permanent fix (future enhancement):** Add a webhook or polling check in the simulator to detect deleted vehicles and stop their simulation automatically without requiring a restart.
+The simulator asks the main backend for changes every minute, so the vehicle disappears by itself. No restart is needed.
 
 ---
 

@@ -1,6 +1,6 @@
-package com.highway.simulator.repository;
+package com.highway.iot.repository;
 
-import com.highway.simulator.entity.VehicleEntity;
+import com.highway.iot.entity.VehicleEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

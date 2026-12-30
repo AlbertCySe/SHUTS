@@ -137,7 +137,7 @@ Scenario 6 → Profile Update Request   (requires existing users from Scenario 1
 4. Wait for the simulator backend to start (takes ~10 seconds)
 5. The GPS Telemetry Dashboard should open automatically in your browser
 ```
-**Expected:** The dashboard loads at http://localhost:8082. A table of vehicles appears, showing TN01TEST01 with its correct type (CAR) and owner name (Test User).
+**Expected:** The dashboard loads at http://localhost:8082. A table of vehicles appears, showing TN01TEST01 with its correct type (CAR) and its owner as "User #" and the user ID.
 
 ---
 
@@ -148,16 +148,16 @@ Scenario 6 → Profile Update Request   (requires existing users from Scenario 1
 3. Check that the columns show the correct:
    - Vehicle Number: TN01TEST01
    - Vehicle Type: CAR
-   - Owner Name: Test User
+   - Owner: User # and the ID of Test User
 ```
-**Expected:** All three fields match exactly what is in the main database. The simulator synced this data on boot.
+**Expected:** All three fields match exactly what is in the main database. The simulator asks for changes every minute.
 
 ---
 
 **Step 2.3 — Track a Vehicle**
 ```
 1. In the simulator dashboard, find TN01TEST01
-2. Click the "Track" or "Start Simulation" button for that vehicle
+2. Click "Start" if it is parked, then "Track"
 3. Watch the coordinates update live in the dashboard table
 ```
 **Expected:** The `current_latitude`, `current_longitude`, and `current_speed_kmh` columns update every few seconds. The `iotStatus` changes from `PARKED` to `RUNNING`.
@@ -187,7 +187,7 @@ Scenario 6 → Profile Update Request   (requires existing users from Scenario 1
 
 ### Pre-Conditions
 - Scenario 2 is running (GPS simulation active)
-- A highway has been registered with GPS boundaries that overlap the simulated vehicle's route
+- At least one highway is registered; simulated vehicles drive on the registered highways
 - The user's wallet has a balance
 
 ### Steps
@@ -250,7 +250,7 @@ SELECT * FROM highway_usage WHERE vehicle_id = 1 ORDER BY entry_time DESC;
 **What This Tests:** Ending the trip of a vehicle that goes silent, and the admin alert page.
 
 1. Run Scenario 2 until a vehicle has a trip on a highway (Admin → Reports shows its pings on a highway, and the owner's toll for this month goes up).
-2. Close the simulator window.
+2. In the simulator dashboard press **Track** on that vehicle, then **Lose signal**. (Not **Stop**: that parks the vehicle and ends the trip normally.)
 3. Wait 35 minutes. For a faster test, change `MAX_SILENCE` in `HighwayStateProcessor.java` to 2 minutes, restart the backend and change it back afterwards. The check itself runs every 5 minutes.
 4. Log in as admin and open **Alerts**.
 
@@ -260,6 +260,8 @@ SELECT * FROM highway_usage WHERE vehicle_id = 1 ORDER BY entry_time DESC;
 | Trip | Ended at the time of the last ping, not at the time of the check |
 | Wait longer | Still one alert for that vehicle |
 | Press **Close** | The alert leaves the list |
+
+For alerts without waiting: **Impossible jump**, or press **Start** on a deactivated vehicle.
 
 ---
 

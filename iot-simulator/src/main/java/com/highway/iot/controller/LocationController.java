@@ -1,28 +1,33 @@
 package com.highway.iot.controller;
 
-import com.highway.iot.service.RouteSimulatorService;
+import com.highway.iot.model.Ping;
+import com.highway.iot.model.VehicleSimulator;
+import com.highway.iot.service.SimulationService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
 
+/** Live positions for the map on the main website. */
 @RestController
 @RequestMapping("/api/iot")
 public class LocationController {
 
-    @Autowired
-    private RouteSimulatorService simulatorService;
+    private final SimulationService simulation;
 
-    @GetMapping("/live-location")
-    public Map<String, Object> getLiveLocation() {
-        return simulatorService.getCurrentLocation();
+    public LocationController(SimulationService simulation) {
+        this.simulation = simulation;
     }
 
+    /** Vehicles whose device is switched on and has a signal */
     @GetMapping("/live-locations")
-    public List<Map<String, Object>> getAllLiveLocations() {
-        return simulatorService.getAllCurrentLocations();
+    public List<Ping> getAllLiveLocations() {
+        String now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString();
+        return simulation.vehicles().stream()
+                .filter(v -> v.status() != VehicleSimulator.Status.PARKED && !v.isSignalLost())
+                .map(v -> v.ping(now)).toList();
     }
 }

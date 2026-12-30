@@ -310,11 +310,11 @@ The H2 web console is off. To look inside, stop the simulator and open the file 
 | `core_vehicle_id` | `Long` | `BIGINT` | ✅ | ✅ | `@Column(unique=true, nullable=false)` — mirrors `vehicles.vehicle_id` from main MySQL DB |
 | `vehicle_number` | `String` | `VARCHAR(255)` | ❌ | ❌ | License plate — synced from main backend on boot |
 | `vehicle_type` | `String` | `VARCHAR(255)` | ❌ | ❌ | `"CAR"`, `"BIKE"`, `"TRUCK"`, `"BUS"` — stored as plain string |
-| `owner_name` | `String` | `VARCHAR(255)` | ❌ | ❌ | Owner's full name — synced from main backend on boot |
+| `owner_name` | `String` | `VARCHAR(255)` | ❌ | ❌ | `User #` and the owner's ID |
 | `current_status` | `String` | `VARCHAR(255)` | ❌ | ❌ | Values: `RUNNING`, `STOPPED_FOR_BREAK`, `PARKED` |
 | `last_active_timestamp` | `LocalDateTime` | `TIMESTAMP` | ❌ | ❌ | Updated each time the status changes |
 
-**Sync process:** On every simulator boot, `RouteSimulatorService.syncLocalDbWithMainBackend()` calls `GET http://localhost:8080/api/vehicles`, compares the result against existing H2 rows, and inserts/updates to keep them in sync. Vehicles present in MySQL but not H2 are added. Vehicles deleted from MySQL are removed from H2.
+**Sync process:** Every minute, `SimulationService.sync()` compares the vehicles of the main backend with these rows. New vehicles are added, deleted ones removed.
 
 ---
 
@@ -325,7 +325,7 @@ The H2 web console is off. To look inside, stop the simulator and open the file 
 |--------|-----------|-------------|----|----|-------|
 | `id` | `Long` | `BIGINT` AUTO | ✅ | ✅ PK | Auto-generated |
 | `core_vehicle_id` | `Long` | `BIGINT` | ✅ | ❌ | References `simulated_vehicles.core_vehicle_id` (no FK annotation) |
-| `event_type` | `String` | `VARCHAR(255)` | ✅ | ❌ | Values: `TRIP_START`, `TRIP_END`, `STATUS_CHANGE` |
+| `event_type` | `String` | `VARCHAR(255)` | ✅ | ❌ | Values: `TRIP_START`, `TRIP_END`, `BREAK`, `RESUME` |
 | `description` | `String` | `VARCHAR(500)` | ❌ | ❌ | `@Column(length=500)` — human-readable event detail |
 | `timestamp` | `LocalDateTime` | `TIMESTAMP` | ✅ | ❌ | Set to `LocalDateTime.now()` in constructor |
 

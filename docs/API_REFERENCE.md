@@ -112,10 +112,11 @@
 | POST | `/api/simulation/stop-all` | Stop all vehicles |
 | GET | `/api/simulation/status` | Running/parked counts |
 | GET | `/api/simulation/vehicles` | Full vehicle + live data list |
-| GET | `/api/simulation/settings` | Get simulation settings |
-| POST | `/api/simulation/settings` | Update simulation settings |
+| POST | `/api/simulation/vehicles/{id}/{action}` | Control one vehicle |
+| GET | `/api/iot/settings` | Get simulation settings |
+| PUT | `/api/iot/settings` | Update simulation settings |
+| POST | `/api/iot/settings/reset` | Default settings |
 | GET | `/api/iot/live-locations` | All active vehicle GPS (for main frontend map) |
-| GET | `/api/iot/live-location` | Single active vehicle GPS |
 
 ---
 
@@ -479,7 +480,7 @@ Called exclusively by the IoT Simulator. Needs the header `X-Device-Key` with th
 }
 ```
 
-**What happens internally:** Validate → Find the highway → Distance along the road → Update the trip → Save GPS ping. The simulator also sends `isHighway`, which is ignored.
+**What happens internally:** Validate → Find the highway → Distance along the road → Update the trip → Save GPS ping.
 
 **Success (201):**
 ```json
@@ -738,95 +739,51 @@ Errors:   404 { "success": false, "message": "User not found." }
 
 ## 15. Simulator Endpoints (Port 8082)
 
-### POST `/api/simulation/start-all`
+Only reachable from the same computer. The main website may read them; only the simulator's own dashboard may change anything.
+
+### POST `/api/simulation/start-all` and `/stop-all`
 ```json
-{
-  "success": true, "started": 28, "alreadyRunning": 4,
-  "totalActive": 32, "message": "28 vehicle(s) started, 4 already running."
-}
+{ "success": true, "started": 28, "message": "28 vehicle(s) started." }
+{ "success": true, "stopped": 30, "message": "30 vehicle(s) stopped." }
 ```
 
----
-
-### POST `/api/simulation/stop-all`
-```json
-{
-  "success": true, "stopped": 30,
-  "totalActive": 0, "message": "30 vehicle(s) stopped."
-}
-```
-
----
+### POST `/api/simulation/vehicles/{id}/{action}`
+`action`: `start`, `stop`, `lose-signal`, `restore-signal`, `jump` or `detour`. Answers `{ "success", "message" }`; `400` if it is not possible right now, `404` for an unknown vehicle or action.
 
 ### GET `/api/simulation/status`
+`problem` is `null` while everything works.
 ```json
 {
-  "activeCount": 12, "parkedCount": 20,
-  "activeVehicleIds": [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23],
-  "totalVehicles": 32
+  "activeCount": 2, "parkedCount": 1, "activeVehicleIds": [3, 5], "totalVehicles": 3,
+  "waitingPings": 0, "problem": null
 }
 ```
 
----
-
-### GET `/api/simulation/vehicles` — Full Vehicle + Live Data List
-Polled every 2 seconds by the simulator dashboard. Also used by the main frontend.
-```json
-[
-  {
-    "vehicleId": 1, "vehicleNumber": "TN01AB1234",
-    "vehicleType": "CAR", "ownerName": "John Doe",
-    "iotStatus": "RUNNING",
-    "latitude": 12.9716, "longitude": 77.5946,
-    "speedKmH": 85.5, "status": "DRIVING",
-    "routeName": "NH-44 Bangalore to Salem",
-    "isOnHighway": true,
-    "timestamp": "2026-04-01T10:30:00"
-  },
-  {
-    "vehicleId": 2, "vehicleNumber": "TN02CD5678",
-    "vehicleType": "TRUCK", "ownerName": "Jane Smith",
-    "iotStatus": "PARKED",
-    "latitude": null, "longitude": null,
-    "speedKmH": null, "status": "PARKED",
-    "routeName": "—", "isOnHighway": false,
-    "timestamp": null
-  }
-]
-```
-
----
-
-### GET `/api/iot/live-locations` — All Active Vehicles (for Main Frontend Map)
-Polled every 3 seconds by `VehicleTrackingModal.jsx`.
+### GET `/api/simulation/vehicles`
+`timestamp` is `null` while the device sends nothing.
 ```json
 [{
-  "vehicleId": 1, "vehicleNumber": "TN01AB1234",
-  "latitude": 12.9716, "longitude": 77.5946,
-  "speedKmH": 85.5, "status": "DRIVING",
-  "routeName": "NH-44 Bangalore to Salem",
-  "isOnHighway": true,
-  "timestamp": "2026-04-01T10:30:15"
+  "vehicleId": 3, "vehicleNumber": "TN01AB1234", "vehicleType": "CAR", "ownerName": "User #2",
+  "iotStatus": "RUNNING", "signalLost": false,
+  "latitude": 12.9791, "longitude": 79.9629, "speedKmH": 46.2, "status": "DRIVING",
+  "routeName": "Chennai-Bangalore Highway", "routeKm": 68.3, "routeLengthKm": 327.1,
+  "isOnHighway": true, "timestamp": "2026-12-30T22:03:23"
 }]
 ```
 
----
+### GET `/api/iot/live-locations`
+Vehicles whose device is on and has a signal. Polled every 3 seconds by `VehicleTrackingModal.jsx`. Fields as in a GPS ping (section 9).
 
-### GET `/api/simulation/settings`
+### GET, PUT `/api/iot/settings`, POST `/api/iot/settings/reset`
 ```json
 {
-  "speedMultiplier": 1.0,
-  "tickIntervalMs": 1000,
-  "broadcastEnabled": true,
-  "routeCount": 5
+  "trips": { "checkSeconds": 30, "startChance": 0.1, "breakChance": 0.02, "resumeChance": 0.2 },
+  "intervals": { "moveMs": 500, "sendMs": 2000, "saveMs": 5000 },
+  "driving": { "minKmH": 40, "maxKmH": 80, "trafficMinKmH": 5, "trafficMaxKmH": 30,
+               "trafficChance": 0.15, "stopChance": 0.05, "detourChancePerMinute": 0.02 }
 }
 ```
-
-### POST `/api/simulation/settings`
-```json
-Request:  { "speedMultiplier": 2.0, "tickIntervalMs": 500, "broadcastEnabled": true }
-Success (200): Updated settings object (same shape as GET)
-```
+`PUT` needs all fields, and answers `400` with a reason if a value is not allowed.
 
 ---
 

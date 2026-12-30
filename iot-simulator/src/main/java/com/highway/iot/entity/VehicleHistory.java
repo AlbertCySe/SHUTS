@@ -1,4 +1,4 @@
-package com.highway.simulator.entity;
+package com.highway.iot.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;

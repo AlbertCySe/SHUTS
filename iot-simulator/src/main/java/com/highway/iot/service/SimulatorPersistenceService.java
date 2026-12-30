@@ -1,85 +1,73 @@
 package com.highway.iot.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.highway.iot.model.VehicleSimulator;
-import com.highway.simulator.entity.VehicleEntity;
-import com.highway.simulator.repository.VehicleEntityRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
 import java.io.IOException;
-import java.util.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Simulator Persistence Service
- * Periodically stores coordinates in JSON to allow graceful shutdown without losing vehicle routes.
+ * Keeps the route, direction and position of each vehicle in a file, so it continues there after a restart.
  */
 @Service
 public class SimulatorPersistenceService {
 
-    private final ActiveVehicleRegistry registry;
-    private final VehicleEntityRepository vehicleRepo;
-    private final RouteFetchService routeFetchService;
-    private final ObjectMapper objectMapper = new ObjectMapper();
-    private static final String STATE_FILE = "./data/vehicle-state.json";
-    private final Random random = new Random();
+    private static final Logger logger = LoggerFactory.getLogger(SimulatorPersistenceService.class);
 
-    @Autowired
-    public SimulatorPersistenceService(ActiveVehicleRegistry registry,
-                                       VehicleEntityRepository vehicleRepo,
-                                       RouteFetchService routeFetchService) {
-        this.registry = registry;
-        this.vehicleRepo = vehicleRepo;
-        this.routeFetchService = routeFetchService;
+    /** Files from before December 2026 have no highwayId. A position without its route is useless. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record SavedPosition(Long vehicleId, Long highwayId, int direction, double km) {
     }
 
-    @Scheduled(fixedDelayString = "#{@simulatorSettingsService.settings.movement.stateSaveIntervalMs}")
-    public void saveState() {
-        try {
-            File dataDir = new File("./data");
-            if (!dataDir.exists()) dataDir.mkdirs();
+    private final Path file;
+    private final ObjectMapper json;
 
-            List<Map<String, Object>> states = new ArrayList<>();
-            for (VehicleSimulator v : registry.getAll().values()) {
-                Map<String, Object> s = new HashMap<>();
-                s.put("vehicleId", v.getVehicleId());
-                s.put("waypointIndex", v.getCurrentWaypointIndex());
-                s.put("progress", v.getProgressToNext());
-                states.add(s);
+    public SimulatorPersistenceService(@Value("${simulator.state-file}") Path file, ObjectMapper json) {
+        this.file = file;
+        this.json = json;
+    }
+
+    public synchronized void save(Collection<VehicleSimulator> vehicles) {
+        List<SavedPosition> positions = vehicles.stream().map(v -> {
+            synchronized (v) {
+                return new SavedPosition(v.vehicleId(), v.route().highwayId(), v.route().direction(), v.km());
             }
-            objectMapper.writerWithDefaultPrettyPrinter().writeValue(new File(STATE_FILE), states);
+        }).toList();
+        try {
+            Files.createDirectories(file.toAbsolutePath().getParent());
+            Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+            json.writerWithDefaultPrettyPrinter().writeValue(temporary.toFile(), positions);
+            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            System.err.println("Failed to save vehicle state: " + e.getMessage());
+            logger.warn("Could not save the vehicle positions: {}", e.getMessage());
         }
     }
 
-    public void loadSavedState() {
-        File file = new File(STATE_FILE);
-        if (!file.exists()) return;
-
-        try {
-            List<Map<String, Object>> states = objectMapper.readValue(file, 
-                    new TypeReference<List<Map<String, Object>>>() {});
-
-            for (Map<String, Object> state : states) {
-                int id = ((Number) state.get("vehicleId")).intValue();
-                int wpIdx = ((Number) state.get("waypointIndex")).intValue();
-                double progress = ((Number) state.get("progress")).doubleValue();
-
-                Optional<VehicleEntity> v = vehicleRepo.findByCoreVehicleId((long) id);
-                if (v.isPresent() && "RUNNING".equals(v.get().getCurrentStatus())) {
-                    VehicleSimulator sim = routeFetchService.fetchAndAssignRouteForVehicle(id, random.nextInt(routeFetchService.getSelectableRouteCount()) + 1);
-                    if (sim != null) {
-                        sim.restoreState(wpIdx, progress);
-                        registry.add((long) id, sim);
+    public Map<Long, SavedPosition> load() {
+        Map<Long, SavedPosition> positions = new HashMap<>();
+        if (Files.exists(file)) {
+            try {
+                for (SavedPosition position : json.readValue(file.toFile(), SavedPosition[].class)) {
+                    if (position.vehicleId() != null && position.highwayId() != null) {
+                        positions.put(position.vehicleId(), position);
                     }
                 }
+            } catch (IOException e) {
+                logger.warn("Could not read the saved vehicle positions: {}", e.getMessage());
             }
-        } catch (Exception e) {
-            System.err.println("Failed to restore state: " + e.getMessage());
         }
+        return positions;
     }
 }

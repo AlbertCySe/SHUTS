@@ -16,7 +16,7 @@
     <artifactId>iot-simulator</artifactId>
     <version>1.1.0</version>
     <name>IoT Vehicle Simulator</name>
-    <description>Simulates a moving vehicle across Tamil Nadu (Integrated Version)</description>
+    <description>Simulates GPS devices in vehicles on the highways of the main backend</description>
     
     <properties>
         <java.version>17</java.version>
@@ -48,6 +48,12 @@
             <artifactId>spring-boot-devtools</artifactId>
             <scope>runtime</scope>
             <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
     

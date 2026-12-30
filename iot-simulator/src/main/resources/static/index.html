@@ -25,14 +25,16 @@
         </div>
     </div>
     <div class="header-right">
-        <div class="iot-status">
+        <div class="iot-status" id="connection">
             <div class="iot-dot"></div>
-            <div class="iot-status-text">ONLINE · Broadcasting</div>
+            <div class="iot-status-text" id="connection-text">Connecting…</div>
         </div>
         <button class="settings-btn" onclick="openSettings()">⚙️ Settings</button>
         <div class="clock" id="clock">—</div>
     </div>
 </div>
+
+<div class="problem-bar" id="problem" hidden></div>
 
 <!-- Stats Bar -->
 <div class="stats-bar">
@@ -108,6 +110,8 @@
             <button class="modal-close" onclick="closeModal()">✕</button>
         </div>
         <div class="modal-grid" id="modal-body"></div>
+        <div class="scenario-bar" id="modal-actions"></div>
+        <div class="scenario-msg" id="modal-msg"></div>
     </div>
 </div>
 
@@ -117,7 +121,7 @@
     <div class="drawer-header">
         <div>
             <div class="drawer-title">⚙️ Simulation Settings</div>
-            <div class="drawer-sub">Live runtime controls — changes take effect immediately</div>
+            <div class="drawer-sub">Changes work at once, until the simulator is restarted</div>
         </div>
         <button class="drawer-close" onclick="closeSettings()">✕</button>
     </div>

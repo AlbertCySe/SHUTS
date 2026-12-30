@@ -5,47 +5,33 @@
 
 ---
 
-## Feature 1: Dual-Mode IoT Simulation Engine
+## Feature 1: GPS Simulator
 
-### Mode A — Integrated Engine
-Runs inside the main Spring Boot application alongside everything else. Simplest mode — no extra setup.
+A separate Spring Boot application (`iot-simulator/`, port 8082) with its own H2 database. It behaves like GPS devices in vehicles.
 
-### Mode B — Standalone Simulator (Primary Mode)
-A fully separate Spring Boot application (`iot-simulator/`) on Port 8082 with its own embedded H2 database. This is the production-realistic mode.
-
-**Startup sequence:**
 ```
-1. @PostConstruct: initializeAllVehicles() fires on simulator boot
-2. fetchVehiclesFromMainBackend() → GET http://localhost:8080/api/vehicles
-3. syncLocalDbWithMainBackend() → reconcile H2 simulated_vehicles with MySQL vehicles
-4. Each vehicle gets a route assigned via RouteFetchService
-5. @Scheduled tick fires every {movementTickIntervalMs} milliseconds
-6. simulateMovement() advances every RUNNING vehicle one waypoint
-7. IoTBroadcasterService.broadcastLocation() → POST http://localhost:8080/api/iot/data
+Every minute    vehicles, highways and road shapes ← main backend
+Every 500 ms    each running vehicle drives on along its road
+Every 2 s       a ping per vehicle is recorded → queue → POST /api/iot/data
+Every 5 s       route and kilometre of each vehicle are saved for the next start
 ```
 
-**Class:** `com.highway.iot.service.RouteSimulatorService`
+- **Same roads as the tolls:** routes are the backend's own highways, in both directions.
+- **No teleporting:** a trip begins where the last one ended, also after a restart.
+- **Backend down:** pings wait in the queue and are sent later in the order they were recorded.
+- **Settings:** speeds, chances and intervals can be changed in the dashboard and work at once.
 
-```java
-@PostConstruct
-public void initializeAllVehicles();
+**Scenarios**, for one vehicle (dashboard → Track):
 
-@Scheduled(fixedDelayString = "#{@simulatorSettingsService.settings.movement.movementTickIntervalMs}")
-public void simulateMovement();
+| Button | What happens in the main backend |
+|---|---|
+| **Stop** | The vehicle parks 300 m off the road, so its trip ends |
+| **Lose signal** | Nothing is sent. After 30 minutes the trip ends and an alert "GPS signal lost" is raised. If the signal returns earlier, the gap is charged |
+| **Impossible jump** | The vehicle appears up to 30 km away. This is not charged and raises an alert "Impossible jump" |
+| **Leave highway** | A detour of 2 km. The trip ends, and a new one begins after the return |
+| **Start** on a deactivated or scrapped vehicle | It drives, is not charged, and raises an alert "Inactive vehicle driving" |
 
-private List<Map<String, Object>> fetchVehiclesFromMainBackend();
-private void syncLocalDbWithMainBackend(List<Map<String, Object>> mainVehicles);
-public List<Map<String, Object>> getAllCurrentLocations();
-public Map<String, Object> getCurrentLocation();
-```
-
-**Dynamic tick interval:** The `@Scheduled` annotation uses a Spring Expression Language (SpEL) expression `#{@simulatorSettingsService.settings.movement.movementTickIntervalMs}` — this means the tick speed can be changed at runtime via the Settings API without restarting the simulator.
-
-**Offline resilience:** `OfflineStorageService` buffers GPS payloads locally if the main backend is unreachable, then flushes them when connectivity is restored. No GPS data is lost during a temporary backend restart.
-
-**Real-road routes:** `RouteFetchService` attempts to use OSRM (Open Source Routing Machine) for real road-snapped waypoints. If OSRM is unreachable, it falls back to straight-line interpolation between start and end coordinates.
-
-> 💡 **Viva Point:** *"The standalone simulator has offline buffering — if the main backend restarts mid-simulation, no GPS data is lost. This mirrors how real IoT hardware handles intermittent connectivity."*
+> 💡 **Viva Point:** *"If the main backend restarts while vehicles are driving, no toll is lost. The simulator keeps the GPS data and sends it afterwards, and the backend charges by the time recorded in the ping, not by when it arrives."*
 
 ---
 

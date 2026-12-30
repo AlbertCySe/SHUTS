@@ -15,10 +15,12 @@ updateClock();
 async function fetchData() {
     try {
         // Fetch live positions and metadata from this simulator H2 DB
-        const simRes = await fetch('/api/simulation/vehicles');
+        const [simRes, statusRes] = await Promise.all([
+            fetch('/api/simulation/vehicles'), fetch('/api/simulation/status')]);
         if (simRes.ok) {
             allData = await simRes.json();
         }
+        if (statusRes.ok) renderConnection(await statusRes.json());
 
         renderStats();
         renderTable();
@@ -26,9 +28,18 @@ async function fetchData() {
         document.getElementById('stat-sync').textContent = new Date().toLocaleTimeString('en-IN');
     } catch (e) {
         console.error('Fetch error:', e);
+        renderConnection({ problem: 'The simulator does not answer. Is it still running?', waitingPings: 0 });
     }
 }
 
+function renderConnection(status) {
+    const waiting = status.waitingPings > 30 ? ` · ${status.waitingPings} waiting` : '';
+    document.getElementById('connection').classList.toggle('offline', !!status.problem);
+    document.getElementById('connection-text').textContent = (status.problem ? 'NOT CONNECTED' : 'ONLINE') + waiting;
+    const bar = document.getElementById('problem');
+    bar.hidden = !status.problem;
+    bar.textContent = status.problem ? `⚠️ ${status.problem}` : '';
+}
 
 function renderStats() {
     const running = allData.filter(v => v.iotStatus === 'RUNNING').length;
@@ -52,7 +63,8 @@ function speedColor(s) {
     return 'speed-danger';
 }
 
-function statusBadge(st) {
+function statusBadge(st, signalLost) {
+    if (signalLost && st !== 'PARKED') return `<span class="status-badge status-break"><span class="status-dot"></span>No signal</span>`;
     if (!st || st === 'PARKED') return `<span class="status-badge status-parked"><span class="status-dot"></span>Parked</span>`;
     if (st === 'RUNNING' || st === 'DRIVING' || st === 'TRAFFIC' || st === 'STOPPED') return `<span class="status-badge status-running"><span class="status-dot"></span>Running</span>`;
     return `<span class="status-badge status-break"><span class="status-dot"></span>Break</span>`;
@@ -88,7 +100,7 @@ function renderTable() {
             <td class="vehicle-num">${esc(v.vehicleNumber)}</td>
             <td><span class="vehicle-type">${esc(v.vehicleType)}</span></td>
             <td class="owner-cell">${esc(v.ownerName)}</td>
-            <td>${statusBadge(v.iotStatus)}</td>
+            <td>${statusBadge(v.iotStatus, v.signalLost)}</td>
             <td class="speed-val ${speedColor(v.speedKmH)}">
                 ${v.speedKmH != null ? Math.round(v.speedKmH) + ' km/h' : '—'}
             </td>
@@ -104,6 +116,9 @@ function renderTable() {
             </td>
             <td>
                 <button class="btn btn-primary btn-sm" onclick="openTrack(${v.vehicleId})">📡 Track</button>
+                <button class="btn btn-sm ${v.iotStatus === 'RUNNING' ? 'btn-danger' : 'btn-primary'}"
+                    onclick="control(${v.vehicleId}, '${v.iotStatus === 'RUNNING' ? 'stop' : 'start'}')">
+                    ${v.iotStatus === 'RUNNING' ? '⏹ Stop' : '▶ Start'}</button>
             </td>
         </tr>
     `).join('');
@@ -112,6 +127,7 @@ function renderTable() {
 // Track modal
 function openTrack(id) {
     trackingId = id;
+    document.getElementById('modal-msg').textContent = '';
     renderModal();
     document.getElementById('modal').classList.add('open');
 }
@@ -124,6 +140,14 @@ function renderModal() {
     const v = allData.find(x => x.vehicleId === trackingId);
     if (!v) return;
     document.getElementById('modal-title').textContent = `📡 Tracking: ${v.vehicleNumber}`;
+    const driving = v.iotStatus === 'RUNNING';
+    document.getElementById('modal-actions').innerHTML = [
+        [driving ? 'stop' : 'start', driving ? '⏹ Stop' : '▶ Start', true],
+        [v.signalLost ? 'restore-signal' : 'lose-signal', v.signalLost ? '📶 Restore signal' : '📵 Lose signal', v.iotStatus !== 'PARKED' || v.signalLost],
+        ['jump', '⚡ Impossible jump', driving],
+        ['detour', '↪️ Leave highway', driving],
+    ].map(([action, label, enabled]) => `<button class="btn btn-primary btn-sm" ${enabled ? '' : 'disabled'}
+        onclick="control(${v.vehicleId}, '${action}')">${label}</button>`).join('');
     document.getElementById('modal-body').innerHTML = `
         <div class="modal-stat">
             <div class="modal-stat-label">Vehicle Number</div>
@@ -139,7 +163,7 @@ function renderModal() {
         </div>
         <div class="modal-stat">
             <div class="modal-stat-label">IoT Status</div>
-            <div class="modal-stat-val">${statusBadge(v.iotStatus)}</div>
+            <div class="modal-stat-val">${statusBadge(v.iotStatus, v.signalLost)}</div>
         </div>
         <div class="modal-stat">
             <div class="modal-stat-label">Current Speed</div>
@@ -149,12 +173,12 @@ function renderModal() {
         </div>
         <div class="modal-stat">
             <div class="modal-stat-label">Route</div>
-            <div class="modal-stat-val" style="font-size:14px; color:#cbd5e1">${esc(v.routeName)}</div>
+            <div class="modal-stat-val" style="font-size:14px; color:#cbd5e1">${esc(v.routeName)}<br>${v.routeKm} of ${v.routeLengthKm} km</div>
         </div>
         <div class="modal-stat">
             <div class="modal-stat-label">On Highway</div>
             <div class="modal-stat-val ${v.isOnHighway ? 'hw-yes' : 'hw-no'}">
-                ${v.isOnHighway ? '🛣️ Yes — National Highway' : '🏙️ Off-Highway'}
+                ${v.isOnHighway ? '🛣️ Yes' : '🏙️ Off-Highway'}
             </div>
         </div>
         <div class="modal-stat">
@@ -179,6 +203,17 @@ function renderModal() {
 async function startAll() {
     await fetch('/api/simulation/start-all', { method: 'POST' });
     await fetchData();
+}
+async function control(id, action) {
+    const box = document.getElementById('modal-msg');
+    try {
+        const res = await fetch(`/api/simulation/vehicles/${id}/${action}`, { method: 'POST' });
+        box.textContent = (await res.json()).message;
+    } catch {
+        box.textContent = 'The simulator does not answer.';
+    }
+    await fetchData();
+    if (trackingId) renderModal();
 }
 async function stopAll() {
     await fetch('/api/simulation/stop-all', { method: 'POST' });
@@ -217,21 +252,6 @@ function numField(section, key, label, step) {
             onchange="setSetting('${section}','${key}',this.value)" />
     </label>`;
 }
-function selField(section, key, label, options) {
-    const val = currentSettings[section]?.[key] ?? '';
-    const opts = options.map(o => `<option value="${o}"${val===o?' selected':''}>${o}</option>`).join('');
-    return `<label class="settings-field">
-        <span>${label}</span>
-        <select onchange="setSetting('${section}','${key}',this.value)">${opts}</select>
-    </label>`;
-}
-function togField(section, key, label) {
-    const checked = currentSettings[section]?.[key] ? 'checked' : '';
-    return `<label class="settings-toggle-row">
-        <input type="checkbox" ${checked} onchange="setSetting('${section}','${key}',this.checked)" />
-        <span>${label}</span>
-    </label>`;
-}
 function section(title, fields) {
     return `<div class="settings-section">
         <div class="settings-section-title">${title}</div>
@@ -240,59 +260,34 @@ function section(title, fields) {
 }
 
 function renderSettingsForm() {
-    const s = currentSettings;
     document.getElementById('settings-form').innerHTML = [
-        section('Lifecycle', [
-            numField('lifecycle','lifecycleIntervalMs','Lifecycle interval (ms)'),
-            numField('lifecycle','parkedStartProbability','Parked start prob.',0.01),
-            numField('lifecycle','runningPauseProbability','Running pause prob.',0.01),
-            numField('lifecycle','breakResumeProbability','Break resume prob.',0.01),
+        section('Speed', [
+            numField('driving','minKmH','Driving from (km/h)'),
+            numField('driving','maxKmH','to (km/h)'),
+            numField('driving','trafficMinKmH','In traffic from (km/h)'),
+            numField('driving','trafficMaxKmH','to (km/h)'),
         ].join('')),
-        section('Movement', [
-            numField('movement','movementTickIntervalMs','Tick interval (ms)'),
-            numField('movement','backendBroadcastIntervalMs','Broadcast interval (ms)'),
-            numField('movement','stateSaveIntervalMs','State save interval (ms)'),
+        section('On the road (chance, 0 to 1)', [
+            numField('driving','trafficChance','Traffic',0.01),
+            numField('driving','stopChance','Standing still',0.01),
+            numField('driving','detourChancePerMinute','Leaving the highway, per minute',0.01),
         ].join('')),
-        section('Routes', [
-            selField('route','routeSelectionMode','Route selection',['RANDOM','FIRST_ROUTE']),
-            numField('route','completionWaypointOffset','Completion offset'),
-            togField('route','useOsrmRouteGeometry','Use OSRM geometry') +
-            togField('route','fallbackToWaypointsOnOsrmFailure','Fallback to waypoints'),
+        section('Trips (chance at every check, 0 to 1)', [
+            numField('trips','checkSeconds','Check every (seconds)'),
+            numField('trips','startChance','New trip after arriving',0.01),
+            numField('trips','breakChance','Taking a break',0.01),
+            numField('trips','resumeChance','Ending a break',0.01),
         ].join('')),
-        section('Driving Behavior', [
-            numField('drivingBehavior','wanderOffRouteProbability','Wander probability',0.01),
-            numField('drivingBehavior','wanderMaxOffsetDegrees','Max wander offset°',0.001),
-            numField('drivingBehavior','wanderSpeedMinKmH','Wander speed min',0.1),
-            numField('drivingBehavior','wanderSpeedMaxKmH','Wander speed max',0.1),
-            numField('drivingBehavior','highwayStayTicksMin','Highway stay min ticks'),
-            numField('drivingBehavior','highwayStayTicksMax','Highway stay max ticks'),
-            numField('drivingBehavior','wanderTicksMin','Wander ticks min'),
-            numField('drivingBehavior','wanderTicksMax','Wander ticks max'),
-        ].join('')),
-        section('Speed & Status', [
-            numField('speedStatus','drivingProbability','Driving prob.',0.01),
-            numField('speedStatus','trafficProbability','Traffic prob.',0.01),
-            numField('speedStatus','drivingSpeedMinKmH','Driving speed min',0.1),
-            numField('speedStatus','drivingSpeedMaxKmH','Driving speed max',0.1),
-            numField('speedStatus','trafficSpeedMinKmH','Traffic speed min',0.1),
-            numField('speedStatus','trafficSpeedMaxKmH','Traffic speed max',0.1),
-            numField('speedStatus','stoppedSpeedKmH','Stopped speed',0.1),
-        ].join('')),
-        section('Highway Detection', [
-            numField('highwayDetection','highwayToleranceKm','Tolerance (km)',0.1),
+        section('Intervals (ms)', [
+            numField('intervals','moveMs','Move vehicles',100),
+            numField('intervals','sendMs','Send GPS data',100),
+            numField('intervals','saveMs','Save positions',100),
         ].join('')),
     ].join('');
 }
 
 function setSetting(section, key, value) {
-    if (!currentSettings[section]) currentSettings[section] = {};
-    if (value === true || value === false) {
-        currentSettings[section][key] = value;
-    } else if (value !== '' && !isNaN(Number(value))) {
-        currentSettings[section][key] = Number(value);
-    } else {
-        currentSettings[section][key] = value;
-    }
+    currentSettings[section][key] = Number(value);
 }
 
 async function saveSettings() {
@@ -307,7 +302,7 @@ async function saveSettings() {
             currentSettings = await res.json();
             showDrawerMsg('✅ Settings saved successfully.', 'success');
         } else {
-            showDrawerMsg('⚠️ Failed to save settings.', 'error');
+            showDrawerMsg('⚠️ ' + ((await res.json()).message || 'Could not save the settings.'), 'error');
         }
     } catch { showDrawerMsg('⚠️ Could not reach simulator.', 'error'); }
 }
@@ -326,7 +321,7 @@ async function resetSettings() {
 
 function showDrawerMsg(text, type) {
     const el = document.getElementById('drawer-msg');
-    el.innerHTML = text ? `<div class="drawer-msg ${type}">${text}</div>` : '';
+    el.innerHTML = text ? `<div class="drawer-msg ${type}">${esc(text)}</div>` : '';
     if (text) setTimeout(() => el.innerHTML = '', 4000);
 }
 

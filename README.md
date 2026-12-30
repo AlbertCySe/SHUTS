@@ -81,7 +81,7 @@ The entire system — from vehicle registration to monthly billing — is manage
 | ✅ **Automated Cashless Billing** | No toll booths, no cash — monthly bills are paid from a digital wallet |
 | ✅ **Digital Wallet Integration** | Each user has a wallet; bills are deducted from it automatically |
 | ✅ **Monthly Consolidated Billing** | Full monthly records with a complete audit trail |
-| ✅ **Dual-Mode IoT Simulation** | GPS data fed continuously from a simulation engine behaving like real hardware |
+| ✅ **IoT Simulation** | GPS data fed continuously from a simulation engine behaving like real hardware |
 | ✅ **Admin Dashboard & Controls** | Administrators monitor, approve, and manage everything from one place |
 | ✅ **Automated Fraud Detection** | Impossible jumps, lost signals and inactive vehicles raise alerts for the admin |
 | ✅ **Fair Distance-Based Pricing** | Vehicle type × distance × rate per km = exactly what you owe |
@@ -193,7 +193,6 @@ Tolls are not taken while driving. A day after the monthly bill is created, it i
 
 | Module | Technology | Purpose |
 |--------|-----------|---------|
-| **Integrated IoT Engine** | Spring Boot (core) | Simulation bundled with main backend — no extra setup |
 | **Standalone IoT Simulator** | Spring Boot + H2 | Fully decoupled GPS simulator on Port 8082 |
 | **Fraud Detection Engine** | Custom Java algorithms | Detects lost signals, impossible jumps, long stops and inactive vehicles |
 | **Notification Engine** | Spring Boot + HTTP Polling | 30-second polling delivers alerts to frontend |
@@ -377,7 +376,7 @@ run-simulator.bat
 
 | # | Feature | Status |
 |---|---------|--------|
-| 1 | Dual-Mode IoT Simulation (Integrated + Standalone with H2 DB) | ✅ Complete |
+| 1 | Standalone IoT Simulator with its own H2 DB | ✅ Complete |
 | 2 | Haversine Geodetic Distance Calculation | ✅ Complete |
 | 3 | Highway detection on the real road | ✅ Complete |
 | 4 | Automated Toll Calculation Pipeline | ✅ Complete |
@@ -458,7 +457,7 @@ run-simulator.bat
 - [x] Haversine formula distance calculation
 - [x] Automated toll calculation (embedded in pipeline)
 - [x] Rule-based fraud and anomaly detection
-- [x] Dual-Mode IoT Simulation — integrated + standalone with H2 DB
+- [x] Standalone IoT Simulator with its own H2 DB
 - [x] Complete frontend (Admin + User dashboards)
 - [x] Highway usage session tracking
 - [x] Smart Request System — 5 lifecycle operations

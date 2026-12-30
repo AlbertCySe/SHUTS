@@ -1,242 +1,224 @@
 package com.highway.iot.model;
 
-import com.highway.iot.service.SimulatorSettingsService;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Represents one simulated IoT vehicle with its own route, position, and driving state.
+ * One simulated vehicle. Its place is a route plus the kilometres driven on it, so it always moves along the road
+ * and continues where it was after a stop or a restart.
  */
 public class VehicleSimulator {
 
-    public enum SimulationState { DRIVING, TRAFFIC, STOPPED }
-    public enum TravelMode      { HIGHWAY, WANDERING }
+    public enum Status { RUNNING, STOPPED_FOR_BREAK, PARKED }
 
-    private final int vehicleId;
-    private final String routeName;
-    private final SimulatorSettingsService settingsService;
-    private List<double[]> detailedRoute = new ArrayList<>();
-    private AtomicInteger currentWaypointIndex = new AtomicInteger(0);
-    private double progressToNext = 0.0;
-    private boolean routeReady = false;
+    private enum Traffic { DRIVING, TRAFFIC, STOPPED }
 
-    private double currentLat;
-    private double currentLng;
-    private double currentSpeedKmH = 0.0;
-    private int stateTicksRemaining = 0;
-    private SimulationState currentState = SimulationState.DRIVING;
+    private static final double DETOUR_KM = 2;
+    private static final double DETOUR_OFFSET_KM = 0.6;
+    private static final double DETOUR_SPEED_KMH = 30;
+    private static final double JUMP_KM = 30;
+    /** The backend treats more than 200 m as clearly off the road. */
+    private static final double PARKED_AWAY_KM = 0.3;
 
-    // Travel mode: HIGHWAY = follow OSRM route, WANDERING = drift on local roads
-    private TravelMode travelMode = TravelMode.HIGHWAY;
-    private int travelModeTicksRemaining = 0;
-    // Wander drift: accumulated offset from route anchor
-    private double wanderLatOffset = 0.0;
-    private double wanderLngOffset = 0.0;
+    private final long vehicleId;
+    private Route route;
+    private double km;
+    private Status status = Status.PARKED;
+    private boolean signalLost;
 
-    public VehicleSimulator(int vehicleId, String routeName, SimulatorSettingsService settingsService) {
+    private Traffic traffic = Traffic.DRIVING;
+    private double speedKmH;
+    private double trafficSecondsLeft;
+    private double detourStartKm = -1; // -1 when following the road
+    private double[] parkedAt;
+
+    public VehicleSimulator(long vehicleId, Route route, double km) {
         this.vehicleId = vehicleId;
-        this.routeName = routeName;
-        this.settingsService = settingsService;
+        changeRoute(route, km);
     }
 
-    // --- Core Movement Logic (called every 500ms) ---
-    public void tick() {
-        if (!routeReady || detailedRoute.size() < 2) return;
+    /** Puts the vehicle on a route. */
+    public final synchronized void changeRoute(Route newRoute, double newKm) {
+        route = newRoute;
+        km = Math.max(0, Math.min(newRoute.lengthKm(), newKm));
+        detourStartKm = -1;
+        if (parkedAt != null) {
+            parkedAt = besideTheRoad();
+        }
+    }
 
-        // Update travel mode
-        updateTravelMode();
+    /**
+     * Drives on.
+     *
+     * @return true if the vehicle has reached the end of its route
+     */
+    public synchronized boolean move(double seconds, SimulatorSettings.Driving settings) {
+        if (status != Status.RUNNING) {
+            return false;
+        }
+        updateSpeed(seconds, settings);
+        km = Math.min(route.lengthKm(), km + speedKmH * seconds / 3600);
+        if (isOnDetour() && km >= detourStartKm + DETOUR_KM) {
+            detourStartKm = -1;
+        } else if (!isOnDetour() && random(0, 1) < settings.detourChancePerMinute() * seconds / 60) {
+            startDetour();
+        }
+        return km >= route.lengthKm();
+    }
 
-        if (travelMode == TravelMode.WANDERING) {
-            tickWander();
+    private void updateSpeed(double seconds, SimulatorSettings.Driving settings) {
+        if (isOnDetour()) {
+            speedKmH = DETOUR_SPEED_KMH;
             return;
         }
-
-        // ── HIGHWAY mode: follow OSRM route ──
-        int idx = currentWaypointIndex.get();
-        if (idx >= detailedRoute.size() - 1) {
-            currentWaypointIndex.set(0);
-            progressToNext = 0;
-            wanderLatOffset = 0;
-            wanderLngOffset = 0;
-            return;
-        }
-
-        updateSimulationState();
-
-        double[] startPoint = detailedRoute.get(idx);
-        double[] endPoint = detailedRoute.get(idx + 1);
-
-        double segmentLengthMeters = calculateDistanceMeters(
-                startPoint[0], startPoint[1], endPoint[0], endPoint[1]);
-
-        if (segmentLengthMeters < 0.5) {
-            progressToNext = 1.0;
-        } else {
-            double metersPerTick = currentSpeedKmH * (1000.0 / 3600.0) / 2.0;
-            double progressIncrement = metersPerTick / segmentLengthMeters;
-            progressToNext += progressIncrement;
-        }
-
-        if (progressToNext >= 1.0) {
-            currentWaypointIndex.incrementAndGet();
-            progressToNext = 0.0;
-            if (currentWaypointIndex.get() >= detailedRoute.size() - 1) {
-                currentLat = detailedRoute.get(detailedRoute.size() - 1)[0];
-                currentLng = detailedRoute.get(detailedRoute.size() - 1)[1];
+        trafficSecondsLeft -= seconds;
+        if (trafficSecondsLeft <= 0) {
+            double chance = random(0, 1);
+            if (chance < settings.stopChance()) {
+                traffic = Traffic.STOPPED;
+                trafficSecondsLeft = random(5, 15);
+            } else if (chance < settings.stopChance() + settings.trafficChance()) {
+                traffic = Traffic.TRAFFIC;
+                trafficSecondsLeft = random(10, 25);
             } else {
-                currentLat = endPoint[0];
-                currentLng = endPoint[1];
+                traffic = Traffic.DRIVING;
+                trafficSecondsLeft = random(20, 60);
             }
-        } else {
-            currentLat = startPoint[0] + (endPoint[0] - startPoint[0]) * progressToNext;
-            currentLng = startPoint[1] + (endPoint[1] - startPoint[1]) * progressToNext;
         }
+        speedKmH = switch (traffic) {
+            case STOPPED -> 0;
+            case TRAFFIC -> vary(settings.trafficMinKmH(), settings.trafficMaxKmH());
+            case DRIVING -> vary(settings.minKmH(), settings.maxKmH());
+        };
     }
 
-    /** Wander mode: drift with small random offsets on local roads */
-    private void tickWander() {
-        SimulatorSettings.DrivingBehaviorSettings settings = settingsService.getSettings().getDrivingBehavior();
-        double driftSpeedKmH = randomDouble(settings.getWanderSpeedMinKmH(), settings.getWanderSpeedMaxKmH());
-        double metersPerTick = driftSpeedKmH * (1000.0 / 3600.0) / 2.0;
-        // 1 degree lat ≈ 111km => meters to degrees
-        double degPerTick = metersPerTick / 111000.0;
-        // Random direction drift
-        double angle = Math.random() * 2 * Math.PI;
-        wanderLatOffset += degPerTick * Math.cos(angle);
-        wanderLngOffset += degPerTick * Math.sin(angle);
-        double maxOffset = settings.getWanderMaxOffsetDegrees();
-        wanderLatOffset = Math.max(-maxOffset, Math.min(maxOffset, wanderLatOffset));
-        wanderLngOffset = Math.max(-maxOffset, Math.min(maxOffset, wanderLngOffset));
-        // Apply to anchor (current route point)
-        int idx = Math.min(currentWaypointIndex.get(), detailedRoute.size() - 1);
-        double[] anchor = detailedRoute.get(idx);
-        currentLat = anchor[0] + wanderLatOffset;
-        currentLng = anchor[1] + wanderLngOffset;
-        currentSpeedKmH = driftSpeedKmH;
+    private double vary(double min, double max) {
+        double speed = speedKmH < min || speedKmH > max ? random(min, max) : speedKmH + random(-1, 1);
+        return Math.max(min, Math.min(max, speed));
     }
 
-    private void updateTravelMode() {
-        if (travelModeTicksRemaining > 0) {
-            travelModeTicksRemaining--;
-            return;
+    private static double random(double min, double max) {
+        return min >= max ? min : ThreadLocalRandom.current().nextDouble(min, max);
+    }
+
+    // ---- What an operator can do ----
+
+    public synchronized void start() {
+        status = Status.RUNNING;
+        parkedAt = null;
+        trafficSecondsLeft = 0;
+    }
+
+    public synchronized void takeBreak() {
+        status = Status.STOPPED_FOR_BREAK;
+        speedKmH = 0;
+    }
+
+    /** Leaves the road and switches the engine off. */
+    public synchronized void park() {
+        status = Status.PARKED;
+        speedKmH = 0;
+        detourStartKm = -1;
+        parkedAt = besideTheRoad();
+    }
+
+    /** The vehicle drives on, but nothing is sent. */
+    public synchronized void setSignalLost(boolean lost) {
+        signalLost = lost;
+    }
+
+    /** Leaves the highway for a short while and comes back. */
+    public synchronized boolean startDetour() {
+        if (status != Status.RUNNING || isOnDetour() || km + DETOUR_KM > route.lengthKm()) {
+            return false;
         }
-        // At expiry of travel mode, decide next mode
-        SimulatorSettings.DrivingBehaviorSettings settings = settingsService.getSettings().getDrivingBehavior();
-        double rand = Math.random();
-        if (travelMode == TravelMode.HIGHWAY) {
-            if (rand < settings.getWanderOffRouteProbability()) {
-                travelMode = TravelMode.WANDERING;
-                travelModeTicksRemaining = randomInt(settings.getWanderTicksMin(), settings.getWanderTicksMax());
-                wanderLatOffset = 0;
-                wanderLngOffset = 0;
-            } else {
-                travelModeTicksRemaining = randomInt(settings.getHighwayStayTicksMin(), settings.getHighwayStayTicksMax());
+        detourStartKm = km;
+        return true;
+    }
+
+    /** Appears far away from one moment to the next, like a faulty or manipulated device. */
+    public synchronized boolean jump() {
+        if (status != Status.RUNNING) {
+            return false;
+        }
+        double distance = Math.min(JUMP_KM, route.lengthKm() / 3);
+        detourStartKm = -1;
+        km += km + distance < route.lengthKm() ? distance : -distance;
+        return true;
+    }
+
+    // ---- Where it is ----
+
+    private double[] besideTheRoad() {
+        double[] road = route.at(km);
+        for (double offset = PARKED_AWAY_KM; offset < 3; offset += 0.1) {
+            for (int side : new int[] { 1, -1 }) {
+                double[] place = route.beside(road, km, side * offset);
+                if (route.distanceKmTo(place) >= PARKED_AWAY_KM * 0.95) {
+                    return place;
+                }
             }
-        } else { // WANDERING → return to highway
-            travelMode = TravelMode.HIGHWAY;
-            travelModeTicksRemaining = randomInt(settings.getReturnHighwayTicksMin(), settings.getReturnHighwayTicksMax());
         }
+        return route.beside(road, km, PARKED_AWAY_KM);
     }
 
-    private void updateSimulationState() {
-        SimulatorSettings.SpeedStatusSettings settings = settingsService.getSettings().getSpeedStatus();
-        if (stateTicksRemaining > 0) {
-            stateTicksRemaining--;
-            if (currentState == SimulationState.DRIVING) {
-                currentSpeedKmH += (Math.random() * 2 - 1);
-                currentSpeedKmH = clamp(currentSpeedKmH, settings.getDrivingSpeedMinKmH(), settings.getDrivingSpeedMaxKmH());
-            } else if (currentState == SimulationState.TRAFFIC) {
-                currentSpeedKmH += (Math.random() * 4 - 2);
-                currentSpeedKmH = clamp(currentSpeedKmH, settings.getTrafficSpeedMinKmH(), settings.getTrafficSpeedMaxKmH());
-            }
-            return;
+    public synchronized double[] position() {
+        if (parkedAt != null) {
+            return parkedAt;
         }
-
-        double rand = Math.random();
-        if (rand < settings.getDrivingProbability()) {
-            currentState = SimulationState.DRIVING;
-            currentSpeedKmH = randomDouble(settings.getDrivingStartSpeedMinKmH(), settings.getDrivingStartSpeedMaxKmH());
-            stateTicksRemaining = randomInt(settings.getDrivingStateTicksMin(), settings.getDrivingStateTicksMax());
-        } else if (rand < settings.getDrivingProbability() + settings.getTrafficProbability()) {
-            currentState = SimulationState.TRAFFIC;
-            currentSpeedKmH = randomDouble(settings.getTrafficStartSpeedMinKmH(), settings.getTrafficStartSpeedMaxKmH());
-            stateTicksRemaining = randomInt(settings.getTrafficStateTicksMin(), settings.getTrafficStateTicksMax());
-        } else {
-            currentState = SimulationState.STOPPED;
-            currentSpeedKmH = settings.getStoppedSpeedKmH();
-            stateTicksRemaining = randomInt(settings.getStoppedStateTicksMin(), settings.getStoppedStateTicksMax());
+        double[] road = route.at(km);
+        if (!isOnDetour()) {
+            return road;
         }
+        double offset = DETOUR_OFFSET_KM * Math.sin(Math.PI * (km - detourStartKm) / DETOUR_KM);
+        return route.beside(road, detourStartKm, offset);
     }
 
-    private int randomInt(int minInclusive, int maxExclusive) {
-        if (maxExclusive <= minInclusive) return minInclusive;
-        return minInclusive + (int) (Math.random() * (maxExclusive - minInclusive));
+    public synchronized Ping ping(String timestamp) {
+        double[] position = position();
+        return new Ping(vehicleId, position[0], position[1], timestamp, speedKmH(), drivingState(), route.name());
     }
 
-    private double randomDouble(double minInclusive, double maxExclusive) {
-        if (maxExclusive <= minInclusive) return minInclusive;
-        return minInclusive + (Math.random() * (maxExclusive - minInclusive));
+    public synchronized String drivingState() {
+        return switch (status) {
+            case PARKED -> "PARKED";
+            case STOPPED_FOR_BREAK -> "STOPPED";
+            case RUNNING -> isOnDetour() ? "DRIVING" : traffic.name();
+        };
     }
 
-    private double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
+    public synchronized double speedKmH() {
+        return Math.round(speedKmH * 10) / 10.0;
     }
 
-    private double calculateDistanceMeters(double lat1, double lon1, double lat2, double lon2) {
-        final int R = 6371;
-        double latDistance = Math.toRadians(lat2 - lat1);
-        double lonDistance = Math.toRadians(lon2 - lon1);
-        double a = Math.sin(latDistance / 2) * Math.sin(latDistance / 2)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * Math.sin(lonDistance / 2) * Math.sin(lonDistance / 2);
-        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return R * c * 1000;
+    public synchronized boolean isOnDetour() {
+        return detourStartKm >= 0;
     }
 
-    // --- State Persistence ---
-
-    /** Restore state from a previously saved snapshot */
-    public void restoreState(int waypointIndex, double progress) {
-        if (waypointIndex < detailedRoute.size()) {
-            currentWaypointIndex.set(waypointIndex);
-            progressToNext = progress;
-            // Also update lat/lng to match
-            if (waypointIndex < detailedRoute.size() - 1) {
-                double[] s = detailedRoute.get(waypointIndex);
-                double[] e = detailedRoute.get(waypointIndex + 1);
-                currentLat = s[0] + (e[0] - s[0]) * progress;
-                currentLng = s[1] + (e[1] - s[1]) * progress;
-            } else {
-                currentLat = detailedRoute.get(detailedRoute.size() - 1)[0];
-                currentLng = detailedRoute.get(detailedRoute.size() - 1)[1];
-            }
-            System.out.println("  Vehicle " + vehicleId + " restored to waypoint " + waypointIndex 
-                    + " (" + String.format("%.4f", currentLat) + ", " + String.format("%.4f", currentLng) + ")");
-        }
+    public synchronized boolean isOnHighway() {
+        return status != Status.PARKED && !isOnDetour();
     }
 
-    // --- Getters & Setters ---
+    public synchronized boolean isSignalLost() {
+        return signalLost;
+    }
 
-    public int getVehicleId() { return vehicleId; }
-    public String getRouteName() { return routeName; }
-    public double getCurrentLat() { return currentLat; }
-    public double getCurrentLng() { return currentLng; }
-    public double getCurrentSpeedKmH() { return Math.round(currentSpeedKmH * 10.0) / 10.0; }
-    public String getCurrentState() { return currentState.name(); }
-    public String getTravelMode() { return travelMode.name(); }
-    public int getCurrentWaypointIndex() { return currentWaypointIndex.get(); }
-    public double getProgressToNext() { return progressToNext; }
-    public boolean isRouteReady() { return routeReady; }
+    public synchronized boolean isAtEnd() {
+        return km >= route.lengthKm();
+    }
 
-    public List<double[]> getDetailedRoute() { return detailedRoute; }
-    public void setDetailedRoute(List<double[]> route) {
-        this.detailedRoute = route;
-        if (!route.isEmpty()) {
-            currentLat = route.get(0)[0];
-            currentLng = route.get(0)[1];
-            routeReady = true;
-        }
+    public synchronized Status status() {
+        return status;
+    }
+
+    public synchronized Route route() {
+        return route;
+    }
+
+    public synchronized double km() {
+        return km;
+    }
+
+    public long vehicleId() {
+        return vehicleId;
     }
 }

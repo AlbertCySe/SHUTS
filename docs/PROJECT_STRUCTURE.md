@@ -29,7 +29,7 @@ The project is two fully independent Spring Boot applications that communicate o
 | React Pages | 14 |
 | React Components | 15+ |
 | CSS Style Files | 9 |
-| IoT Simulator Services | 8 |
+| IoT Simulator Services | 7 |
 | Database Tables | 12+ |
 
 ---
@@ -61,8 +61,7 @@ SHUTS/                                ← PROJECT ROOT
 │
 ├── iot-simulator/                     ← Standalone IoT Simulator
 │   └── src/main/java/
-│       ├── com/highway/iot/           ← Simulator core
-│       └── com/highway/simulator/     ← Simulator support services
+│       └── com/highway/iot/           ← Simulator
 │
 ├── .env                               ← Credentials (never committed)
 ├── .env.example                       ← Credential template
@@ -643,7 +642,7 @@ Services contain all business logic. Controllers call services; services use rep
 |--------|------|-------------|
 | `POST` | `/api/iot/data` | Receive a GPS ping from a vehicle |
 
-- **Used by:** IoT Simulator's `IoTBroadcasterService` (Port 8082 → Port 8080)
+- **Used by:** IoT Simulator's `PingSender` (Port 8082 → Port 8080)
 
 ---
 
@@ -781,96 +780,56 @@ Services contain all business logic. Controllers call services; services use rep
 - Starts the Standalone Simulator on port 8082 with scheduling enabled.
 
 **`com/highway/iot/BackupH2.java`**
-- Prints a reminder to back up the H2 database file when the simulator shuts down (`@PreDestroy`).
+- Exports the H2 database to an SQL file. Run by hand while the simulator is stopped.
 
 ---
 
 ### H2 Database Entities
 
-**`simulator/entity/VehicleEntity.java`** → H2 table: `vehicles`
-- Stores synced vehicle data from the main backend. Updated on every simulator boot.
+**`iot/entity/VehicleEntity.java`** → H2 table: `simulated_vehicles`
+- Stores synced vehicle data from the main backend. Updated every minute.
 - **Fields:** `id`, `coreVehicleId`, `vehicleNumber`, `vehicleType`, `ownerName`, `currentStatus`, `lastActiveTimestamp`
 
-**`simulator/entity/VehicleHistory.java`** → H2 table: `vehicle_history`
+**`iot/entity/VehicleHistory.java`** → H2 table: `vehicle_history`
 - Append-only log of trip events per vehicle.
-- **Fields:** `id`, `coreVehicleId`, `eventType` (TRIP_START, TRIP_END, STATUS_CHANGE), `eventNote`, `timestamp`
+- **Fields:** `id`, `coreVehicleId`, `eventType` (TRIP_START, TRIP_END, BREAK, RESUME), `description`, `timestamp`
 
 ---
 
 ### In-Memory Runtime Model
 
 **`iot/model/VehicleSimulator.java`** (not a database entity — lives in RAM)
-- Holds the live runtime state of one simulated vehicle: its assigned route waypoints, current position index, speed, and status.
-- **Methods:** `advance()` — moves to the next waypoint on the route. `getCurrentLat()`, `getCurrentLon()`
-- This object is stored in `ActiveVehicleRegistry` while the simulation runs.
+- One vehicle: its route, the kilometres driven on it, speed and status. The position is calculated from these, so a vehicle cannot leave the road by accident.
+- **Methods:** `move(seconds, settings)`, `start()`, `park()`, `takeBreak()`, `startDetour()`, `jump()`, `position()`
+
+**`iot/model/Route.java`** — one driving direction of a highway: place at a kilometre, distance to the road.
+
+**`iot/model/SimulatorSettings.java`** — the settings. Wrong values are refused when they are created.
 
 ---
 
 ### Simulator Services
 
-**`iot/service/ActiveVehicleRegistry.java`**
-- Thread-safe `ConcurrentHashMap<Long, VehicleSimulator>`. The single source of truth for which vehicles are currently being simulated. All simulation services read from and write to this registry.
-- **Methods:** `add()`, `remove()`, `get(vehicleId)`, `getAll()`, `getAllVehicleIds()`, `size()`
+**`iot/service/SimulationService.java`** ⭐ Main Orchestrator
+- Holds all vehicles, keeps them in step with the main backend (`sync()`), lets them drive (`move()`), records pings (`recordPings()`) and starts or parks them.
 
----
+**`iot/service/SimulationSchedule.java`**
+- Says what runs how often. Intervals are read before every run, so changed settings work at once.
 
-**`iot/service/RouteSimulatorService.java`** ⭐ Main Orchestrator
-- On startup (`@PostConstruct`): fetches the real vehicle list from `GET http://localhost:8080/api/vehicles`, syncs to local H2, assigns routes, starts simulating every vehicle.
-- A `@Scheduled` tick fires every second, advancing every active vehicle one waypoint along its route and broadcasting the new position.
-- **Methods:** `initializeAllVehicles()`, `simulationTick()`, `fetchVehiclesFromMainBackend()`, `syncLocalDbWithMainBackend()`, `startSimulationForVehicle(vehicleId)`
+**`iot/service/RouteService.java`**
+- The highways of the main backend as routes, and which route continues where another ends.
 
----
+**`iot/service/BackendClient.java`**
+- All calls to the main backend, with the device key and time limits.
 
-**`iot/service/IoTBroadcasterService.java`**
-- After each simulation tick, POSTs the new GPS coordinates to the main backend (`POST http://localhost:8080/api/iot/data`). Builds the full `IoTDataRequest` payload from the `VehicleSimulator` runtime state.
-- **Method:** `broadcastLocation(VehicleSimulator sim)`
-
----
-
-**`iot/service/RouteFetchService.java`**
-- Builds the list of GPS waypoints for a vehicle's route. Attempts to use OSRM (Open Source Routing Machine) to get real road-snapped routes. Falls back to straight-line interpolation between start and end coordinates if OSRM is unreachable.
-- **Methods:** `fetchAndAssignRouteForVehicle(vehicleId, routeId)`, `fetchOsrmRoute()`, `interpolateDirectRoute()`, `getSelectableRouteCount()`
-
----
-
-**`iot/service/NHDetectionService.java`**
-- Determines if the vehicle's current coordinate is within a known National Highway bounding box. Sets the `isHighway` flag in the broadcast payload.
-- **Methods:** `isOnNationalHighway(lat, lon)`, `getHighwayName(lat, lon)`
-
----
-
-**`iot/service/VehicleLifecycleManager.java`**
-- Starts or stops simulation for a single vehicle. `startVehicle()` fetches a route and registers the vehicle. `stopVehicle()` removes it from the registry and updates H2 status.
-- **Methods:** `startVehicle(vehicleId, routeId)`, `stopVehicle(vehicleId)`, `restartVehicle(vehicleId)`
-
----
-
-**`simulator/service/MovementSimulator.java`**
-- Controls vehicle movement physics — acceleration, deceleration, speed limits per vehicle type, whether to pause at waypoints.
-- **Methods:** `calculateNextSpeed()`, `shouldPauseAtWaypoint()`, `applySpeedLimit(vehicleType)`
-
----
-
-**`simulator/service/GPSGenerator.java`**
-- Adds realistic random jitter to GPS coordinates to mimic real device noise. A perfectly straight GPS trace would look fake.
-- **Method:** `generateNextCoordinate(currentLat, currentLon, targetLat, targetLon, jitterMeters)`
-
----
-
-**`simulator/service/OfflineStorageService.java`**
-- If the main backend is unreachable (e.g. it is restarting), this service buffers unsent GPS payloads locally and retries sending them when the backend comes back online. Prevents data loss during temporary outages.
-- **Methods:** `bufferPayload(payload)`, `flushBuffer()`, `isBackendOnline()`
-
----
+**`iot/service/PingSender.java`**
+- Sends pings in order and keeps them while the backend is down.
 
 **`iot/service/SimulatorPersistenceService.java`**
-- Saves telemetry history records to H2 and updates `VehicleEntity.currentStatus` after state changes.
-
----
+- Saves highway, direction and kilometre of each vehicle in `data/vehicle-state.json`, for the next start.
 
 **`iot/service/SimulatorSettingsService.java`**
-- Manages user-configurable simulation parameters — speed multiplier, tick interval, route assignments. Provides defaults and allows runtime updates from the dashboard.
-- **Methods:** `getSettings()`, `updateSettings()`, `getSpeedMultiplier()`, `getTickIntervalMs()`
+- Holds the current settings.
 
 ---
 
@@ -884,10 +843,8 @@ Services contain all business logic. Controllers call services; services use rep
 | `POST` | `/api/simulation/start-all` | Start all PARKED vehicles |
 | `POST` | `/api/simulation/stop-all` | Stop all RUNNING vehicles |
 | `GET` | `/api/simulation/status` | Active vehicle count + IDs |
-| `POST` | `/api/simulation/start/{vehicleId}` | Start one vehicle |
-| `POST` | `/api/simulation/stop/{vehicleId}` | Stop one vehicle |
+| `POST` | `/api/simulation/vehicles/{id}/{action}` | Start or stop one vehicle, or run a scenario |
 | `GET` | `/api/simulation/vehicles` | Full vehicle list with enriched status |
-| `GET` | `/api/simulation/history/{vehicleId}` | Trip event log for a vehicle |
 
 ---
 
@@ -899,7 +856,7 @@ Services contain all business logic. Controllers call services; services use rep
 
 **`iot/controller/SimulatorSettingsController.java`**
 - Allows the dashboard to adjust simulation speed and tick rate at runtime.
-- **Endpoints:** `GET /api/simulation/settings`, `POST /api/simulation/settings`
+- **Endpoints:** `GET` and `PUT /api/iot/settings`, `POST /api/iot/settings/reset`
 
 ---
 
@@ -909,8 +866,8 @@ Services contain all business logic. Controllers call services; services use rep
 
 | File | Purpose |
 |------|---------|
-| `index.html` | Dashboard shell — loads Leaflet.js map and the vehicle control table |
-| `dashboard.js` | All interactive logic — polls `/api/simulation/vehicles` every 2s, renders vehicle rows, manages Leaflet map markers, handles Start/Stop button clicks |
+| `index.html` | Dashboard page: vehicle table, tracking window, settings |
+| `dashboard.js` | All interactive logic: refreshes the table every 3 s, tracking window with scenarios, settings |
 | `styles.css` | Dark-themed CSS for the dashboard — vehicle table, status badges, map container |
 
 ---
@@ -1098,7 +1055,7 @@ When the IoT Simulator sends one GPS coordinate to the main backend:
 
 ```
 IoT Simulator (Port 8082)
-  IoTBroadcasterService.broadcastLocation()
+  PingSender.sendWaiting()
       ↓ POST /api/iot/data
 Main Backend (Port 8080)
   IoTController
