@@ -10,4 +10,6 @@ import java.util.List;
 public interface UserNotificationRepository extends JpaRepository<UserNotification, Long> {
     List<UserNotification> findByUserIdOrderByCreatedAtDesc(Long userId);
     long countByUserIdAndIsRead(Long userId, boolean isRead);
+
+    boolean existsByIdAndUserId(Long id, Long userId);
 }

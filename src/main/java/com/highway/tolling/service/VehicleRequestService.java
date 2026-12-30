@@ -1,5 +1,6 @@
 package com.highway.tolling.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import com.highway.tolling.model.*;
 import com.highway.tolling.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +44,44 @@ public class VehicleRequestService {
         if (body.containsKey("newOwnerUserId") && body.get("newOwnerUserId") != null && !body.get("newOwnerUserId").isBlank()) {
             req.setNewOwnerUserId(Long.parseLong(body.get("newOwnerUserId")));
         }
+        checkRequest(req);
         return requestRepo.save(req);
+    }
+
+    /** Checked when submitted and again when approved, because the vehicle may have changed hands since. */
+    private void checkRequest(VehicleRequest req) {
+        VehicleRequest.RequestType type = req.getRequestType();
+        String number = req.getRequestedVehicleNumber();
+        boolean hasNumber = number != null && !number.isBlank();
+
+        if (type == VehicleRequest.RequestType.ADD) {
+            if (!hasNumber || req.getRequestedVehicleType() == null || req.getRequestedVehicleType().isBlank()) {
+                throw new IllegalArgumentException("Vehicle number and type are required.");
+            }
+        } else if (req.getVehicleId() == null
+                || !vehicleRepo.existsByVehicleIdAndUser_UserId(req.getVehicleId(), req.getUserId())) {
+            throw new IllegalArgumentException("This vehicle does not belong to the requester.");
+        }
+        if (type == VehicleRequest.RequestType.ADD || type == VehicleRequest.RequestType.MODIFY) {
+            if (hasNumber && vehicleRepo.findByVehicleNumber(number.trim().toUpperCase())
+                    .filter(other -> !other.getVehicleId().equals(req.getVehicleId())).isPresent()) {
+                throw new IllegalArgumentException("That vehicle number is already registered.");
+            }
+        }
+        if (type == VehicleRequest.RequestType.SELL
+                && (req.getNewOwnerUserId() == null || req.getNewOwnerUserId().equals(req.getUserId())
+                        || !userRepo.existsById(req.getNewOwnerUserId()))) {
+            throw new IllegalArgumentException("Enter the user ID of the new owner.");
+        }
+    }
+
+    private VehicleRequest findPending(Long requestId) {
+        VehicleRequest req = requestRepo.findWithLockById(requestId)
+                .orElseThrow(() -> new IllegalArgumentException("Request not found: " + requestId));
+        if (req.getStatus() != VehicleRequest.RequestStatus.PENDING) {
+            throw new IllegalArgumentException("This request was already " + req.getStatus().name().toLowerCase() + ".");
+        }
+        return req;
     }
 
     public List<VehicleRequest> getAll()               { return requestRepo.findAllByOrderByCreatedAtDesc(); }
@@ -51,9 +89,10 @@ public class VehicleRequestService {
     public long getPendingCount()                      { return requestRepo.countByStatus(VehicleRequest.RequestStatus.PENDING); }
 
     /** Admin approves — executes the action */
+    @Transactional
     public VehicleRequest approve(Long requestId, String adminNotes) {
-        VehicleRequest req = requestRepo.findById(requestId)
-                .orElseThrow(() -> new RuntimeException("Request not found: " + requestId));
+        VehicleRequest req = findPending(requestId);
+        checkRequest(req);
 
         String notifTitle, notifMsg;
 
@@ -62,7 +101,7 @@ public class VehicleRequestService {
                 User owner = userRepo.findById(req.getUserId())
                         .orElseThrow(() -> new RuntimeException("User not found"));
                 Vehicle v = new Vehicle();
-                v.setVehicleNumber(req.getRequestedVehicleNumber().toUpperCase());
+                v.setVehicleNumber(req.getRequestedVehicleNumber().trim().toUpperCase());
                 v.setVehicleType(VehicleType.valueOf(req.getRequestedVehicleType().toUpperCase()));
                 v.setUser(owner);
                 vehicleRepo.save(v);
@@ -80,10 +119,10 @@ public class VehicleRequestService {
             case SCRAP -> {
                 Vehicle v = vehicleRepo.findById(req.getVehicleId())
                         .orElseThrow(() -> new RuntimeException("Vehicle not found"));
-                v.setStatus("SCRAPED");
+                v.setStatus("SCRAPPED");
                 vehicleRepo.save(v);
                 notifTitle = "✅ Vehicle Scrap Request Approved";
-                notifMsg = "Vehicle " + v.getVehicleNumber() + " has been marked as scraped.";
+                notifMsg = "Vehicle " + v.getVehicleNumber() + " has been marked as scrapped.";
             }
             case SELL -> {
                 Vehicle v = vehicleRepo.findById(req.getVehicleId())
@@ -99,7 +138,7 @@ public class VehicleRequestService {
                 Vehicle v = vehicleRepo.findById(req.getVehicleId())
                         .orElseThrow(() -> new RuntimeException("Vehicle not found"));
                 if (req.getRequestedVehicleNumber() != null && !req.getRequestedVehicleNumber().isBlank())
-                    v.setVehicleNumber(req.getRequestedVehicleNumber().toUpperCase());
+                    v.setVehicleNumber(req.getRequestedVehicleNumber().trim().toUpperCase());
                 if (req.getRequestedVehicleType() != null && !req.getRequestedVehicleType().isBlank())
                     v.setVehicleType(VehicleType.valueOf(req.getRequestedVehicleType().toUpperCase()));
                 vehicleRepo.save(v);
@@ -119,9 +158,9 @@ public class VehicleRequestService {
     }
 
     /** Admin rejects — notifies user */
+    @Transactional
     public VehicleRequest reject(Long requestId, String adminNotes) {
-        VehicleRequest req = requestRepo.findById(requestId)
-                .orElseThrow(() -> new RuntimeException("Request not found: " + requestId));
+        VehicleRequest req = findPending(requestId);
 
         String reason = (adminNotes != null && !adminNotes.isBlank()) ? " Reason: " + adminNotes : "";
         notificationRepo.save(new UserNotification(req.getUserId(),

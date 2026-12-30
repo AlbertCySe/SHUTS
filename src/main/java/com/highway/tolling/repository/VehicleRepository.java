@@ -33,4 +33,6 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
      * Find all vehicles belonging to a specific user
      */
     java.util.List<Vehicle> findByUser_UserId(Long userId);
+
+    boolean existsByVehicleIdAndUser_UserId(Long vehicleId, Long userId);
 }

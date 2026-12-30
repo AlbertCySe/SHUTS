@@ -173,7 +173,7 @@ server: { port: 3001 }
 
 **Fix A — Clear cache and reinstall:**
 ```bash
-cd Initial/frontend
+cd frontend
 npm cache clean --force
 rd /s /q node_modules     # Windows
 rm -rf node_modules       # macOS/Linux
@@ -209,7 +209,7 @@ Access to XMLHttpRequest at 'http://localhost:8080/api/...' from origin
 Most common cause. The frontend can't reach the backend.
 ```bash
 curl http://localhost:8080/api/users
-# If this fails — start the backend first
+# "Please log in." means it is running. If this fails — start the backend first
 ```
 
 **Fix B — Wrong proxy config in vite.config.js:**
@@ -314,7 +314,8 @@ Then restart the simulator.
 
 **Fix C — Verify sync endpoint:**
 ```bash
-curl http://localhost:8080/api/vehicles
+# Use the IOT_API_KEY value from .env
+curl -H "X-Device-Key: YOUR_KEY" http://localhost:8080/api/vehicles
 # Must return at least one vehicle for the simulator to have something to show
 ```
 
@@ -325,8 +326,10 @@ curl http://localhost:8080/api/vehicles
 **Fix A — Simulator not broadcasting to main backend:**
 ```
 Check simulator's application.properties:
-core.api.url=http://localhost:8080/api/iot/data
 core.api.base=http://localhost:8080
+
+If the simulator prints "Main backend refused the GPS data", IOT_API_KEY is missing or
+different. The backend and simulator must both be started with the same value from .env.
 
 Check main backend terminal (blue window) for incoming POST /api/iot/data requests.
 ```
@@ -394,7 +397,7 @@ F12 → Console → look for red errors → fix the import path or missing compo
 
 **Fix B — Dependencies not installed:**
 ```bash
-cd Initial/frontend && npm install && npm run dev
+cd frontend && npm install && npm run dev
 ```
 
 ---

@@ -1,5 +1,6 @@
 package com.highway.tolling.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -33,6 +34,16 @@ public class User {
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
+
+    /** BCrypt hash. Null until the user sets a password, and they cannot log in before that. */
+    @JsonIgnore
+    @Column(length = 100)
+    private String passwordHash;
+
+    /** Null in rows from before roles existed, which means USER. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private UserRole role = UserRole.USER;
 
     // Constructors
     public User() {
@@ -93,6 +104,22 @@ public class User {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public UserRole getRole() {
+        return role == null ? UserRole.USER : role;
+    }
+
+    public void setRole(UserRole role) {
+        this.role = role;
     }
 
     @Override

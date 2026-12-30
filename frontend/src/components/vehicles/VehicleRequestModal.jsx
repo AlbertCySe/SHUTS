@@ -10,7 +10,7 @@ const REQUEST_TYPES = [
     { value: 'MODIFY',     label: '✏️ Modify Vehicle Details',  desc: 'Change vehicle number or type' },
 ];
 
-const VEHICLE_TYPES = ['CAR', 'BIKE', 'TRUCK'];
+const VEHICLE_TYPES = ['CAR', 'BIKE', 'BUS', 'TRUCK'];
 
 function VehicleRequestModal({ vehicles, preSelectedVehicle, onClose, onSuccess }) {
     const session = getSession();
@@ -60,12 +60,15 @@ function VehicleRequestModal({ vehicles, preSelectedVehicle, onClose, onSuccess 
             await postRequest('/vehicle-requests', payload);
             setMessage({ type: 'success', text: '✅ Request submitted! Admin will review it shortly.' });
             setTimeout(() => { onSuccess && onSuccess(); onClose(); }, 2000);
-        } catch { setMessage({ type: 'error', text: '❌ Failed to submit. Please try again.' }); }
+        } catch (err) {
+            const reason = err.response?.data;
+            setMessage({ type: 'error', text: `❌ ${typeof reason === 'string' && reason ? reason : 'Failed to submit. Please try again.'}` });
+        }
         finally { setLoading(false); }
     };
 
     const selectedType = REQUEST_TYPES.find(t => t.value === requestType);
-    const activeVehicles = vehicles?.filter(v => v.status !== 'SCRAPED') || [];
+    const activeVehicles = vehicles?.filter(v => v.status !== 'SCRAPPED') || [];
 
     return (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>

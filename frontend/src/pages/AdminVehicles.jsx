@@ -30,7 +30,7 @@ function AdminVehicles() {
             vehicleId: vehicle.vehicleId, 
             vehicleNumber: vehicle.vehicleNumber, 
             vehicleType: vehicle.vehicleType,
-            userId: vehicle.user?.userId || ''
+            userId: vehicle.ownerId || ''
         });
         setShowModal(true);
     }, []);

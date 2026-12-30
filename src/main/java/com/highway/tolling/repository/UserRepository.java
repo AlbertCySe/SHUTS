@@ -1,5 +1,6 @@
 package com.highway.tolling.repository;
 
+import com.highway.tolling.model.UserRole;
 import com.highway.tolling.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -44,4 +45,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * @return true if user exists, false otherwise
      */
     boolean existsByPhoneNumber(String phoneNumber);
+
+    Optional<User> findByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByRole(UserRole role);
 }

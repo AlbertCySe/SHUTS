@@ -1,5 +1,7 @@
 package com.highway.tolling.controller;
 
+import java.util.NoSuchElementException;
+import com.highway.tolling.security.PasswordService;
 import com.highway.tolling.model.Bill;
 import com.highway.tolling.model.Wallet;
 import com.highway.tolling.scheduler.MonthlyBillingScheduler;
@@ -26,13 +28,15 @@ public class AdminController {
     private final AdminService adminService;
     private final WalletService walletService;
     private final MonthlyBillingScheduler monthlyBillingScheduler;
+    private final PasswordService passwordService;
 
     @Autowired
     public AdminController(AdminService adminService, WalletService walletService,
-            MonthlyBillingScheduler monthlyBillingScheduler) {
+            MonthlyBillingScheduler monthlyBillingScheduler, PasswordService passwordService) {
         this.adminService = adminService;
         this.walletService = walletService;
         this.monthlyBillingScheduler = monthlyBillingScheduler;
+        this.passwordService = passwordService;
     }
 
     /**
@@ -101,9 +105,11 @@ public class AdminController {
      */
     @PostMapping("/generate-bills")
     public ResponseEntity<Map<String, Object>> generateBills() {
-        monthlyBillingScheduler.triggerBillGeneration();
+        int count = monthlyBillingScheduler.triggerBillGeneration();
         Map<String, Object> response = new HashMap<>();
-        response.put("message", "Monthly bill generation triggered successfully!");
+        response.put("success", true);
+        response.put("message", bulkMessage(count));
+        response.put("billsGenerated", count);
         return ResponseEntity.ok(response);
     }
 
@@ -124,8 +130,8 @@ public class AdminController {
             return ResponseEntity.ok(response);
         } else {
             response.put("success", false);
-            response.put("message", "No usage found or bill already exists for User " + userId);
-            return ResponseEntity.status(HttpStatus.NO_CONTENT).body(response);
+            response.put("message", "No bill created for User " + userId + ": no usage last month, or already billed.");
+            return ResponseEntity.ok(response);
         }
     }
 
@@ -146,8 +152,8 @@ public class AdminController {
             return ResponseEntity.ok(response);
         } else {
             response.put("success", false);
-            response.put("message", "No usage found or bill already exists for Vehicle " + vehicleId);
-            return ResponseEntity.status(HttpStatus.NO_CONTENT).body(response);
+            response.put("message", "No bill created for Vehicle " + vehicleId + ": no usage last month, or already billed.");
+            return ResponseEntity.ok(response);
         }
     }
 
@@ -160,7 +166,7 @@ public class AdminController {
         int count = monthlyBillingScheduler.generateBillsForAllVehicles();
         Map<String, Object> response = new HashMap<>();
         response.put("success", true);
-        response.put("message", "Completed bulk vehicle bill generation.");
+        response.put("message", bulkMessage(count));
         response.put("billsGenerated", count);
         return ResponseEntity.ok(response);
     }
@@ -176,94 +182,21 @@ public class AdminController {
     }
 
     /**
-     * Get all pending recharge requests
-     * GET /api/admin/wallets/recharge-requests
+     * Create a one-time link that lets a user set their password. Valid for 24 hours.
+     * POST /api/admin/users/{userId}/password-link
      */
-    @GetMapping("/wallets/recharge-requests")
-    public ResponseEntity<List<com.highway.tolling.model.WalletRechargeRequest>> getPendingRechargeRequests(
-            @Autowired com.highway.tolling.repository.WalletRechargeRequestRepository rechargeRepo) {
-        return ResponseEntity.ok(rechargeRepo.findByStatusOrderByRequestDateAsc(com.highway.tolling.model.RechargeStatus.PENDING));
-    }
-
-    /**
-     * Approve or decline a recharge request
-     * POST /api/admin/wallets/recharge-requests/{id}/{action}
-     * action: approve or decline
-     */
-    @PostMapping("/wallets/recharge-requests/{id}/{action}")
-    public ResponseEntity<Map<String, Object>> handleRechargeRequest(
-            @PathVariable Long id, @PathVariable String action,
-            @Autowired com.highway.tolling.repository.WalletRechargeRequestRepository rechargeRepo,
-            @Autowired com.highway.tolling.service.WalletService walletService) {
-        
-        Map<String, Object> response = new HashMap<>();
-        com.highway.tolling.model.WalletRechargeRequest request = rechargeRepo.findById(id).orElse(null);
-        if (request == null) {
-            response.put("success", false);
-            response.put("message", "Request not found.");
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
-        }
-
-        if (request.getStatus() != com.highway.tolling.model.RechargeStatus.PENDING) {
-            response.put("success", false);
-            response.put("message", "Request is already processed.");
-            return ResponseEntity.badRequest().body(response);
-        }
-
-        if ("approve".equalsIgnoreCase(action)) {
-            // Find wallet by user ID
-            com.highway.tolling.model.Wallet wallet = walletService.getWalletByUserId(request.getUser().getUserId()).orElse(null);
-            if (wallet != null) {
-                walletService.addBalance(wallet.getWalletId(), request.getAmount());
-            } else {
-                // Should not happen, but fallback creating wallet
-                walletService.createWallet(request.getUser(), request.getAmount(), 0.0);
-            }
-
-            request.setStatus(com.highway.tolling.model.RechargeStatus.APPROVED);
-            request.setProcessedDate(java.time.LocalDateTime.now());
-            rechargeRepo.save(request);
-
-            response.put("success", true);
-            response.put("message", "Request approved and wallet updated.");
-            return ResponseEntity.ok(response);
-        } else if ("decline".equalsIgnoreCase(action)) {
-            request.setStatus(com.highway.tolling.model.RechargeStatus.REJECTED);
-            request.setProcessedDate(java.time.LocalDateTime.now());
-            rechargeRepo.save(request);
-
-            response.put("success", true);
-            response.put("message", "Request declined.");
-            return ResponseEntity.ok(response);
-        } else {
-            response.put("success", false);
-            response.put("message", "Invalid action.");
-            return ResponseEntity.badRequest().body(response);
+    @PostMapping("/users/{userId}/password-link")
+    public ResponseEntity<Map<String, Object>> createPasswordLink(@PathVariable Long userId) {
+        try {
+            return ResponseEntity.ok(Map.of("success", true, "link", passwordService.createLinkFor(userId)));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", e.getMessage()));
         }
     }
 
-    /**
-     * Manually Top-Up User Wallet (Admin Override)
-     * POST /api/admin/wallets/user/{userId}/topup
-     */
-    @PostMapping("/wallets/user/{userId}/topup")
-    public ResponseEntity<Map<String, Object>> manualTopUp(
-            @PathVariable Long userId, @RequestBody Map<String, Object> payload,
-            @Autowired com.highway.tolling.service.WalletService walletService) {
-        
-        Map<String, Object> response = new HashMap<>();
-        Double amount = Double.valueOf(payload.get("amount").toString());
-
-        com.highway.tolling.model.Wallet wallet = walletService.getWalletByUserId(userId).orElse(null);
-        if (wallet == null) {
-            response.put("success", false);
-            response.put("message", "Wallet not found for user.");
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
-        }
-
-        walletService.addBalance(wallet.getWalletId(), amount);
-        response.put("success", true);
-        response.put("message", "₹" + amount + " added to user wallet successfully.");
-        return ResponseEntity.ok(response);
+    private static String bulkMessage(int count) {
+        return count == 0
+                ? "No new bills: there was no usage last month, or it is already billed."
+                : count + (count == 1 ? " bill" : " bills") + " created for last month.";
     }
 }

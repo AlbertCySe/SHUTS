@@ -8,7 +8,7 @@ function BillsTable({ bills, vehicles, loading, onExportCSV, onPayBill }) {
     const [currentPage, setCurrentPage] = React.useState(1);
 
     const filteredBills = bills.filter(b => {
-        const statusMatch = billFilter === 'All' || (b.isPaid ? 'PAID' : 'PENDING') === billFilter || b.status === billFilter;
+        const statusMatch = billFilter === 'All' || b.status === billFilter;
         const vehicleMatch = vehicleFilter === 'All' || String(b.vehicle?.vehicleId || b.vehicleId) === vehicleFilter;
         return statusMatch && vehicleMatch;
     });
@@ -51,7 +51,7 @@ function BillsTable({ bills, vehicles, loading, onExportCSV, onPayBill }) {
                 : pagedBills.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '30px', color: '#7f8c8d' }}>
                         <div style={{ fontSize: '40px' }}>🧾</div>
-                        <p>No bills found. Generate your first bill above!</p>
+                        <p>No bills found. Bills are created at the start of each month for the month before.</p>
                     </div>
                 ) : (
                     <>
@@ -65,7 +65,7 @@ function BillsTable({ bills, vehicles, loading, onExportCSV, onPayBill }) {
                                 </thead>
                                 <tbody>
                                     {pagedBills.map((bill, i) => {
-                                        const isPaid = bill.isPaid || bill.status === 'PAID';
+                                        const isPaid = bill.status === 'PAID';
                                         return (
                                             <tr key={bill.billId || i}>
                                                 <td><span className="admin-id-pill">#{(currentPage - 1) * BILLS_PER_PAGE + i + 1}</span></td>

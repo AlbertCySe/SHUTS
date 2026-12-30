@@ -140,7 +140,7 @@ function TollHistory() {
                                             <tr key={bill.billId || i}>
                                                 <td><span className="admin-id-pill">#{i + 1}</span></td>
                                                 <td>{bill.billMonth || 'N/A'}</td>
-                                                <td>{bill.vehicle?.vehicleNumber || bill.vehicleNumber || 'N/A'}</td>
+                                                <td>{bill.vehicleId ? (vehicles.find(v => v.vehicleId === bill.vehicleId)?.vehicleNumber || `Vehicle #${bill.vehicleId}`) : 'All vehicles'}</td>
                                                 <td>{bill.totalDistance ? `${parseFloat(bill.totalDistance).toFixed(2)} km` : 'N/A'}</td>
                                                 <td style={{ fontWeight: 'bold', color: '#8e44ad' }}>
                                                     ₹{parseFloat(bill.totalAmount || 0).toFixed(2)}
@@ -148,10 +148,10 @@ function TollHistory() {
                                                 <td>
                                                     <span style={{
                                                         padding: '3px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 'bold',
-                                                        background: bill.isPaid ? 'rgba(39,174,96,0.1)' : 'rgba(231,76,60,0.1)',
-                                                        color: bill.isPaid ? '#27ae60' : '#e74c3c'
+                                                        background: bill.status === 'PAID' ? 'rgba(39,174,96,0.1)' : 'rgba(231,76,60,0.1)',
+                                                        color: bill.status === 'PAID' ? '#27ae60' : '#e74c3c'
                                                     }}>
-                                                        {bill.isPaid ? '✅ Paid' : '⏳ Pending'}
+                                                        {bill.status === 'PAID' ? '✅ Paid' : '⏳ Pending'}
                                                     </span>
                                                 </td>
                                                 <td style={{ color: '#7f8c8d', fontSize: '13px' }}>

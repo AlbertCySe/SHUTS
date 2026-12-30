@@ -21,6 +21,9 @@ function AdminUsers() {
     // View Profile State
     const [viewingUser, setViewingUser] = useState(null);
 
+    // One-time link for setting a password
+    const [passwordLink, setPasswordLink] = useState(null);
+
     useEffect(() => {
         fetchUsers();
     }, []);
@@ -54,16 +57,25 @@ function AdminUsers() {
         setActionLoading(true);
         try {
             if (modalMode === 'add') {
-                await postRequest('/users', formData);
+                await handlePasswordLink(await postRequest('/users', formData));
             } else {
                 await putRequest(`/users/${formData.userId}`, formData);
             }
             setShowModal(false);
             fetchUsers(); // Refresh the list
         } catch (err) {
-            alert(`Failed to ${modalMode} user. Please verify details and try again.`);
+            alert(err.response?.data?.message || `Failed to ${modalMode} user. Please verify details and try again.`);
         } finally {
             setActionLoading(false);
+        }
+    };
+
+    const handlePasswordLink = async (user) => {
+        try {
+            const { link } = await postRequest(`/admin/users/${user.userId}/password-link`);
+            setPasswordLink({ name: user.name, link });
+        } catch (err) {
+            alert(err.response?.data?.message || 'Could not create a password link.');
         }
     };
 
@@ -94,6 +106,22 @@ function AdminUsers() {
                 </div>
             )}
 
+            {passwordLink && (
+                <div className="card">
+                    <h3 style={{ marginTop: 0 }}>🔑 Password link for {passwordLink.name}</h3>
+                    <p>Send this to the user. It works once, for 24 hours, and replaces any earlier link.</p>
+                    <input
+                        type="text"
+                        readOnly
+                        aria-label="Password link"
+                        value={passwordLink.link}
+                        onFocus={e => e.target.select()}
+                        style={{ width: '100%', padding: '10px', marginBottom: '12px' }}
+                    />
+                    <button className="btn btn-secondary" onClick={() => setPasswordLink(null)}>Close</button>
+                </div>
+            )}
+
             <AdminUsersTable 
                 users={users}
                 handleAddClick={handleAddClick}
@@ -101,6 +129,7 @@ function AdminUsers() {
                 setViewingUser={setViewingUser}
                 handleEditClick={handleEditClick}
                 handleDelete={handleDelete}
+                handlePasswordLink={handlePasswordLink}
             />
 
             <AdminUserFormModal 

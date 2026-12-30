@@ -37,7 +37,7 @@
 
 ```bash
 # Navigate to the frontend directory
-cd Initial/frontend
+cd frontend
 
 # Install dependencies
 npm install
@@ -91,15 +91,16 @@ frontend/
 │   │
 │   ├── services/
 │   │   ├── api.js                 ← Pre-configured Axios instance + 5 helper functions
-│   │   └── auth.js                ← Login, session management (sessionStorage)
+│   │   └── auth.js                ← Login, logout, who is logged in
 │   │
 │   ├── hooks/
 │   │   └── usePagination.js       ← Client-side pagination logic
 │   │
 │   ├── pages/
 │   │   ├── Home.jsx               ← Public landing page
-│   │   ├── Login.jsx              ← Tabbed user/admin login form
+│   │   ├── Login.jsx              ← Login form for users and admins
 │   │   ├── Register.jsx           ← New user registration
+│   │   ├── SetPassword.jsx        ← Use a password link, or ask for one
 │   │   ├── Users.jsx              ← User profile + update request history
 │   │   ├── UserDashboard.jsx      ← User home hub — summary cards + vehicles
 │   │   ├── Vehicles.jsx           ← Vehicle list with IoT status indicator
@@ -112,8 +113,7 @@ frontend/
 │   │   ├── AdminBilling.jsx       ← Manual billing trigger panel
 │   │   ├── AdminWallets.jsx       ← Recharge request approvals + top-up
 │   │   ├── AdminReports.jsx       ← Deep-dive GPS forensics per vehicle
-│   │   ├── AdminProfileRequests.jsx ← Profile change approval queue
-│   │   └── DbViewer.jsx           ← Dev tool: floating raw DB viewer
+│   │   └── AdminProfileRequests.jsx ← Profile change approval queue
 │   │
 │   ├── components/
 │   │   ├── Header.jsx             ← Top nav bar
@@ -186,18 +186,18 @@ frontend/
 | `/admin/reports` | `AdminReports` | Admin only | ✅ |
 | `/admin/profile-requests` | `AdminProfileRequests` | Admin only | ✅ |
 
-> **Note:** `Header` and `DbViewer` are rendered globally **outside** the `<Routes>` block — they appear on every page.
+> **Note:** `Header` is rendered **outside** the `<Routes>` block, so it appears on every page. These checks only choose what to show; the server enforces access on every request.
 
 ### Authentication Flow
 
 ```
 User visits any protected route
         ↓
-App.jsx checks isAuthenticated() → reads sessionStorage key 'sht_user_session'
+App.jsx asks the server who is logged in (GET /auth/me, using the session cookie)
         ↓
 Not authenticated → redirect to /login
         ↓
-Login.jsx → POST /auth/login → success response stored in sessionStorage
+Login.jsx → POST /auth/login → server sets an HttpOnly session cookie
         ↓
 Redirect based on role:
   role = "user"  → /user-dashboard
@@ -226,28 +226,27 @@ A static landing page introducing the Smart Highway Tolling System. Displays roa
 #### `Login.jsx` — `/login`
 **Access:** Guests only | **Lazy:** No
 
-A tabbed login form with two modes — User (email + phone number) and Admin (email + password).
+One form for users and admins (email + password).
 
 - **API Calls:** `POST /auth/login` (via `auth.js`)
 - **State managed:**
 
 | Variable | Type | Purpose |
 |----------|------|---------|
-| `activeTab` | String | `'user'` or `'admin'` — controls which form shows |
 | `loading` | Boolean | Disables button during submission |
 | `error` | String | Displays login failure reason |
 | `email` | String | Email input |
-| `passwordOrPhone` | String | Phone (user) or password (admin) input |
+| `password` | String | Password input |
 
 ---
 
 #### `Register.jsx` — `/register`
 **Access:** Guests only | **Lazy:** No
 
-Account creation form. Collects name, email, and phone number. Redirects to `/login` on success.
+Account creation form. Collects name, email, phone number and password. Redirects to `/login` on success.
 
-- **API Calls:** `POST /users`
-- **State:** `formData {name, email, phoneNumber}`, `formLoading`, `successMessage`, `formError`
+- **API Calls:** `POST /auth/register`
+- **State:** `formData {name, email, phoneNumber, password}`, `formLoading`, `successMessage`, `formError`
 
 ---
 
@@ -451,19 +450,12 @@ The approval queue for user profile change requests (name, email, phone). Admin 
 
 ---
 
-#### `DbViewer.jsx` — Global Floating Overlay
-**Access:** Developers/Testers | **Not a route**
+#### `SetPassword.jsx` — `/set-password`
+**Access:** Everyone
 
-A floating, draggable, collapsible panel accessible via a 🗄️ button in the footer. Queries the backend to list and display raw database table contents. Also has a "⚡ Seed" button to instantly populate sample highway usage data.
+Opened from a password link (`/set-password#token`) it sets a password. Without a token it asks for an email address and requests a link.
 
-- **API Calls:**
-  - `GET /db-explorer/tables` — schema map of available tables
-  - `GET /db-explorer/...` — dynamic data per selected tab
-  - `POST /admin/populate-usage` — seed test data
-  - `POST /admin/generate-bills` — trigger billing
-- **State:** `dbTables`, `activeTab`, `tableData` (cache), `minimized`, `fullscreen`
-
-> ⚠️ This tool is intended for development only. Remove or secure before any production deployment.
+- **API Calls:** `POST /auth/set-password`, `POST /auth/forgot-password`
 
 ---
 
@@ -632,18 +624,16 @@ const api = axios.create({
 
 ### `services/auth.js` — Session Management
 
-Handles real HTTP authentication (not mock data) and browser session persistence.
-
-**Session storage:** Uses `sessionStorage` with key `'sht_user_session'`. This keeps the user logged in on refresh but logs them out when the browser tab is closed — appropriate for a financial application.
+The server keeps the session and identifies it with an `HttpOnly` cookie. `sessionStorage` (`'sht_user_session'`) only holds a copy of the name and role, so pages know what to show.
 
 **Exported functions:**
 
 | Function | What It Does |
 |----------|-------------|
-| `login(email, phoneNumber, role)` | Calls `POST /auth/login`, saves response to `sessionStorage` |
-| `getSession()` | Returns parsed session object or `null` |
-| `clearSession()` | Removes session key — used by logout |
-| `isAuthenticated()` | Returns `true`/`false` based on session existence |
+| `login(email, password)` | Calls `POST /auth/login` |
+| `restoreSession()` | Asks the server who is logged in (`GET /auth/me`) |
+| `getSession()` | Returns the stored copy or `null` |
+| `logout()` | Ends the session on the server |
 
 **Session object shape (stored):**
 ```json
@@ -655,8 +645,6 @@ Handles real HTTP authentication (not mock data) and browser session persistence
   "phoneNumber": "9876543210"
 }
 ```
-For admin sessions, `userId` is `0`.
-
 ---
 
 ### `hooks/usePagination.js` — Pagination Logic
@@ -731,10 +719,7 @@ Standard users cannot directly edit vehicles or profile data. The UI enforces th
 ### 6. Admin Billing Control Panel
 `AdminBilling.jsx` provides a comprehensive billing control panel with autocomplete search. Admins can trigger bill generation for all users, a specific user, a specific vehicle, or all vehicles — all with a single click.
 
-### 7. Floating Dev Tool (DbViewer)
-A globally accessible `DbViewer` panel (🗄️ button) lets developers inspect raw database table contents without leaving the browser. Also provides one-click data seeding for testing.
-
-### 8. CSV Export for Bills
+### 7. CSV Export for Bills
 `BillsTable.jsx` includes an "Export CSV" button that generates a downloadable CSV of the user's billing history directly in the browser — no backend call needed.
 
 ### 9. Client-Side Pagination
@@ -767,7 +752,7 @@ This is a summary of what changed since the old `README.md` was written.
 | `AdminWallets.jsx` | `/admin/wallets` | Recharge approval + manual top-up |
 | `AdminReports.jsx` | `/admin/reports` | Deep-dive GPS forensics per vehicle |
 | `AdminProfileRequests.jsx` | `/admin/profile-requests` | Profile change approval queue |
-| `DbViewer.jsx` | Global overlay | Raw database browser dev tool |
+| `SetPassword.jsx` | `/set-password` | Use or request a password link |
 
 ---
 

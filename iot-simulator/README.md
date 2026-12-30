@@ -175,18 +175,19 @@ spring.datasource.url=jdbc:h2:file:./data/iot_simulator_db
 spring.datasource.driver-class-name=org.h2.Driver
 spring.datasource.username=sa
 spring.datasource.password=password
-spring.h2.console.enabled=true
-spring.h2.console.path=/h2-console
+spring.h2.console.enabled=false
 spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
 spring.jpa.hibernate.ddl-auto=update
 
 # Main Backend Connection
-core.api.url=http://localhost:8080/api/iot/data
 core.api.base=http://localhost:8080
+iot.api-key=${IOT_API_KEY:}   # read from ../.env, must match the backend
 ```
 
-### H2 Console (Dev Only)
-Access the raw H2 database at: `http://localhost:8082/h2-console`
+The controls have no login, so the simulator only accepts connections from this computer.
+
+### H2 Database
+The web console is off. Stop the simulator and open the file with a database tool:
 - **JDBC URL:** `jdbc:h2:file:./data/iot_simulator_db`
 - **Username:** `sa`
 - **Password:** `password`
@@ -340,7 +341,6 @@ The Settings drawer lets you tune the simulation **without restarting the Java s
 | `POST` | `/api/simulation/settings` | Update simulation settings at runtime |
 | `GET` | `/api/iot/live-locations` | All active vehicle GPS positions (used by main frontend map) |
 | `GET` | `/api/iot/live-location` | Single active vehicle GPS position |
-| `GET` | `/h2-console` | H2 database browser (dev only) |
 
 > **Note:** Individual start/stop (`/start/{vehicleId}` and `/stop/{vehicleId}`) are available via API but **not exposed in the dashboard UI**. The dashboard only has "Start All" and "Stop All" buttons.
 

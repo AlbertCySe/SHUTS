@@ -58,6 +58,11 @@ function statusBadge(st) {
     return `<span class="status-badge status-break"><span class="status-dot"></span>Break</span>`;
 }
 
+// Names come from users, so they must not be able to add HTML to the page
+function esc(text) {
+    return String(text ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
+
 function renderTable() {
     const search = document.getElementById('search').value.toLowerCase();
     const filterStatus = document.getElementById('filter-status').value;
@@ -80,14 +85,14 @@ function renderTable() {
     tbody.innerHTML = filtered.map((v, i) => `
         <tr>
             <td style="color:#475569">${i + 1}</td>
-            <td class="vehicle-num">${v.vehicleNumber}</td>
-            <td><span class="vehicle-type">${v.vehicleType}</span></td>
-            <td class="owner-cell">${v.ownerName}</td>
+            <td class="vehicle-num">${esc(v.vehicleNumber)}</td>
+            <td><span class="vehicle-type">${esc(v.vehicleType)}</span></td>
+            <td class="owner-cell">${esc(v.ownerName)}</td>
             <td>${statusBadge(v.iotStatus)}</td>
             <td class="speed-val ${speedColor(v.speedKmH)}">
                 ${v.speedKmH != null ? Math.round(v.speedKmH) + ' km/h' : '—'}
             </td>
-            <td class="route-name" title="${v.routeName}">${v.routeName}</td>
+            <td class="route-name" title="${esc(v.routeName)}">${esc(v.routeName)}</td>
             <td class="coords">
                 ${v.latitude != null ? v.latitude.toFixed(4) + ', ' + v.longitude.toFixed(4) : '—'}
             </td>
@@ -122,15 +127,15 @@ function renderModal() {
     document.getElementById('modal-body').innerHTML = `
         <div class="modal-stat">
             <div class="modal-stat-label">Vehicle Number</div>
-            <div class="modal-stat-val">${v.vehicleNumber}</div>
+            <div class="modal-stat-val">${esc(v.vehicleNumber)}</div>
         </div>
         <div class="modal-stat">
             <div class="modal-stat-label">Owner</div>
-            <div class="modal-stat-val" style="color:#a78bfa">${v.ownerName}</div>
+            <div class="modal-stat-val" style="color:#a78bfa">${esc(v.ownerName)}</div>
         </div>
         <div class="modal-stat">
             <div class="modal-stat-label">Type</div>
-            <div class="modal-stat-val">${v.vehicleType}</div>
+            <div class="modal-stat-val">${esc(v.vehicleType)}</div>
         </div>
         <div class="modal-stat">
             <div class="modal-stat-label">IoT Status</div>
@@ -144,7 +149,7 @@ function renderModal() {
         </div>
         <div class="modal-stat">
             <div class="modal-stat-label">Route</div>
-            <div class="modal-stat-val" style="font-size:14px; color:#cbd5e1">${v.routeName}</div>
+            <div class="modal-stat-val" style="font-size:14px; color:#cbd5e1">${esc(v.routeName)}</div>
         </div>
         <div class="modal-stat">
             <div class="modal-stat-label">On Highway</div>

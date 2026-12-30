@@ -55,59 +55,6 @@
     margin-left: auto;
 }
 
-/* ── Floating DB Access Button (Temporary) ─── */
-.db-float-btn {
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    z-index: 9999;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    background: linear-gradient(135deg, #1a535c, #4ecdc4);
-    color: white;
-    text-decoration: none;
-    font-size: 20px;
-    padding: 10px 16px;
-    border-radius: 50px;
-    border: none;
-    cursor: pointer;
-    font-family: inherit;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-    transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
-    animation: dbPulse 2.5s infinite;
-}
-
-.db-float-btn:hover {
-    transform: scale(1.08);
-    box-shadow: 0 6px 24px rgba(0,0,0,0.4);
-    animation: none;
-}
-
-/* Active state: panel is open — shows as close/red */
-.db-float-btn.db-float-active {
-    background: linear-gradient(135deg, #6b1a1a, #e74c3c);
-    animation: none;
-}
-
-.db-float-btn.db-float-active:hover {
-    transform: scale(1.08);
-    background: linear-gradient(135deg, #8b2020, #c0392b);
-}
-
-.db-float-label {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-}
-
-@keyframes dbPulse {
-    0%   { box-shadow: 0 0 0 0 rgba(78, 205, 196, 0.55); }
-    70%  { box-shadow: 0 0 0 10px rgba(78, 205, 196, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(78, 205, 196, 0); }
-}
-
 /* ── Admin Horizontal Navbar ──────────────────── */
 .admin-horizontal-nav {
     background-color: #1e3c72; /* Match the new Admin Header blue */

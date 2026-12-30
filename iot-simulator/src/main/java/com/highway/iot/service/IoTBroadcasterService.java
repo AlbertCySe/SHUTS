@@ -4,11 +4,13 @@ import com.highway.iot.model.VehicleSimulator;
 import com.highway.simulator.entity.VehicleEntity;
 import com.highway.simulator.repository.VehicleEntityRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDateTime;
@@ -28,6 +30,14 @@ public class IoTBroadcasterService {
     private final VehicleEntityRepository vehicleRepo;
     private final NHDetectionService nhDetectionService;
 
+    @Value("${core.api.base:http://localhost:8080}")
+    private String coreApiBase;
+
+    @Value("${iot.api-key:}")
+    private String apiKey;
+
+    private boolean refusalReported;
+
     @Autowired
     public IoTBroadcasterService(ActiveVehicleRegistry registry,
                                  VehicleEntityRepository vehicleRepo,
@@ -44,6 +54,7 @@ public class IoTBroadcasterService {
         RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-Device-Key", apiKey);
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
         for (Map.Entry<Long, VehicleSimulator> entry : registry.getAll().entrySet()) {
@@ -68,7 +79,13 @@ public class IoTBroadcasterService {
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(payload, headers);
 
             try {
-                restTemplate.postForEntity("http://localhost:8080/api/iot/data", request, String.class);
+                restTemplate.postForEntity(coreApiBase + "/api/iot/data", request, String.class);
+            } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden e) {
+                if (!refusalReported) {
+                    refusalReported = true;
+                    System.out.println("⚠️  Main backend refused the GPS data. IOT_API_KEY must be the same in both apps.");
+                }
+                return;
             } catch (Exception e) {
                 // Silently skip if main backend is offline
             }

@@ -1,5 +1,6 @@
 package com.highway.tolling.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.highway.tolling.model.Bill;
 import com.highway.tolling.repository.BillRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,7 @@ public class BillController {
      * GET /api/bills/user/{userId}
      */
     @GetMapping("/user/{userId}")
+    @PreAuthorize("@access.isSelf(#userId)")
     public ResponseEntity<List<Bill>> getBillsByUserId(@org.springframework.web.bind.annotation.PathVariable("userId") Long userId) {
         return ResponseEntity.ok(billRepository.findByUserId(userId));
     }
@@ -52,6 +54,7 @@ public class BillController {
      * POST /api/bills/{billId}/pay
      */
     @org.springframework.web.bind.annotation.PostMapping("/{billId}/pay")
+    @PreAuthorize("@access.ownsBill(#billId)")
     public ResponseEntity<java.util.Map<String, Object>> payBill(@org.springframework.web.bind.annotation.PathVariable("billId") Long billId) {
         java.util.Map<String, Object> response = new java.util.HashMap<>();
         

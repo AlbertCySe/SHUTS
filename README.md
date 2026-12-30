@@ -205,9 +205,9 @@ At the end of each month, a Spring Scheduler automatically aggregates all highwa
 ## 📁 Project Structure
 
 ```
-smart-highway-tolling-system/
+SHUTS/
 │
-├── Initial/                           ← Main Application Root
+├── (repository root)                  ← Main Application Root
 │   ├── iot-simulator/                 ← Standalone IoT Simulator (Port 8082)
 │   │   ├── src/main/java/             ← Simulator Spring Boot backend
 │   │   ├── frontend/                  ← GPS Telemetry Dashboard (HTML5/JS)
@@ -288,8 +288,8 @@ The system uses **two databases**: MySQL for the main platform, H2 (embedded) fo
 ### Step 1 — Get the Project
 
 ```bash
-git clone https://github.com/albertcyse/smart-highway-tolling-system.git
-# OR download and extract the ZIP. Navigate into the 'Initial' folder.
+git clone https://github.com/AlbertCySe/SHUTS.git
+# OR download and extract the ZIP. Then open the project folder.
 ```
 
 ### Step 2 — Configure Your Database Credentials
@@ -315,16 +315,16 @@ copy .env.example .env
 start-project.bat
 
 # Manual backend:
-cd Initial && mvn spring-boot:run
+mvnw.cmd spring-boot:run        # macOS/Linux: ./mvnw spring-boot:run
 
 # Manual frontend (new terminal):
-cd Initial/frontend && npm run dev
+cd frontend && npm install && npm run dev
 ```
 
 ### Step 4 — Optional: Start the Standalone IoT Simulator
 
 ```bash
-cd Initial/iot-simulator
+cd iot-simulator
 run-simulator.bat
 # Telemetry dashboard opens at http://localhost:8082
 ```

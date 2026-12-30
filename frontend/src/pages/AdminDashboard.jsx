@@ -183,7 +183,13 @@ function AdminDashboard() {
                         <div className="stat-card">
                             <h3>Total Toll Collected</h3>
                             <p className="stat-value">₹{stats.totalTollCollected?.toFixed(2) || '0.00'}</p>
-                            <p className="stat-label">All Time</p>
+                            <p className="stat-label">Paid Bills, All Time</p>
+                        </div>
+
+                        <div className="stat-card">
+                            <h3>Toll Outstanding</h3>
+                            <p className="stat-value">₹{stats.totalTollOutstanding?.toFixed(2) || '0.00'}</p>
+                            <p className="stat-label">Bills Not Paid Yet</p>
                         </div>
 
                         <div className="stat-card">

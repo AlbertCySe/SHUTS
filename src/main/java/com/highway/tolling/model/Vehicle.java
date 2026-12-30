@@ -35,6 +35,14 @@ public class Vehicle {
     @Column(nullable = false)
     private LocalDateTime registeredAt;
 
+    /** Rows saved by earlier versions say "SCRAPED". They are corrected the next time they are saved. */
+    @PostLoad
+    void correctOldStatusSpelling() {
+        if ("SCRAPED".equals(status)) {
+            status = "SCRAPPED";
+        }
+    }
+
     // Constructors
     public Vehicle() {
         this.registeredAt = LocalDateTime.now();

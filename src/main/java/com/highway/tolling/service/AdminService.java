@@ -1,6 +1,7 @@
 package com.highway.tolling.service;
 
 import com.highway.tolling.model.Bill;
+import com.highway.tolling.model.BillStatus;
 import com.highway.tolling.model.Highway;
 import com.highway.tolling.model.HighwayUsage;
 import com.highway.tolling.model.Vehicle;
@@ -60,7 +61,7 @@ public class AdminService {
                     vehicleData.put("vehicleNumber", vehicle.getVehicleNumber());
                     vehicleData.put("vehicleType", vehicle.getVehicleType().toString());
                     vehicleData.put("registeredAt", vehicle.getRegisteredAt());
-                    vehicleData.put("status", "Active"); // Default status
+                    vehicleData.put("status", vehicle.getStatus());
 
                     // Include user information
                     if (vehicle.getUser() != null) {
@@ -108,8 +109,17 @@ public class AdminService {
      * @return Total amount collected
      */
     public double getTotalTollCollected() {
-        List<Bill> allBills = billRepository.findAll();
-        return allBills.stream()
+        return billRepository.findByStatus(BillStatus.PAID).stream()
+                .mapToDouble(Bill::getTotalAmount)
+                .sum();
+    }
+
+    /**
+     * Calculate total toll on bills that are not paid yet
+     */
+    public double getTotalTollOutstanding() {
+        return billRepository.findAll().stream()
+                .filter(bill -> bill.getStatus() != BillStatus.PAID)
                 .mapToDouble(Bill::getTotalAmount)
                 .sum();
     }
@@ -131,6 +141,7 @@ public class AdminService {
                 totalWallets,
                 totalBills,
                 totalTollCollected,
+                getTotalTollOutstanding(),
                 walletsInDeficit);
     }
 
@@ -208,14 +219,16 @@ public class AdminService {
         private long totalWallets;
         private long totalBills;
         private double totalTollCollected;
+        private double totalTollOutstanding;
         private long walletsInDeficit;
 
         public AdminStats(long totalVehicles, long totalWallets, long totalBills,
-                double totalTollCollected, long walletsInDeficit) {
+                double totalTollCollected, double totalTollOutstanding, long walletsInDeficit) {
             this.totalVehicles = totalVehicles;
             this.totalWallets = totalWallets;
             this.totalBills = totalBills;
             this.totalTollCollected = totalTollCollected;
+            this.totalTollOutstanding = totalTollOutstanding;
             this.walletsInDeficit = walletsInDeficit;
         }
 
@@ -236,6 +249,10 @@ public class AdminService {
             return totalTollCollected;
         }
 
+        public double getTotalTollOutstanding() {
+            return totalTollOutstanding;
+        }
+
         public long getWalletsInDeficit() {
             return walletsInDeficit;
         }
@@ -247,6 +264,7 @@ public class AdminService {
                     ", totalWallets=" + totalWallets +
                     ", totalBills=" + totalBills +
                     ", totalTollCollected=₹" + totalTollCollected +
+                    ", totalTollOutstanding=₹" + totalTollOutstanding +
                     ", walletsInDeficit=" + walletsInDeficit +
                     '}';
         }

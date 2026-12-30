@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Vehicle Controller
@@ -18,7 +19,6 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/vehicles")
-@CrossOrigin(origins = "*", methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE, RequestMethod.PATCH})
 public class VehicleController {
 
     private final VehicleService vehicleService;
@@ -79,10 +79,12 @@ public class VehicleController {
      * PUT /api/vehicles/{id}
      */
     @PutMapping("/{id}")
-    public ResponseEntity<Vehicle> updateVehicle(@PathVariable Long id, @RequestBody Vehicle vehicle) {
+    public ResponseEntity<?> updateVehicle(@PathVariable Long id, @RequestBody Vehicle vehicle) {
         try {
             Vehicle updatedVehicle = vehicleService.updateVehicle(id, vehicle);
             return new ResponseEntity<>(updatedVehicle, HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
         } catch (RuntimeException e) {
             return new ResponseEntity<>(null, HttpStatus.NOT_FOUND);
         }
@@ -93,10 +95,12 @@ public class VehicleController {
      * PATCH /api/vehicles/{id}/toggle-status
      */
     @PatchMapping("/{id}/toggle-status")
-    public ResponseEntity<Vehicle> toggleVehicleStatus(@PathVariable Long id) {
+    public ResponseEntity<?> toggleVehicleStatus(@PathVariable Long id) {
         try {
             Vehicle updatedVehicle = vehicleService.toggleVehicleStatus(id);
             return new ResponseEntity<>(updatedVehicle, HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
         } catch (RuntimeException e) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }

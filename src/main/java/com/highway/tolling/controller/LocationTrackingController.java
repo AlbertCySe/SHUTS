@@ -1,5 +1,6 @@
 package com.highway.tolling.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.highway.tolling.model.LocationTracking;
 import com.highway.tolling.repository.LocationTrackingRepository;
 import com.highway.tolling.service.LocationTrackingService;
@@ -48,6 +49,7 @@ public class LocationTrackingController {
      * GET /api/locations/vehicle/{vehicleId}/latest
      */
     @GetMapping("/vehicle/{vehicleId}/latest")
+    @PreAuthorize("@access.ownsVehicle(#vehicleId)")
     public ResponseEntity<LocationTracking> getLatestVehicleLocation(@PathVariable Long vehicleId) {
         return locationTrackingService.getLatestLocationByVehicleId(vehicleId)
                 .map(ResponseEntity::ok)
@@ -59,6 +61,7 @@ public class LocationTrackingController {
      * GET /api/locations/vehicle/{vehicleId}/history
      */
     @GetMapping("/vehicle/{vehicleId}/history")
+    @PreAuthorize("@access.ownsVehicle(#vehicleId)")
     public ResponseEntity<List<LocationTracking>> getVehicleLocationHistory(@PathVariable Long vehicleId) {
         List<LocationTracking> history = locationTrackingRepository
                 .findByVehicleIdOrderByTimestampDesc(vehicleId);

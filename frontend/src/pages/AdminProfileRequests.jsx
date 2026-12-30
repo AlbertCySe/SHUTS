@@ -38,7 +38,10 @@ function AdminProfileRequests({ onCountChange }) {
             setReviewingId(null);
             setAdminNotes('');
             await fetchRequests();
-        } catch { alert(`Failed to ${action} request.`); }
+        } catch (err) {
+            const reason = err.response?.data;
+            alert(typeof reason === 'string' && reason ? reason : `Failed to ${action} request.`);
+        }
         finally { setActionLoading(false); }
     };
 

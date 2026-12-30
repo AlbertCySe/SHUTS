@@ -11,9 +11,9 @@ The project is two fully independent Spring Boot applications that communicate o
 
 | Application | Root | Port | Database | Purpose |
 |-------------|------|------|----------|---------|
-| **Core Backend** | `Initial/src/` | 8080 | MySQL | Users, vehicles, GPS processing, tolling, billing |
-| **React Frontend** | `Initial/frontend/` | 3000 | — | User and Admin web dashboards |
-| **Standalone IoT Simulator** | `Initial/iot-simulator/` | 8082 | H2 (embedded) | Decoupled GPS simulation, mirrors real hardware |
+| **Core Backend** | `src/` | 8080 | MySQL | Users, vehicles, GPS processing, tolling, billing |
+| **React Frontend** | `frontend/` | 3000 | — | User and Admin web dashboards |
+| **Standalone IoT Simulator** | `iot-simulator/` | 8082 | H2 (embedded) | Decoupled GPS simulation, mirrors real hardware |
 
 ---
 
@@ -37,7 +37,7 @@ The project is two fully independent Spring Boot applications that communicate o
 ## 📂 Top-Level Directory Map
 
 ```
-Initial/                              ← PROJECT ROOT
+SHUTS/                                ← PROJECT ROOT
 │
 ├── src/main/java/com/highway/tolling/ ← Core Java Backend
 │   ├── config/                        ← CORS configuration
@@ -134,7 +134,8 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `userId` | Long (PK) | Auto-generated unique ID |
 | `name` | String | Full name |
 | `email` | String (unique) | Login email |
-| `phoneNumber` | String | 10-digit phone (also used for login) |
+| `phoneNumber` | String | Phone number |
+| `passwordHash` | String | BCrypt hash; null until the user sets a password; never in JSON |
 | `role` | Enum | `USER` or `ADMIN` |
 | `createdAt` | LocalDateTime | Account creation timestamp |
 
@@ -150,7 +151,7 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `vehicleId` | Long (PK) | Auto-generated unique ID |
 | `vehicleNumber` | String (unique) | License plate number |
 | `vehicleType` | Enum (VehicleType) | CAR / BIKE / BUS / TRUCK |
-| `status` | String | `ACTIVE`, `INACTIVE`, or `SCRAPED` |
+| `status` | String | `ACTIVE`, `INACTIVE`, or `SCRAPPED` |
 | `user` | FK → User | Owner relationship |
 | `createdAt` | LocalDateTime | Registration timestamp |
 
@@ -532,7 +533,7 @@ Services contain all business logic. Controllers call services; services use rep
 |-------------|-------------------|
 | `ADD` | Creates a new `Vehicle` record in the database |
 | `SELL` | Updates the vehicle's `user` FK to the new owner |
-| `SCRAP` | Sets vehicle `status` to `SCRAPED` — GPS processing disabled |
+| `SCRAP` | Sets vehicle `status` to `SCRAPPED` — GPS processing disabled |
 | `DEACTIVATE` | Sets vehicle `status` to `INACTIVE` |
 | `MODIFY` | Updates vehicle number/type with requested values |
 
@@ -575,13 +576,17 @@ Services contain all business logic. Controllers call services; services use rep
 ## 🔵 SECTION 7: Core Backend — Controllers (REST API Endpoints)
 
 ### `controller/AuthController.java`
-- **Purpose:** Handles user login and logout. Login checks the submitted `email` + `phoneNumber` combination against the `users` table. Admin login uses hardcoded credentials stored in `application.properties` (loaded via `${ADMIN_EMAIL}` and `${ADMIN_PASSWORD}` environment variables from `.env`). Returns user session data (userId, name, role) on success.
+- **Purpose:** Login, registration and passwords, for users and admins alike. Access rules are in `security/SecurityConfig.java`.
 - **Endpoints:**
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/api/auth/login` | Login with email + phone + role |
-| `POST` | `/api/auth/logout` | Clear session |
+| `POST` | `/api/auth/login` | Login with email + password |
+| `POST` | `/api/auth/logout` | End the session (handled by `SecurityConfig`) |
+| `GET` | `/api/auth/me` | Who is logged in |
+| `POST` | `/api/auth/register` | Create an account |
+| `POST` | `/api/auth/forgot-password` | Email a password link |
+| `POST` | `/api/auth/set-password` | Use a password link |
 
 - **Used by:** `frontend/src/services/auth.js`
 
@@ -758,10 +763,14 @@ Services contain all business logic. Controllers call services; services use rep
 
 ---
 
-### `controller/DbExplorerController.java`
-- **Purpose:** Development-only tool. Returns raw table contents as JSON for the in-app database viewer page. Should be disabled or removed before any production deployment.
-- **Endpoints:** `GET /api/db-explorer/{tableName}`
-- **Used by:** `frontend/src/pages/DbViewer.jsx`
+### `security/`
+- `SecurityConfig` — which role may call which path. Anything not listed is for admins only.
+- `AccessRules` — ownership checks used by `@PreAuthorize("@access...")` on controller methods.
+- `PasswordService` — checks passwords and handles one-time password links.
+- `AdminAccountInitializer` — creates or updates the admin account on start.
+- `DeviceKeyFilter` — accepts the simulator's `X-Device-Key`.
+- `SessionUserFilter` — ends sessions when a user is deleted, or their password or role changes.
+- `LoginSession`, `AuthenticatedUser` — start the session and hold who is in it.
 
 ---
 
@@ -933,7 +942,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `/admin/billing` | `AdminBilling.jsx` | Admin |
 | `/admin/reports` | `AdminReports.jsx` | Admin |
 | `/admin/wallets` | `AdminWallets.jsx` | Admin |
-| `/db-viewer` | `DbViewer.jsx` | Dev only |
+| `/set-password` | `SetPassword.jsx` | Public |
 
 ---
 
@@ -945,8 +954,8 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `services/auth.js`
-- Session management using `sessionStorage`. Login stores user data (userId, name, role). Exports guards used by `App.jsx`.
-- **Functions:** `login(email, phone, role)`, `getSession()`, `clearSession()`, `isAuthenticated()`
+- Login and logout. The server decides who is logged in, using a cookie; `sessionStorage` only holds the name and role to show.
+- **Functions:** `login(email, password)`, `restoreSession()`, `getSession()`, `logout()`
 
 ---
 
@@ -974,7 +983,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing triggers + recent bills |
 | `AdminReports.jsx` | `/admin/reports` | Charts — revenue, anomalies, usage by type |
 | `AdminWallets.jsx` | `/admin/wallets` | Recharge request approvals + manual top-up |
-| `DbViewer.jsx` | `/db-viewer` | Raw DB table browser (dev tool) |
+| `SetPassword.jsx` | `/set-password` | Use a password link, or ask for one by email |
 
 ---
 
@@ -1006,7 +1015,6 @@ Services contain all business logic. Controllers call services; services use rep
 
 **`wallet/BillsTable.jsx`** — Paginated bills table with month, distance, amount, status, and Pay Now button.
 
-**`wallet/BillGenerator.jsx`** — Admin buttons to manually trigger bill generation for all users / one user / one vehicle.
 
 **`users/ProfileEditModal.jsx`** — Modal for users to submit a profile update request (name/phone change → goes to admin queue).
 
@@ -1039,8 +1047,8 @@ Services contain all business logic. Controllers call services; services use rep
 ### `iot-simulator/src/main/resources/application.properties` (Simulator)
 - `server.port=8082`
 - H2 file database at `./data/iot_simulator_db`
-- H2 console enabled at `/h2-console`
-- `core.api.url=http://localhost:8080/api/iot/data`
+- H2 console off; only reachable from this computer (`server.address`)
+- Reads `IOT_API_KEY` from `.env` in the project root
 - `core.api.base=http://localhost:8080`
 
 ### `.env` (never committed)

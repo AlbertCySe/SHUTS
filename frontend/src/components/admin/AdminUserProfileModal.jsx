@@ -188,7 +188,7 @@ export default function AdminUserProfileModal({ viewingUser, setViewingUser }) {
                                         setWallet(updatedWallet);
                                     }
                                 } catch (e) {
-                                    alert('Failed to top up wallet');
+                                    alert(e.response?.data?.message || 'Failed to top up wallet');
                                 }
                             }}
                         >

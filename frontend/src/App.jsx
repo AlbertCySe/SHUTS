@@ -4,11 +4,11 @@ import Header from './components/Header'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import SetPassword from './pages/SetPassword'
 import Users from './pages/Users'
 const AdminReports = lazy(() => import('./pages/AdminReports'));
-const DbViewer = lazy(() => import('./pages/DbViewer'));
 const LoadingFallback = lazy(() => import('./components/LoadingFallback'));
-import { getSession, clearSession } from './services/auth';
+import { restoreSession, logout } from './services/auth';
 import { getRequest } from './services/api';
 import NotificationBell from './components/NotificationBell';
 import './App.css';
@@ -29,19 +29,21 @@ const AdminWallets = lazy(() => import('./pages/AdminWallets'));
 
 function App() {
     const [userRole, setUserRole] = useState(null);
-    const [dbOpen, setDbOpen] = useState(false);
     const [isAuthChecking, setIsAuthChecking] = useState(true);
     const [pendingRequestCount, setPendingRequestCount] = useState(0);
 
     // Restore session on mount
     useEffect(() => {
-        const session = getSession();
-        if (session && session.role) {
-            setUserRole(session.role);
-            if (session.role === 'admin') fetchPendingCount();
-        }
-        setIsAuthChecking(false);
+        restoreSession().then((session) => {
+            setUserRole(session?.role || null);
+            setIsAuthChecking(false);
+        });
     }, []);
+
+    // Runs after login as well as on page load
+    useEffect(() => {
+        if (userRole === 'admin') fetchPendingCount();
+    }, [userRole]);
 
     const fetchPendingCount = async () => {
         try {
@@ -53,14 +55,18 @@ function App() {
         } catch { setPendingRequestCount(0); }
     };
 
-    const handleLogout = () => {
-        clearSession();
-        setUserRole(null);
+    const handleLogout = async () => {
+        try {
+            await logout();
+            setUserRole(null);
+        } catch {
+            alert('Could not log out because the server did not answer. Please try again.');
+        }
     };
 
 
     if (isAuthChecking) {
-        return <LoadingFallback />;
+        return <Suspense fallback={null}><LoadingFallback /></Suspense>;
     }
 
     return (
@@ -128,6 +134,7 @@ function App() {
                             <Route path="/" element={<Home />} />
                             <Route path="/login" element={<LoginWrapper setUserRole={setUserRole} />} />
                             <Route path="/register" element={<Register />} />
+                            <Route path="/set-password" element={<SetPassword />} />
                             <Route path="/users" element={<ProtectedRoute userRole={userRole} allowedRoles={['user', 'admin']}><Users /></ProtectedRoute>} />
                             
                             {/* Protected Routes */}
@@ -143,6 +150,7 @@ function App() {
                             <Route path="/admin/billing" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminBilling /></ProtectedRoute>} />
                             <Route path="/admin/wallets" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminWallets /></ProtectedRoute>} />
                             <Route path="/admin/profile-requests" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminProfileRequests onCountChange={setPendingRequestCount} /></ProtectedRoute>} />
+                            <Route path="*" element={<NotFound />} />
                         </Routes>
                     </Suspense>
                 </div>
@@ -150,19 +158,6 @@ function App() {
                 <footer className="footer">
                     <p>&copy; 2026 Smart Highway Tolling System - MCA Final Year Project</p>
                 </footer>
-
-                {/* ── Floating DB Viewer Panel ── */}
-                <DbViewer open={dbOpen} onClose={() => setDbOpen(false)} />
-
-                {/* ── DB Toggle Button ── */}
-                <button
-                    className={`db-float-btn${dbOpen ? ' db-float-active' : ''}`}
-                    title={dbOpen ? 'Close DB Viewer' : 'Open DB Viewer'}
-                    onClick={() => setDbOpen(prev => !prev)}
-                >
-                    🗄️
-                    <span className="db-float-label">{dbOpen ? 'Close' : 'DB'}</span>
-                </button>
             </div>
         </Router>
     )
@@ -170,6 +165,15 @@ function App() {
 
 function LoginWrapper({ setUserRole }) {
     return <Login setUserRole={setUserRole} />;
+}
+
+function NotFound() {
+    return (
+        <div className="page">
+            <h2>Page not found</h2>
+            <p>There is nothing at this address. <Link to="/">Go to the home page</Link></p>
+        </div>
+    );
 }
 
 function ProtectedRoute({ userRole, allowedRoles, children }) {

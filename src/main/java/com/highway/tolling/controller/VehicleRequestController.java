@@ -1,5 +1,6 @@
 package com.highway.tolling.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.highway.tolling.service.VehicleRequestService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -9,8 +10,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/vehicle-requests")
-@CrossOrigin(origins = "*", allowedHeaders = "*",
-        methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.OPTIONS})
 public class VehicleRequestController {
 
     private final VehicleRequestService service;
@@ -22,6 +21,7 @@ public class VehicleRequestController {
 
     /** POST /api/vehicle-requests — user submits a request */
     @PostMapping
+    @PreAuthorize("@access.isSelfText(#body['userId'])")
     public ResponseEntity<?> submit(@RequestBody Map<String, String> body) {
         try {
             return ResponseEntity.ok(service.submit(body));
@@ -44,6 +44,7 @@ public class VehicleRequestController {
 
     /** GET /api/vehicle-requests/user/{userId} — user: own requests */
     @GetMapping("/user/{userId}")
+    @PreAuthorize("@access.isSelf(#userId)")
     public ResponseEntity<?> getByUser(@PathVariable Long userId) {
         return ResponseEntity.ok(service.getByUser(userId));
     }

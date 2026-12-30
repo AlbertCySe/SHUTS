@@ -1,5 +1,7 @@
 package com.highway.tolling.service;
 
+import org.springframework.web.util.HtmlUtils;
+import org.springframework.mail.MailException;
 import com.highway.tolling.model.Bill;
 import com.highway.tolling.model.User;
 import jakarta.mail.MessagingException;
@@ -37,6 +39,28 @@ public class EmailService {
         this.mailSender = mailSender;
     }
 
+    public boolean isEnabled() {
+        return emailEnabled;
+    }
+
+    /**
+     * Send the one-time link for setting a password
+     */
+    public void sendPasswordEmail(User user, String link) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
+            helper.setFrom(fromEmail);
+            helper.setTo(user.getEmail());
+            helper.setSubject("Set your Smart Highway Tolling password");
+            helper.setText("Hello " + user.getName() + ",\n\nOpen this link to set your password:\n" + link
+                    + "\n\nIt works once and expires in 1 hour. If you did not ask for it, ignore this email.\n");
+            mailSender.send(message);
+        } catch (MessagingException | MailException e) {
+            logger.error("Failed to send password email to user {}: {}", user.getUserId(), e.getMessage());
+        }
+    }
+
     /**
      * Send monthly bill email to user
      * 
@@ -63,7 +87,7 @@ public class EmailService {
             mailSender.send(message);
             logger.info("Bill email sent successfully to: {}", user.getEmail());
 
-        } catch (MessagingException e) {
+        } catch (MessagingException | MailException e) {
             logger.error("Failed to send bill email to {}: {}", user.getEmail(), e.getMessage());
         }
     }
@@ -77,7 +101,7 @@ public class EmailService {
                 "<div style='max-width: 600px; margin: 0 auto; border: 1px solid #ddd; padding: 20px; border-radius: 8px;'>" +
                 "<h2 style='color: #2c3e50; text-align: center;'>Smart Highway Tolling System</h2>" +
                 "<hr style='border: 0; border-top: 1px solid #eee;'>" +
-                "<p>Dear <strong>" + user.getName() + "</strong>,</p>" +
+                "<p>Dear <strong>" + HtmlUtils.htmlEscape(user.getName()) + "</strong>,</p>" +
                 "<p>Your highway toll bill for the month of <strong>" + bill.getBillMonth() + "</strong> has been generated.</p>" +
                 
                 "<div style='background-color: #f9f9f9; padding: 15px; border-radius: 5px; margin: 20px 0;'>" +

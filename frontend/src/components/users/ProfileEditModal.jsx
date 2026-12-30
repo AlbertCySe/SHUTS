@@ -44,9 +44,9 @@ function ProfileEditModal({ show, initialData, onClose, onSuccess }) {
         try {
             const payload = {
                 userId: initialData?.userId,
-                newName: formData.newName !== initialData?.name ? formData.newName : '',
-                newEmail: formData.newEmail !== initialData?.email ? formData.newEmail : '',
-                newPhoneNumber: formData.newPhoneNumber !== initialData?.phoneNumber ? formData.newPhoneNumber : ''
+                requestedName: formData.newName !== initialData?.name ? formData.newName : '',
+                requestedEmail: formData.newEmail !== initialData?.email ? formData.newEmail : '',
+                requestedPhone: formData.newPhoneNumber !== initialData?.phoneNumber ? formData.newPhoneNumber : ''
             };
 
             await postRequest('/profile-requests', payload);
@@ -55,7 +55,7 @@ function ProfileEditModal({ show, initialData, onClose, onSuccess }) {
             onSuccess(); // Close and show success message in parent
         } catch (err) {
             console.error('Failed to submit profile request:', err);
-            setError(err.response?.data || 'Failed to submit the request. Please try again.');
+            setError(err.response?.data?.message || err.response?.data || 'Failed to submit the request. Please try again.');
             setLoading(false);
         }
     };

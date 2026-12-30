@@ -64,7 +64,7 @@ export default function AdminUserFormModal({
                             disabled={actionLoading}
                         />
                         <small style={{ color: '#7f8c8d', display: 'block', marginTop: '4px' }}>
-                            Required for user authentication.
+                            Used for contact only. Give the user a password link so they can log in.
                         </small>
                     </div>
 

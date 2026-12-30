@@ -1,5 +1,7 @@
 import axios from 'axios';
 
+export const SESSION_KEY = 'sht_user_session';
+
 /**
  * API Service for communicating with Spring Boot backend
  * Base URL: http://localhost:8080
@@ -7,11 +9,31 @@ import axios from 'axios';
 
 // Create Axios instance with base configuration
 const api = axios.create({
-    baseURL: 'http://localhost:8080/api',
+    // Same host name as the page, because the login cookie belongs to that host
+    baseURL: `http://${window.location.hostname}:8080/api`,
+    withCredentials: true,
+    withXSRFToken: true,
     headers: {
         'Content-Type': 'application/json',
     },
     timeout: 10000, // 10 seconds timeout
+});
+
+// The backend refuses changes without the XSRF-TOKEN cookie. It is missing on a first visit and after logging out.
+api.interceptors.request.use(async (config) => {
+    if (config.method !== 'get' && !document.cookie.includes('XSRF-TOKEN=')) {
+        await api.get('/auth/me');
+    }
+    return config;
+});
+
+// The server ended the session, so the browser must not act as if someone is still logged in
+api.interceptors.response.use(undefined, (error) => {
+    if (error.response?.status === 401 && !error.config.url.startsWith('/auth/')) {
+        sessionStorage.removeItem(SESSION_KEY);
+        window.location.assign('/login');
+    }
+    throw error;
 });
 
 /**

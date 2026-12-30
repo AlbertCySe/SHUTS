@@ -1,5 +1,8 @@
 package com.highway.iot.service;
 
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import com.highway.iot.model.VehicleSimulator;
 import com.highway.simulator.entity.VehicleEntity;
 import com.highway.simulator.entity.VehicleHistory;
@@ -34,6 +37,9 @@ public class RouteSimulatorService {
 
     @Value("${core.api.base:http://localhost:8080}")
     private String coreApiBase;
+
+    @Value("${iot.api-key:}")
+    private String apiKey;
 
     @Autowired
     public RouteSimulatorService(ActiveVehicleRegistry registry,
@@ -127,7 +133,10 @@ public class RouteSimulatorService {
     private List<Map<String, Object>> fetchVehiclesFromMainBackend() {
         try {
             RestTemplate rt = new RestTemplate();
-            Object[] vehicles = rt.getForObject(coreApiBase + "/api/vehicles", Object[].class);
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("X-Device-Key", apiKey);
+            Object[] vehicles = rt.exchange(coreApiBase + "/api/vehicles", HttpMethod.GET,
+                    new HttpEntity<>(headers), Object[].class).getBody();
             if (vehicles == null) return Collections.emptyList();
 
             List<Map<String, Object>> list = new ArrayList<>();

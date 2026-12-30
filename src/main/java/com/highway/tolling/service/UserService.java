@@ -1,5 +1,6 @@
 package com.highway.tolling.service;
 
+import com.highway.tolling.model.UserRole;
 import com.highway.tolling.model.User;
 import com.highway.tolling.repository.UserRepository;
 import com.highway.tolling.repository.WalletRepository;
@@ -27,22 +28,19 @@ public class UserService {
     }
 
     /**
-     * Create a new user in the system
-     * 
-     * @param user the user to create
-     * @return the created user
+     * Create a new user
+     *
+     * @param passwordHash null when an admin adds the user, who then sets a password through a link
      */
-    public User createUser(User user) {
-        // Check if email already exists
-        if (userRepository.existsByEmail(user.getEmail())) {
-            throw new RuntimeException("User with email " + user.getEmail() + " already exists");
+    public User createUser(String name, String email, String phoneNumber, String passwordHash) {
+        email = email.trim().toLowerCase();
+        phoneNumber = phoneNumber.trim();
+        if (userRepository.existsByEmailIgnoreCase(email) || userRepository.existsByPhoneNumber(phoneNumber)) {
+            throw new IllegalArgumentException("That email or phone number is already registered.");
         }
 
-        // Check if phone number already exists
-        if (userRepository.existsByPhoneNumber(user.getPhoneNumber())) {
-            throw new RuntimeException("User with phone number " + user.getPhoneNumber() + " already exists");
-        }
-
+        User user = new User(name.trim(), email, phoneNumber);
+        user.setPasswordHash(passwordHash);
         return userRepository.save(user);
     }
 
@@ -52,7 +50,7 @@ public class UserService {
      * @return list of all users
      */
     public List<User> getAllUsers() {
-        return userRepository.findAll();
+        return userRepository.findAll().stream().filter(user -> user.getRole() == UserRole.USER).toList();
     }
 
     /**
@@ -79,15 +77,16 @@ public class UserService {
      * Update user information
      * 
      * @param userId      the user ID
-     * @param updatedUser the updated user data
+     * @param name        the new name
+     * @param phoneNumber the new phone number
      * @return the updated user
      */
-    public User updateUser(Long userId, User updatedUser) {
+    public User updateUser(Long userId, String name, String phoneNumber) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
 
-        user.setName(updatedUser.getName());
-        user.setPhoneNumber(updatedUser.getPhoneNumber());
+        user.setName(name.trim());
+        user.setPhoneNumber(phoneNumber.trim());
 
         return userRepository.save(user);
     }
@@ -98,8 +97,10 @@ public class UserService {
      * @param userId the user ID to delete
      */
     public void deleteUser(Long userId) {
-        if (!userRepository.existsById(userId)) {
-            throw new RuntimeException("User not found with id: " + userId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
+        if (user.getRole() == UserRole.ADMIN) {
+            throw new RuntimeException("Admin accounts cannot be deleted here");
         }
         
         // Delete associated wallet first to prevent foreign key constraint violations

@@ -63,4 +63,6 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
      * Find bills pending for 24h auto-deduction check.
      */
     List<Bill> findByStatusAndAutoDeductAttemptedFalseAndCreatedAtBefore(BillStatus status, java.time.LocalDateTime cutoffTime);
+
+    boolean existsByBillIdAndUserId(Long billId, Long userId);
 }

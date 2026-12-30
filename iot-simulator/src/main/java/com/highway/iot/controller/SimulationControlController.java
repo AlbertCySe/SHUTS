@@ -28,7 +28,6 @@ import java.util.*;
  */
 @RestController
 @RequestMapping("/api/simulation")
-@CrossOrigin(origins = "*")
 public class SimulationControlController {
 
     private final VehicleEntityRepository vehicleRepo;

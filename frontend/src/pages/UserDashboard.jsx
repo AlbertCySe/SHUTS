@@ -73,7 +73,7 @@ function UserDashboard() {
             fetchUserProfile(),
             fetchVehicles(),
             fetchWallet(),
-            fetchBills(),
+            fetchTollThisMonth(),
         ]);
     };
 
@@ -146,19 +146,14 @@ function UserDashboard() {
         }
     };
 
-    const fetchBills = async () => {
+    // Bills are only created after a month ends, so this comes from usage instead
+    const fetchTollThisMonth = async () => {
         try {
-            const bills = await getRequest(`/bills/user/${userId}`);
-            const now = new Date();
-            const billMonth = `${now.toLocaleString('default', { month: 'long' })} ${now.getFullYear()}`;
-            const currentMonthBill = bills.find(b => b.billMonth === billMonth);
-            setUserData(prev => ({ ...prev, tollUsedThisMonth: currentMonthBill?.totalAmount || 0 }));
+            const toll = await getRequest(`/highway-usage/user/${userId}/current-month`);
+            setUserData(prev => ({ ...prev, tollUsedThisMonth: toll?.totalAmount || 0 }));
             setApiStatus(prev => ({ ...prev, billsAvailable: true }));
-        } catch (error) {
-            if (error.response?.status === 404) {
-                setApiStatus(prev => ({ ...prev, billsAvailable: false }));
-            }
-            setUserData(prev => ({ ...prev, tollUsedThisMonth: 0 }));
+        } catch {
+            setApiStatus(prev => ({ ...prev, billsAvailable: false }));
         }
     };
 

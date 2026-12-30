@@ -1,5 +1,6 @@
 package com.highway.tolling.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.highway.tolling.model.ProfileUpdateRequest;
 import com.highway.tolling.service.ProfileUpdateRequestService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,8 +11,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/profile-requests")
-@CrossOrigin(origins = "*", allowedHeaders = "*",
-        methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.OPTIONS})
 public class ProfileUpdateRequestController {
 
     private final ProfileUpdateRequestService service;
@@ -23,6 +22,7 @@ public class ProfileUpdateRequestController {
 
     /** POST /api/profile-requests — User submits a change request */
     @PostMapping
+    @PreAuthorize("@access.isSelfText(#body['userId'])")
     public ResponseEntity<?> submitRequest(@RequestBody Map<String, String> body) {
         try {
             Long userId = Long.parseLong(body.get("userId"));
@@ -46,6 +46,7 @@ public class ProfileUpdateRequestController {
 
     /** GET /api/profile-requests/user/{userId} — Get requests for a specific user */
     @GetMapping("/user/{userId}")
+    @PreAuthorize("@access.isSelf(#userId)")
     public ResponseEntity<?> getRequestsByUser(@PathVariable Long userId) {
         return ResponseEntity.ok(service.getRequestsByUser(userId));
     }

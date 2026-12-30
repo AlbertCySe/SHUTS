@@ -133,7 +133,7 @@ Scenario 6 → Profile Update Request   (requires existing users from Scenario 1
 **Step 2.1 — Launch the Standalone IoT Simulator**
 ```
 1. Open a new terminal window (keep the main backend running)
-2. Navigate to: Initial/iot-simulator/
+2. Navigate to: iot-simulator/
 3. Run: run-simulator.bat
 4. Wait for the simulator backend to start (takes ~10 seconds)
 5. The GPS Telemetry Dashboard should open automatically in your browser
@@ -477,21 +477,29 @@ SELECT * FROM data_anomalies ORDER BY detected_at DESC LIMIT 5;
 If you want to test purely via API calls (Postman, curl, or browser):
 
 ```bash
+# 0. Log in as admin. The cookies are kept in cookies.txt; delete it afterwards.
+curl -s -c cookies.txt http://localhost:8080/api/auth/me
+TOKEN=$(grep XSRF-TOKEN cookies.txt | awk '{print $NF}')
+curl -b cookies.txt -c cookies.txt -H "X-XSRF-TOKEN: $TOKEN" \
+  -H "Content-Type: application/json" http://localhost:8080/api/auth/login \
+  -d '{"email":"admin@highway.com","password":"YOUR_ADMIN_PASSWORD"}'
+
 # 1. Create a user:
-curl -X POST http://localhost:8080/api/users \
+curl -b cookies.txt -H "X-XSRF-TOKEN: $TOKEN" -X POST http://localhost:8080/api/users \
   -H "Content-Type: application/json" \
   -d '{"name":"Test User","email":"test@example.com","phoneNumber":"9876543210"}'
 
 # 2. Create a highway:
-curl -X POST http://localhost:8080/api/highways \
+curl -b cookies.txt -H "X-XSRF-TOKEN: $TOKEN" -X POST http://localhost:8080/api/highways \
   -H "Content-Type: application/json" \
   -d '{"highwayName":"NH-44","startLatitude":12.97,"startLongitude":77.59,"endLatitude":13.07,"endLongitude":77.69,"ratePerKmForCar":2.5,"ratePerKmForBike":1.5,"ratePerKmForBus":5.0,"ratePerKmForTruck":5.0}'
 
 # 3. Seed wallets:
-curl -X POST http://localhost:8080/api/admin/seed-wallets
+curl -b cookies.txt -H "X-XSRF-TOKEN: $TOKEN" -X POST http://localhost:8080/api/admin/seed-wallets
 
-# 4. Send GPS ping:
+# 4. Send GPS ping (IOT_API_KEY from .env):
 curl -X POST http://localhost:8080/api/iot/data \
+  -H "X-Device-Key: YOUR_KEY" \
   -H "Content-Type: application/json" \
   -d '{"vehicleId":1,"latitude":12.980,"longitude":77.600,"timestamp":"2026-05-01T14:30:00"}'
 ```

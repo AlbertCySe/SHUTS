@@ -1,36 +1,45 @@
-import { postRequest } from './api';
-
-const SESSION_KEY = 'sht_user_session';
+import { getRequest, postRequest, SESSION_KEY } from './api';
 
 /**
- * Authenticate user or admin against the backend
- * @param {string} email 
- * @param {string} phoneNumber 
- * @param {string} role 'user' or 'admin'
- * @returns {Promise<Object>} The user session data
+ * The server decides who is logged in and what they may do, using a cookie that scripts cannot read.
+ * The copy in sessionStorage only tells the pages which name and menu to show.
  */
-export const login = async (email, phoneNumber, role) => {
+const remember = (session) => {
+    if (session?.role) {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        return session;
+    }
+    sessionStorage.removeItem(SESSION_KEY);
+    return null;
+};
+
+/**
+ * Log in as a user or an admin
+ * @returns {Promise<Object>} { role, userId, name, email, phoneNumber }
+ */
+export const login = async (email, password) => {
     try {
-        const response = await postRequest('/auth/login', {
-            email,
-            phoneNumber,
-            role
-        });
-        
-        // Save session locally
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify(response));
-        return response;
+        return remember(await postRequest('/auth/login', { email, password }));
     } catch (error) {
-        // Extract error message from backend if available
-        if (error.response && error.response.data && error.response.data.message) {
-            throw new Error(error.response.data.message);
-        }
-        throw new Error('Authentication failed. Please check your connection to the server.');
+        throw new Error(error.response?.data?.message
+            || 'Login failed. Please check your connection to the server.');
     }
 };
 
 /**
- * Get current active session
+ * Ask the server who is logged in
+ * @returns {Promise<Object|null>} Session data or null
+ */
+export const restoreSession = async () => {
+    try {
+        return remember(await getRequest('/auth/me'));
+    } catch {
+        return remember(null);
+    }
+};
+
+/**
+ * Get the session shown on the pages
  * @returns {Object|null} Session data or null if not logged in
  */
 export const getSession = () => {
@@ -38,17 +47,8 @@ export const getSession = () => {
     return session ? JSON.parse(session) : null;
 };
 
-/**
- * Clear the current session (Logout)
- */
-export const clearSession = () => {
-    sessionStorage.removeItem(SESSION_KEY);
-};
-
-/**
- * Check if a user is currently logged in
- * @returns {boolean}
- */
-export const isAuthenticated = () => {
-    return !!getSession();
+/** End the session on the server and in the browser. Throws if the server could not be reached. */
+export const logout = async () => {
+    await postRequest('/auth/logout');
+    remember(null);
 };

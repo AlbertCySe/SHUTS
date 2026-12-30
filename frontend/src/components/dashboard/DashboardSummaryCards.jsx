@@ -15,7 +15,7 @@ function DashboardSummaryCards({ userData, apiStatus }) {
                 <div className="summary-icon">💰</div>
                 <div className="summary-content">
                     <h3>
-                        ₹{userData.walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        ₹{userData.walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         {!apiStatus.walletAvailable && <span className="status-text"> (Not initialized)</span>}
                     </h3>
                     <p>Current Wallet Balance</p>
@@ -25,7 +25,7 @@ function DashboardSummaryCards({ userData, apiStatus }) {
             <div className="summary-card card-toll">
                 <div className="summary-icon">💳</div>
                 <div className="summary-content">
-                    <h3>₹{userData.tollUsedThisMonth.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h3>
+                    <h3>₹{userData.tollUsedThisMonth.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</h3>
                     <p>Toll Used This Month</p>
                 </div>
             </div>

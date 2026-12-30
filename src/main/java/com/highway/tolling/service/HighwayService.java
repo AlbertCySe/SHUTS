@@ -33,6 +33,7 @@ public class HighwayService {
         if (highwayRepository.existsByHighwayName(highway.getHighwayName())) {
             throw new RuntimeException("Highway with name " + highway.getHighwayName() + " already exists");
         }
+        highway.setHighwayId(null); // always a new row, whatever the request says
         return highwayRepository.save(highway);
     }
 

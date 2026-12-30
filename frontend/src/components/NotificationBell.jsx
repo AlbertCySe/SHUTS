@@ -59,7 +59,7 @@ function NotificationBell() {
     const markRead = async (id) => {
         try {
             await putRequest(`/notifications/${id}/read`, {});
-            setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+            setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
             setUnreadCount(prev => Math.max(0, prev - 1));
         } catch { /* silent */ }
     };
@@ -67,7 +67,7 @@ function NotificationBell() {
     const markAllRead = async () => {
         try {
             await putRequest(`/notifications/user/${userId}/read-all`, {});
-            setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
             setUnreadCount(0);
         } catch { /* silent */ }
     };
@@ -127,18 +127,18 @@ function NotificationBell() {
                             </div>
                         ) : notifications.map(n => (
                             <div key={n.id}
-                                onClick={() => !n.isRead && markRead(n.id)}
+                                onClick={() => !n.read && markRead(n.id)}
                                 style={{
                                     padding: '12px 16px', borderBottom: '1px solid #f5f5f5',
-                                    cursor: n.isRead ? 'default' : 'pointer',
-                                    background: n.isRead ? 'white' : '#f0f4ff',
+                                    cursor: n.read ? 'default' : 'pointer',
+                                    background: n.read ? 'white' : '#f0f4ff',
                                     transition: 'background 0.2s'
                                 }}>
                                 <div style={{ fontWeight: '600', fontSize: '13px', marginBottom: '4px' }}>{n.title}</div>
                                 <div style={{ fontSize: '12px', color: '#555', lineHeight: 1.4 }}>{n.message}</div>
                                 <div style={{ fontSize: '11px', color: '#aaa', marginTop: '6px', display: 'flex', gap: '8px' }}>
                                     <span>{new Date(n.createdAt).toLocaleString('en-IN')}</span>
-                                    {!n.isRead && <span style={{ color: '#667eea', fontWeight: '700' }}>● Unread</span>}
+                                    {!n.read && <span style={{ color: '#667eea', fontWeight: '700' }}>● Unread</span>}
                                 </div>
                             </div>
                         ))}

@@ -116,6 +116,13 @@ EMAIL_USERNAME=your-email@gmail.com
 EMAIL_PASSWORD=your-app-password
 EMAIL_FROM=noreply@highwaytolling.com
 EMAIL_ENABLED=false
+
+# Admin account. Leave the password empty to have one created and printed on the first start.
+ADMIN_EMAIL=admin@highway.com
+ADMIN_PASSWORD=
+
+# Shared by the backend and the IoT simulator. start-project.bat adds one if missing.
+IOT_API_KEY=
 ```
 
 > ⚠️ **Rules:**
@@ -123,14 +130,13 @@ EMAIL_ENABLED=false
 > - No spaces around `=`: `DB_PASSWORD=mypass` ✅ — `DB_PASSWORD = mypass` ❌
 > - Never commit `.env` — it is in `.gitignore`
 
-### Default Admin Credentials
+### Admin Account
 
-The admin login uses credentials from `application.properties`:
-```
-Email:    admin@highway.com
-Password: admin123
-```
-These can be changed by setting `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your `.env` file.
+There is no default admin password. Either set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 8 characters) in `.env`, or leave the password empty: the first start then creates `admin@highway.com` with a random password and prints it once in the backend window.
+
+### Existing Users
+
+Phone numbers no longer work as passwords. Each user needs to set one: with **Forgot password?** on the login page if email is set up, or with a link an admin creates under **Users → Password link**.
 
 ---
 
@@ -177,9 +183,12 @@ spring.mail.properties.mail.smtp.writetimeout=5000
 app.email.from=${EMAIL_FROM:noreply@highwaytolling.com}
 app.email.enabled=${EMAIL_ENABLED:true}
 
-# Admin Login Credentials
-admin.email=${ADMIN_EMAIL:admin@highway.com}
-admin.password=${ADMIN_PASSWORD:admin123}
+# Admin account
+admin.email=${ADMIN_EMAIL:}
+admin.password=${ADMIN_PASSWORD:}
+
+# Shared with the IoT simulator
+iot.api-key=${IOT_API_KEY:}
 ```
 
 > **Notes:**
@@ -227,8 +236,12 @@ EMAIL_PASSWORD=your-app-password
 EMAIL_FROM=noreply@highwaytolling.com
 EMAIL_ENABLED=false
 
-# Admin credentials are set in application.properties
-# Default: admin@highway.com / admin123
+# Admin account. Leave the password empty to have one created and printed on the first start.
+ADMIN_EMAIL=admin@highway.com
+ADMIN_PASSWORD=
+
+# Shared by the backend and the IoT simulator. start-project.bat adds one if missing.
+IOT_API_KEY=
 ```
 
 ---
@@ -298,8 +311,8 @@ EMAIL_ENABLED=false
 
 ### Step 1 — Get the Project
 ```bash
-git clone https://github.com/albertcyse/smart-highway-tolling-system.git
-# OR extract the ZIP. Navigate into the 'Initial' folder.
+git clone https://github.com/AlbertCySe/SHUTS.git
+# OR extract the ZIP. Then open the project folder.
 ```
 
 ### Step 2 — Install Prerequisites (First Time Only)
@@ -333,7 +346,7 @@ Opening browser...   → http://localhost:3000
 
 ### Step 5 — (Optional) Launch Standalone IoT Simulator
 ```bash
-cd Initial/iot-simulator
+cd iot-simulator
 run-simulator.bat
 # Opens telemetry dashboard at http://localhost:8082
 ```
@@ -352,7 +365,7 @@ run-simulator.bat
 
 | Check | How | Expected |
 |-------|-----|---------|
-| Backend running | `curl http://localhost:8080/api/users` | `[]` or user list |
+| Backend running | `curl http://localhost:8080/api/users` | `Please log in.` (401) |
 | Frontend running | Visit http://localhost:3000 | Login page loads |
 | Database connected | Backend terminal | No `Connection refused` errors |
 | Simulator running | Visit http://localhost:8082 | Telemetry dashboard loads |

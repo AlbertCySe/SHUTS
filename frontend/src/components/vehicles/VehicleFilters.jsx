@@ -21,7 +21,6 @@ function VehicleFilters({ searchTerm, onSearchChange, typeFilter, onTypeChange }
                     <option value="BIKE">Bike</option>
                     <option value="BUS">Bus</option>
                     <option value="TRUCK">Truck</option>
-                    <option value="COMMERCIAL">Commercial</option>
                 </select>
             </div>
         </div>

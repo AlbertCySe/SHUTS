@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { getRequest, postRequest } from '../services/api';
 import { getSession } from '../services/auth';
 import WalletCard from '../components/wallet/WalletCard';
-import BillGenerator from '../components/wallet/BillGenerator';
 import BillsTable from '../components/wallet/BillsTable';
 import './AdminUsersStyles.css';
 
@@ -21,14 +20,6 @@ function WalletBills() {
     const [bills, setBills] = useState([]);
     const [vehicles, setVehicles] = useState([]);
     const [billsLoading, setBillsLoading] = useState(true);
-
-    // Bill generation state
-    const [genMode, setGenMode] = useState('monthly');
-    const [genVehicle, setGenVehicle] = useState('');
-    const [genCustomFrom, setGenCustomFrom] = useState('');
-    const [genCustomTo, setGenCustomTo] = useState('');
-    const [genLoading, setGenLoading] = useState(false);
-    const [genMessage, setGenMessage] = useState(null);
 
     useEffect(() => { fetchAll(); }, []);
 
@@ -59,41 +50,19 @@ function WalletBills() {
                 setAddMessage({ type: 'error', text: res.message || 'Failed to submit request.' });
             }
             setAddAmount('');
-        } catch { setAddMessage({ type: 'error', text: 'Failed to request recharge. Please try again.' }); }
+        } catch (e) { setAddMessage({ type: 'error', text: e.response?.data?.message || 'Failed to request recharge. Please try again.' }); }
         finally {
             setAddLoading(false);
             setTimeout(() => setAddMessage(null), 6000);
         }
     };
 
-    const handleGenerateBill = async () => {
-        setGenLoading(true);
-        setGenMessage(null);
-        try {
-            const now = new Date();
-            let from, to;
-            if (genMode === 'daily') { from = to = now.toISOString().split('T')[0]; }
-            else if (genMode === 'weekly') {
-                const s = new Date(now); s.setDate(now.getDate() - now.getDay());
-                from = s.toISOString().split('T')[0]; to = now.toISOString().split('T')[0];
-            } else if (genMode === 'monthly') {
-                from = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-                to = now.toISOString().split('T')[0];
-            } else { from = genCustomFrom; to = genCustomTo; }
-
-            await postRequest(`/bills/generate`, { userId, vehicleId: genVehicle || null, fromDate: from, toDate: to }).catch(() => null);
-            setGenMessage({ type: 'success', text: `✅ Bill generated for ${from} to ${to}.` });
-            await fetchAll();
-        } catch { setGenMessage({ type: 'error', text: 'Check the table below for any updated bills.' }); }
-        finally { setGenLoading(false); setTimeout(() => setGenMessage(null), 5000); }
-    };
-
     const exportCSV = (filteredBills) => {
         const header = ['Bill ID', 'Month', 'Vehicle', 'Distance(km)', 'Amount(₹)', 'Status', 'Due Date'];
         const rows = filteredBills.map(b => [
-            b.billId, b.billMonth || 'N/A', b.vehicle?.vehicleNumber || 'N/A',
+            b.billId, b.billMonth || 'N/A', b.vehicleId ? (vehicles.find(v => v.vehicleId === b.vehicleId)?.vehicleNumber || `Vehicle #${b.vehicleId}`) : 'All vehicles',
             parseFloat(b.totalDistance || 0).toFixed(2), parseFloat(b.totalAmount || 0).toFixed(2),
-            b.isPaid ? 'PAID' : 'PENDING',
+            b.status,
             b.dueDate ? new Date(b.dueDate).toLocaleDateString('en-IN') : 'N/A',
         ]);
         const csv = [header, ...rows].map(r => r.join(',')).join('\n');
@@ -107,7 +76,7 @@ function WalletBills() {
         <div className="page admin-users-page">
             <h2>💳 Wallet &amp; Bills</h2>
             <p style={{ color: '#7f8c8d', marginTop: '-10px', marginBottom: '20px' }}>
-                Manage your balance, top up, and view or generate your toll bills.
+                Manage your balance, top up, and view and pay your toll bills.
             </p>
 
             <WalletCard
@@ -115,16 +84,6 @@ function WalletBills() {
                 addAmount={addAmount} setAddAmount={setAddAmount}
                 addLoading={addLoading} addMessage={addMessage}
                 onRechargeRequested={handleRechargeRequest}
-            />
-
-            <BillGenerator
-                vehicles={vehicles}
-                genMode={genMode} setGenMode={setGenMode}
-                genVehicle={genVehicle} setGenVehicle={setGenVehicle}
-                genCustomFrom={genCustomFrom} setGenCustomFrom={setGenCustomFrom}
-                genCustomTo={genCustomTo} setGenCustomTo={setGenCustomTo}
-                genLoading={genLoading} genMessage={genMessage}
-                onGenerate={handleGenerateBill}
             />
 
             <BillsTable

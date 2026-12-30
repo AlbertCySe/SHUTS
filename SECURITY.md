@@ -8,13 +8,14 @@ Security fixes and updates are handled on the default `main` branch until formal
 
 ## Deployment Guidance
 
-*   **Change Default Admin Credentials:** The system ships with a default admin account (`admin@highway.com` / `admin123`). **You must change this** by setting `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your `.env` file before deploying.
-*   **Disable Dev Tools:** The DB Explorer (`/api/db-explorer`) and the simulator's H2 Console (`/h2-console`) expose raw database access. These are for development only and must be disabled or strictly firewalled in production.
+*   **Admin Account:** There is no default password. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, or use the random password printed on the first start.
+*   **Simulator Key:** `IOT_API_KEY` lets the simulator send GPS data for every vehicle. Keep it as private as a password.
+*   **Simulator Controls:** The simulator has no login, so it only accepts connections from the same computer. Do not expose port 8082.
 *   **Use HTTPS:** Serve the frontend and backend through a trusted reverse proxy (like Nginx, Traefik, or Cloudflare Tunnel) with HTTPS enabled when exposing the app beyond `localhost`.
 *   **Internal-Only Ports:** Keep MySQL (3306), the Main Backend (8080), and the IoT Simulator (8082) internal-only. Only expose the frontend or your reverse proxy to the outside world.
 *   **Protect Secrets:** Strictly protect your `.env` file. It contains your `DB_PASSWORD` and email credentials. 
 *   **Protect Data Files:** Secure the MySQL data directory and the IoT simulator's embedded files (`iot-simulator/data/iot_simulator_db.mv.db` and `vehicle-state.json`).
-*   **Session Storage:** The frontend currently relies on `sessionStorage` for role management. If deploying as a real financial system, transition authentication to strictly use `HttpOnly` cookies.
+*   **Sessions:** Logins use a server session in an `HttpOnly` cookie. Set `COOKIE_SECURE=true` when the site runs on HTTPS.
 
 ## Publishing A Fork
 

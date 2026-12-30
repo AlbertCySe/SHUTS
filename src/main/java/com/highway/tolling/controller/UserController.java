@@ -1,5 +1,9 @@
 package com.highway.tolling.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+import java.util.Map;
+import jakarta.validation.Valid;
+import com.highway.tolling.dto.UserForms;
 import com.highway.tolling.model.User;
 import com.highway.tolling.model.Vehicle;
 import com.highway.tolling.model.VehicleType;
@@ -36,12 +40,12 @@ public class UserController {
      * "phoneNumber": "9876543210"}
      */
     @PostMapping
-    public ResponseEntity<User> createUser(@RequestBody User user) {
+    public ResponseEntity<?> createUser(@Valid @RequestBody UserForms.Create form) {
         try {
-            User createdUser = userService.createUser(user);
+            User createdUser = userService.createUser(form.name(), form.email(), form.phoneNumber(), null);
             return new ResponseEntity<>(createdUser, HttpStatus.CREATED);
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
         }
     }
 
@@ -60,6 +64,7 @@ public class UserController {
      * GET /api/users/{userId}
      */
     @GetMapping("/{userId}")
+    @PreAuthorize("@access.isSelf(#userId)")
     public ResponseEntity<User> getUserById(@PathVariable Long userId) {
         return userService.getUserById(userId)
                 .map(user -> new ResponseEntity<>(user, HttpStatus.OK))
@@ -99,6 +104,7 @@ public class UserController {
      * GET /api/users/{userId}/vehicles
      */
     @GetMapping("/{userId}/vehicles")
+    @PreAuthorize("@access.isSelf(#userId)")
     public ResponseEntity<List<Vehicle>> getUserVehicles(@PathVariable Long userId) {
         return userService.getUserById(userId)
                 .map(user -> new ResponseEntity<>(user.getVehicles(), HttpStatus.OK))
@@ -110,9 +116,9 @@ public class UserController {
      * PUT /api/users/{userId}
      */
     @PutMapping("/{userId}")
-    public ResponseEntity<User> updateUser(@PathVariable Long userId, @RequestBody User user) {
+    public ResponseEntity<User> updateUser(@PathVariable Long userId, @Valid @RequestBody UserForms.Update form) {
         try {
-            User updatedUser = userService.updateUser(userId, user);
+            User updatedUser = userService.updateUser(userId, form.name(), form.phoneNumber());
             return new ResponseEntity<>(updatedUser, HttpStatus.OK);
         } catch (RuntimeException e) {
             return new ResponseEntity<>(null, HttpStatus.NOT_FOUND);

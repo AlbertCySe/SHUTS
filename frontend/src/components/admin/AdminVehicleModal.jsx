@@ -26,15 +26,16 @@ function AdminVehicleModal({ show, mode, initialData, onClose, onSuccess }) {
             } else {
                 const vehicleData = {
                     vehicleNumber: formData.vehicleNumber,
-                    vehicleType: formData.vehicleType,
-                    user: { userId: formData.userId }
+                    vehicleType: formData.vehicleType
                 };
                 await putRequest(`/vehicles/${formData.vehicleId}`, vehicleData);
             }
             onSuccess();
             onClose();
         } catch (err) {
-            alert(`Failed to ${mode} vehicle. Please verify the Owner ID exists and try again.`);
+            alert(err.response?.data?.message || (mode === 'add'
+                ? 'Failed to add vehicle. Check that the Owner ID exists and the number is not already registered.'
+                : 'Failed to save the vehicle. Please try again.'));
         } finally {
             setActionLoading(false);
         }
@@ -77,7 +78,6 @@ function AdminVehicleModal({ show, mode, initialData, onClose, onSuccess }) {
                             <option value="BIKE">Bike</option>
                             <option value="BUS">Bus</option>
                             <option value="TRUCK">Truck</option>
-                            <option value="COMMERCIAL">Commercial</option>
                         </select>
                     </div>
 
@@ -94,7 +94,7 @@ function AdminVehicleModal({ show, mode, initialData, onClose, onSuccess }) {
                         />
                         {mode === 'edit' && (
                             <small style={{ color: '#7f8c8d', display: 'block', marginTop: '4px' }}>
-                                Vehicle ownership transfer is currently disabled.
+                                To change the owner, approve a Sell request.
                             </small>
                         )}
                     </div>

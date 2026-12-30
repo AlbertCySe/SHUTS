@@ -1,5 +1,6 @@
 package com.highway.tolling.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.highway.tolling.model.HighwayUsage;
 import com.highway.tolling.repository.HighwayUsageRepository;
 import com.highway.tolling.service.HighwayUsageAggregationService;
@@ -9,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Highway Usage Controller
@@ -52,6 +54,7 @@ public class HighwayUsageController {
      * }
      */
     @GetMapping("/summary/{vehicleId}")
+    @PreAuthorize("@access.ownsVehicle(#vehicleId)")
     public ResponseEntity<?> getUsageSummary(@PathVariable Long vehicleId) {
         try {
             HighwayUsageAggregationService.VehicleUsageSummary summary = aggregationService
@@ -61,5 +64,15 @@ public class HighwayUsageController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Error retrieving usage summary: " + e.getMessage());
         }
+    }
+
+    /**
+     * Get a user's toll so far this month
+     * GET /api/highway-usage/user/{userId}/current-month
+     */
+    @GetMapping("/user/{userId}/current-month")
+    @PreAuthorize("@access.isSelf(#userId)")
+    public ResponseEntity<Map<String, Object>> getCurrentMonthToll(@PathVariable Long userId) {
+        return ResponseEntity.ok(aggregationService.getCurrentMonthToll(userId));
     }
 }

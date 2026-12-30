@@ -238,7 +238,7 @@ public VehicleRequest reject(Long requestId, String adminNotes);
 |------|--------------|
 | `ADD` | `vehicleRepository.save(new Vehicle(requestedNumber, requestedType, user))` |
 | `SELL` | `vehicle.setUser(newOwner)` → `vehicleRepository.save(vehicle)` |
-| `SCRAP` | `vehicle.setStatus("SCRAPED")` → `vehicleRepository.save(vehicle)` |
+| `SCRAP` | `vehicle.setStatus("SCRAPPED")` → `vehicleRepository.save(vehicle)` |
 | `DEACTIVATE` | `vehicle.setStatus("INACTIVE")` → `vehicleRepository.save(vehicle)` |
 | `MODIFY` | Update `vehicle_number` and/or `vehicle_type` → `vehicleRepository.save(vehicle)` |
 

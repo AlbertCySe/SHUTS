@@ -10,7 +10,8 @@ function Register() {
     const [formData, setFormData] = useState({
         name: '',
         email: '',
-        phoneNumber: ''
+        phoneNumber: '',
+        password: ''
     });
     const [formLoading, setFormLoading] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
@@ -34,7 +35,7 @@ function Register() {
         setFormError('');
 
         // Basic validation
-        if (!formData.name || !formData.email || !formData.phoneNumber) {
+        if (!formData.name || !formData.email || !formData.phoneNumber || !formData.password) {
             setFormError('All fields are required');
             return;
         }
@@ -43,10 +44,10 @@ function Register() {
             setFormLoading(true);
 
             // Send POST request to create user
-            const newUser = await postRequest('/users', formData);
+            const newUser = await postRequest('/auth/register', formData);
 
             // Show success message
-            setSuccessMessage(`Welcome ${newUser.name}! Check your email for registration details.`);
+            setSuccessMessage(`Welcome ${newUser.name}! You can log in now.`);
 
             // Redirect to login after 3 seconds
             setTimeout(() => {
@@ -54,7 +55,7 @@ function Register() {
             }, 3000);
 
         } catch (err) {
-            setFormError('Failed to register. Please try again or use a different email/phone.');
+            setFormError(err.response?.data?.message || 'Failed to register. Please try again.');
             console.error('Error creating user:', err);
         } finally {
             setFormLoading(false);
@@ -114,6 +115,19 @@ function Register() {
                                 value={formData.phoneNumber}
                                 onChange={handleInputChange}
                                 placeholder="Enter your mobile number"
+                                disabled={formLoading}
+                            />
+                        </div>
+
+                        <div className="form-group">
+                            <label>Password *</label>
+                            <input
+                                type="password"
+                                name="password"
+                                value={formData.password}
+                                onChange={handleInputChange}
+                                placeholder="At least 8 characters"
+                                autoComplete="new-password"
                                 disabled={formLoading}
                             />
                         </div>

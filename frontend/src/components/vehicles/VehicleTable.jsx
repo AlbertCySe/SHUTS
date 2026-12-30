@@ -7,7 +7,7 @@ import VehicleTrackingModal from './VehicleTrackingModal';
 const STATUS_STYLE = {
     ACTIVE:   { background: 'rgba(39,174,96,0.12)',  color: '#27ae60' },
     INACTIVE: { background: 'rgba(231,76,60,0.1)',   color: '#e74c3c' },
-    SCRAPED:  { background: 'rgba(127,140,141,0.15)', color: '#7f8c8d' },
+    SCRAPPED: { background: 'rgba(127,140,141,0.15)', color: '#7f8c8d' },
 };
 
 // ── Inline TrackButton with its own local state for the modal ──
@@ -161,7 +161,7 @@ function VehicleTable({ vehicles, loading, error, onRefresh, activeSimIds = [] }
                                                 <TrackButton vehicle={vehicle} />
 
                                                 {/* 🔔 Request / Retired */}
-                                                {vehicle.status === 'SCRAPED' ? (
+                                                {vehicle.status === 'SCRAPPED' ? (
                                                     <span style={{ fontSize: '12px', color: '#7f8c8d', fontStyle: 'italic' }}>Retired</span>
                                                 ) : (
                                                     <button

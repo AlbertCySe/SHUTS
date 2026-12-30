@@ -1,105 +1,105 @@
 package com.highway.tolling.controller;
 
+import com.highway.tolling.dto.UserForms;
 import com.highway.tolling.model.User;
+import com.highway.tolling.security.AuthenticatedUser;
+import com.highway.tolling.security.LoginSession;
+import com.highway.tolling.security.PasswordService;
 import com.highway.tolling.service.UserService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Authentication Controller
- * Handles login for both regular users (email + phone) and admin (email + password)
+ * Login, registration and passwords. POST /api/auth/logout is handled by SecurityConfig.
  */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
     private final UserService userService;
+    private final PasswordService passwordService;
+    private final LoginSession loginSession;
 
-    @Value("${admin.email:admin@highway.com}")
-    private String adminEmail;
-
-    @Value("${admin.password:admin123}")
-    private String adminPassword;
-
-    @Autowired
-    public AuthController(UserService userService) {
+    public AuthController(UserService userService, PasswordService passwordService, LoginSession loginSession) {
         this.userService = userService;
+        this.passwordService = passwordService;
+        this.loginSession = loginSession;
     }
 
-    /**
-     * Login endpoint
-     * POST /api/auth/login
-     *
-     * For role="user":  verifies email + phoneNumber against the users table
-     * For role="admin": verifies email + password against application.properties credentials
-     */
+    /** POST /api/auth/login — users and admins alike */
     @PostMapping("/login")
-    public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest request) {
-        Map<String, Object> response = new HashMap<>();
-
-        // ── Admin Login ──────────────────────────────────────────────
-        if ("admin".equalsIgnoreCase(request.getRole())) {
-            if (adminEmail.equals(request.getEmail()) &&
-                    adminPassword.equals(request.getPhoneNumber())) {
-                response.put("role",   "admin");
-                response.put("name",   "Administrator");
-                response.put("email",  adminEmail);
-                response.put("userId", 0);
-                return ResponseEntity.ok(response);
-            } else {
-                response.put("message", "Invalid admin credentials.");
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
-            }
+    public ResponseEntity<Map<String, Object>> login(@Valid @RequestBody UserForms.Login form,
+            HttpServletRequest request, HttpServletResponse response) {
+        User user = passwordService.check(form.email(), form.password()).orElse(null);
+        if (user == null) {
+            return failure(HttpStatus.UNAUTHORIZED, "Email or password is incorrect.");
         }
-
-        // ── User Login ────────────────────────────────────────────────
-        Optional<User> optUser = userService.getUserByEmail(request.getEmail());
-
-        if (optUser.isEmpty()) {
-            response.put("message", "No account found with this email address.");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
-        }
-
-        User user = optUser.get();
-
-        if (!user.getPhoneNumber().equals(request.getPhoneNumber())) {
-            response.put("message", "Phone number does not match our records.");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
-        }
-
-        response.put("role",        "user");
-        response.put("userId",      user.getUserId());
-        response.put("name",        user.getName());
-        response.put("email",       user.getEmail());
-        response.put("phoneNumber", user.getPhoneNumber());
-        return ResponseEntity.ok(response);
+        loginSession.start(user, request, response);
+        return ResponseEntity.ok(describe(user));
     }
 
-    /**
-     * Request body for login
-     * - role: "user" or "admin"
-     * - email: user email
-     * - phoneNumber: user's phone (for user) OR admin password (for admin)
-     */
-    public static class LoginRequest {
-        private String email;
-        private String phoneNumber;   // doubles as password for admin
-        private String role;
+    /** GET /api/auth/me — who is logged in, or 204 if nobody is */
+    @GetMapping("/me")
+    public ResponseEntity<Map<String, Object>> me(@AuthenticationPrincipal Object principal) {
+        if (principal instanceof AuthenticatedUser current) {
+            return userService.getUserById(current.userId())
+                    .map(user -> ResponseEntity.ok(describe(user)))
+                    .orElse(ResponseEntity.noContent().build());
+        }
+        return ResponseEntity.noContent().build();
+    }
 
-        public String getEmail()       { return email; }
-        public void setEmail(String e) { this.email = e; }
+    /** POST /api/auth/register */
+    @PostMapping("/register")
+    public ResponseEntity<Map<String, Object>> register(@Valid @RequestBody UserForms.Register form) {
+        try {
+            User user = userService.createUser(form.name(), form.email(), form.phoneNumber(),
+                    passwordService.hash(form.password()));
+            return ResponseEntity.status(HttpStatus.CREATED).body(describe(user));
+        } catch (IllegalArgumentException e) {
+            return failure(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
 
-        public String getPhoneNumber()       { return phoneNumber; }
-        public void setPhoneNumber(String p) { this.phoneNumber = p; }
+    /** POST /api/auth/forgot-password — the answer is the same whether or not the email is registered */
+    @PostMapping("/forgot-password")
+    public Map<String, Object> forgotPassword(@Valid @RequestBody UserForms.EmailOnly form) {
+        passwordService.emailLink(form.email());
+        return Map.of("success", true, "message",
+                "If that email is registered, a link is on its way. If nothing arrives, ask an admin for a password link.");
+    }
 
-        public String getRole()       { return role; }
-        public void setRole(String r) { this.role = r; }
+    /** POST /api/auth/set-password — uses up a one-time link */
+    @PostMapping("/set-password")
+    public ResponseEntity<Map<String, Object>> setPassword(@Valid @RequestBody UserForms.SetPassword form) {
+        try {
+            passwordService.setPassword(form.token(), form.password());
+            return ResponseEntity.ok(Map.of("success", true, "message", "Password saved. You can log in now."));
+        } catch (IllegalArgumentException e) {
+            return failure(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    private static Map<String, Object> describe(User user) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("role", user.getRole().name().toLowerCase());
+        body.put("userId", user.getUserId());
+        body.put("name", user.getName());
+        body.put("email", user.getEmail());
+        body.put("phoneNumber", user.getPhoneNumber());
+        return body;
+    }
+
+    private static ResponseEntity<Map<String, Object>> failure(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(Map.of("success", false, "message", message));
     }
 }

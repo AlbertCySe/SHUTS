@@ -190,7 +190,7 @@ The application reads your MySQL credentials from environment variables. The pro
 ### Method A — `.env` File (Recommended)
 
 ```bash
-# Navigate to your project root (Initial folder)
+# Navigate to your project root (the folder containing pom.xml)
 # Copy the template:
 cp .env.example .env    # macOS / Linux
 copy .env.example .env  # Windows
@@ -227,10 +227,10 @@ The `createDatabaseIfNotExist=true` parameter ensures the `tolling_system` datab
 
 ## 🔨 Building the Backend
 
-Navigate to the project root (the `Initial` folder):
+Navigate to the project root (the folder containing `pom.xml`):
 
 ```bash
-cd path/to/smart-highway-tolling-system/Initial
+cd path/to/SHUTS
 
 # Download all dependencies (first time — may take a few minutes):
 mvn dependency:resolve
@@ -242,7 +242,7 @@ mvn clean package -DskipTests
 mvn spring-boot:run
 
 # OR run the packaged JAR directly:
-java -jar target/tolling-system-0.0.1-SNAPSHOT.jar
+java -jar target/tolling-system-1.0.0.jar
 ```
 
 **What to look for in the terminal:**
@@ -273,7 +273,7 @@ Open a **new terminal window** (keep the backend running):
 
 ```bash
 # Navigate to the frontend directory:
-cd path/to/smart-highway-tolling-system/Initial/frontend
+cd path/to/SHUTS/frontend
 
 # Install all npm dependencies (first time only — may take 1-2 minutes):
 npm install
@@ -303,7 +303,7 @@ Open a **third terminal window**:
 
 ```bash
 # Navigate to the simulator directory:
-cd path/to/smart-highway-tolling-system/Initial/iot-simulator
+cd path/to/SHUTS/iot-simulator
 
 # Install frontend dependencies for the simulator dashboard:
 cd frontend && npm install && cd ..
@@ -325,7 +325,7 @@ The simulator will automatically:
 
 ### Backend: `application.properties`
 
-Location: `Initial/src/main/resources/application.properties`
+Location: `src/main/resources/application.properties`
 
 | Property | Default | Description |
 |----------|---------|-------------|
@@ -347,14 +347,14 @@ If port 8080 is in use:
 server.port=8081
 ```
 
-Then update the frontend proxy in `Initial/frontend/vite.config.js`:
+Then update the frontend proxy in `frontend/vite.config.js`:
 ```javascript
 proxy: {
   '/api': 'http://localhost:8081'  // Update to match
 }
 ```
 
-And update the API base URL in `Initial/frontend/src/services/api.js`:
+And update the API base URL in `frontend/src/services/api.js`:
 ```javascript
 const API_BASE_URL = 'http://localhost:8081';
 ```
@@ -368,7 +368,7 @@ After starting all services, run these checks:
 ```bash
 # 1. Test backend is responding:
 curl http://localhost:8080/api/users
-# Expected: [] or a JSON array of users
+# Expected: a "Please log in." message (401)
 
 # 2. Test backend can reach the database:
 # Check the backend terminal — no "Connection refused" errors

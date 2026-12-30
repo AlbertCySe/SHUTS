@@ -1,5 +1,6 @@
 package com.highway.tolling.service;
 
+import com.highway.tolling.model.UserRole;
 import com.highway.tolling.model.User;
 import com.highway.tolling.model.Wallet;
 import com.highway.tolling.repository.UserRepository;
@@ -159,7 +160,7 @@ public class WalletService {
      * @return Number of wallets created or topped up.
      */
     public int seedWallets() {
-        List<User> allUsers = userRepository.findAll();
+        List<User> allUsers = userRepository.findAll().stream().filter(u -> u.getRole() == UserRole.USER).toList();
         int count = 0;
         for (User user : allUsers) {
             double randomBalance = Math.round((1000 + random.nextDouble() * 5000) * 100.0) / 100.0;

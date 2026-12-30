@@ -58,13 +58,22 @@ public class MonthlyBillingScheduler {
      */
     @Scheduled(cron = "0 0 0 1 * ?")
     public void generateMonthlyBills() {
+        generateBillsForAllUsers();
+    }
+
+    /**
+     * Generate consolidated bills for all users for the previous month
+     *
+     * @return number of bills created
+     */
+    public int generateBillsForAllUsers() {
+        int billsGenerated = 0;
         logger.info("Starting automated monthly bill generation job...");
         try {
             YearMonth previousMonth = YearMonth.now().minusMonths(1);
             List<User> allUsers = userService.getAllUsers();
             logger.info("Found {} users to process", allUsers.size());
 
-            int billsGenerated = 0;
             for (User user : allUsers) {
                 if (generateBillForUser(user.getUserId(), previousMonth) != null) {
                     billsGenerated++;
@@ -74,6 +83,7 @@ public class MonthlyBillingScheduler {
         } catch (Exception e) {
             logger.error("Error in monthly bill generation job: {}", e.getMessage(), e);
         }
+        return billsGenerated;
     }
 
     /**
@@ -170,8 +180,8 @@ public class MonthlyBillingScheduler {
     /**
      * Manual trigger for testing
      */
-    public void triggerBillGeneration() {
+    public int triggerBillGeneration() {
         logger.info("Manually triggered consolidated bill generation");
-        generateMonthlyBills();
+        return generateBillsForAllUsers();
     }
 }

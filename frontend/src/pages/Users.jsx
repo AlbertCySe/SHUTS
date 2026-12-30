@@ -143,9 +143,9 @@ function Users() {
                                 {requests.map(req => {
                                     // Identify what was actually requested
                                     const changes = [];
-                                    if (req.newName) changes.push(`Name → ${req.newName}`);
-                                    if (req.newEmail) changes.push(`Email → ${req.newEmail}`);
-                                    if (req.newPhoneNumber) changes.push(`Phone → ${req.newPhoneNumber}`);
+                                    if (req.requestedName !== req.currentName) changes.push(`Name → ${req.requestedName}`);
+                                    if (req.requestedEmail !== req.currentEmail) changes.push(`Email → ${req.requestedEmail}`);
+                                    if (req.requestedPhone !== req.currentPhone) changes.push(`Phone → ${req.requestedPhone}`);
 
                                     return (
                                         <tr key={req.id}>

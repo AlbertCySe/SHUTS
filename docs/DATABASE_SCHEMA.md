@@ -61,6 +61,8 @@ highways ──1:many──► highway_usage
 | `name` | `String` | `VARCHAR(100)` | ✅ | ❌ | `@Column(nullable=false, length=100)` |
 | `email` | `String` | `VARCHAR(100)` | ✅ | ✅ | `@Column(nullable=false, unique=true, length=100)` |
 | `phone_number` | `String` | `VARCHAR(15)` | ✅ | ❌ | `@Column(nullable=false, length=15)` |
+| `password_hash` | `String` | `VARCHAR(100)` | ❌ | ❌ | BCrypt hash. `NULL` until the user sets a password. Never sent by the API |
+| `role` | `UserRole` | `USER` / `ADMIN` | ❌ | ❌ | `NULL` in rows from before roles existed, which means `USER` |
 | `created_at` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set to `LocalDateTime.now()` in constructor |
 
 > ⚠️ **Important correction:** There is **no `role` column** in this table. The admin/user role distinction is handled entirely at login — `AuthController` compares submitted credentials against hardcoded admin values from `application.properties`. Regular users are looked up in this table by email + phone.
@@ -78,7 +80,7 @@ highways ──1:many──► highway_usage
 | `vehicle_number` | `String` | `VARCHAR(20)` | ✅ | ✅ | `@Column(nullable=false, unique=true, length=20)` |
 | `vehicle_type` | `VehicleType` enum | `VARCHAR(20)` | ✅ | ❌ | `@Enumerated(STRING)` — values: `CAR`, `BIKE`, `BUS`, `TRUCK` |
 | `user_id` | `Long` (FK → users) | `BIGINT` | ✅ | ❌ | `@JoinColumn(name="user_id", nullable=false)` |
-| `status` | `String` | `VARCHAR(20)` | ✅ | ❌ | Default: `"ACTIVE"` — values: `ACTIVE`, `INACTIVE`, `SCRAPED` |
+| `status` | `String` | `VARCHAR(20)` | ✅ | ❌ | Default: `"ACTIVE"` — values: `ACTIVE`, `INACTIVE`, `SCRAPPED` |
 | `registered_at` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set to `LocalDateTime.now()` in constructor |
 
 ---
@@ -265,11 +267,16 @@ highways ──1:many──► highway_usage
 
 ---
 
+### `password_tokens`
+**Entity:** `PasswordToken.java`. One-time links for setting a password: `id`, `user_id`, `token_hash` (SHA-256 of the link's token) and `expires_at`. Rows are deleted when the link is used or replaced.
+
+---
+
 ## 📋 PART B — IoT Simulator Database (H2 file: `./data/iot_simulator_db`)
 
 The H2 database is created automatically when the simulator first starts. It is stored as a file at `iot-simulator/data/iot_simulator_db.mv.db`.
 
-Access the H2 web console at: `http://localhost:8082/h2-console`
+The H2 web console is off. To look inside, stop the simulator and open the file with a database tool:
 - **JDBC URL:** `jdbc:h2:file:./data/iot_simulator_db`
 - **Username:** `sa`
 - **Password:** `password`

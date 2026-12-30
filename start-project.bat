@@ -62,6 +62,14 @@ if not exist ".env" (
     echo.
 )
 
+REM The backend only accepts GPS data from a simulator that knows this key
+findstr /r /b /c:"IOT_API_KEY=[0-9A-Za-z]" .env >nul
+if errorlevel 1 (
+    echo.>> .env
+    for /f %%k in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')"') do echo IOT_API_KEY=%%k>> .env
+    echo ✓ Simulator key added to .env
+)
+
 REM Load environment variables from .env file
 echo Loading environment variables...
 for /f "usebackq tokens=1,* delims==" %%a in (".env") do (

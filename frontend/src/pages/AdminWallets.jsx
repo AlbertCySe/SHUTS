@@ -40,7 +40,7 @@ function AdminWallets() {
                 alert(res.message || 'Failed to process request');
             }
         } catch (e) {
-            alert('Error processing request.');
+            alert(e.response?.data?.message || 'Error processing request.');
         } finally {
             setActionLoading(null);
         }

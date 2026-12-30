@@ -15,7 +15,8 @@
 | **Timestamp Format** | ISO-8601 — e.g. `2026-04-01T10:30:00` |
 | **Coordinate Precision** | GPS coordinates normalized to 6 decimal places |
 | **Paging** | Supported on vehicle listings via `?page=0&size=20` |
-| **Authentication** | Session-based (stored in browser `sessionStorage`) — no JWT yet |
+| **Authentication** | Session cookie from `POST /api/auth/login`. Without it: `401`. Not allowed: `403`. Users can only reach their own data; admins can reach everything |
+| **CSRF** | Every POST, PUT, PATCH and DELETE needs an `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN` cookie. `GET /api/auth/me` sets the cookie |
 
 > ⚠️ **Critical path correction:** Notification endpoints use `/api/notifications/` — **NOT** `/api/user-notifications/`. Using the old path returns `404`.
 
@@ -28,8 +29,13 @@
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
 | POST | `/api/auth/login` | Public | Login |
+| POST | `/api/auth/logout` | Public | End the session |
+| GET | `/api/auth/me` | Public | Who is logged in |
+| POST | `/api/auth/register` | Public | Create an account |
+| POST | `/api/auth/forgot-password` | Public | Email a password link |
+| POST | `/api/auth/set-password` | Public | Use a password link |
 | GET | `/api/users` | Admin | All users |
-| POST | `/api/users` | Public | Register user |
+| POST | `/api/users` | Admin | Add a user |
 | GET | `/api/users/{id}` | Both | Get user |
 | PUT | `/api/users/{id}` | Admin | Update user |
 | DELETE | `/api/users/{id}` | Admin | Delete user |
@@ -60,6 +66,7 @@
 | DELETE | `/api/highways/{id}` | Admin | Delete highway |
 | GET | `/api/highway-usage` | Admin | All usage records |
 | GET | `/api/highway-usage/summary/{vehicleId}` | Both | Usage summary |
+| GET | `/api/highway-usage/user/{userId}/current-month` | User | Toll and distance so far this month |
 | GET | `/api/locations` | Admin | Recent 200 GPS pings |
 | GET | `/api/locations/vehicle/{id}/latest` | Both | Latest GPS ping |
 | GET | `/api/locations/vehicle/{id}/history` | Both | Last 20 GPS pings |
@@ -87,8 +94,7 @@
 | GET | `/api/admin/wallets/recharge-requests` | Admin | Pending recharges |
 | POST | `/api/admin/wallets/recharge-requests/{id}/{action}` | Admin | Approve/decline recharge |
 | POST | `/api/admin/wallets/user/{id}/topup` | Admin | Manual wallet top-up |
-| GET | `/api/db-explorer/tables` | Dev | List DB tables |
-| GET | `/api/db-explorer/table/{name}` | Dev | Raw table data |
+| POST | `/api/admin/users/{userId}/password-link` | Admin | One-time link for setting a password |
 
 ### IoT Simulator (Port 8082)
 
@@ -102,7 +108,6 @@
 | POST | `/api/simulation/settings` | Update simulation settings |
 | GET | `/api/iot/live-locations` | All active vehicle GPS (for main frontend map) |
 | GET | `/api/iot/live-location` | Single active vehicle GPS |
-| GET | `/h2-console` | H2 database browser (dev only) |
 
 ---
 
@@ -116,12 +121,11 @@ Content-Type: application/json
 
 {
   "email": "john@example.com",
-  "phoneNumber": "9876543210",
-  "role": "user"
+  "password": "their password"
 }
 ```
 
-**For admin login:** Set `"role": "admin"` and use the admin credentials from `application.properties`.
+Users and admins log in the same way. The account decides the role.
 
 **Success — User (200):**
 ```json
@@ -134,31 +138,43 @@ Content-Type: application/json
 }
 ```
 
-**Success — Admin (200):**
+For an admin, `role` is `"admin"`.
+
+**Error (401):** `{ "success": false, "message": "Email or password is incorrect." }`, whichever of the two was wrong.
+
+### POST `/api/auth/logout`
+**Success (204):** Empty body.
+
+### GET `/api/auth/me`
+**Success (200):** Same shape as the login response. **204** if nobody is logged in.
+
+### POST `/api/auth/register`
 ```json
-{
-  "role": "admin",
-  "name": "Administrator",
-  "email": "admin@highway.com",
-  "userId": 0
-}
+Request:  { "name": "John Doe", "email": "john@example.com", "phoneNumber": "9876543210", "password": "at least 8 characters" }
 ```
+**Success (201):** Same shape as the login response. This does not log the user in.
+**Errors:** `400` — `{ "success": false, "message": "..." }`
 
-**Error Responses:**
+### POST `/api/auth/forgot-password`
+```json
+Request:  { "email": "john@example.com" }
+```
+**Success (200):** The same answer whether or not the email is registered. The link is only sent when `EMAIL_ENABLED=true`; otherwise an admin creates one with `POST /api/admin/users/{userId}/password-link`, which returns `{ "success": true, "link": "..." }`.
 
-| Code | Body |
-|------|------|
-| 401 | `{ "message": "No account found with this email address." }` |
-| 401 | `{ "message": "Phone number does not match our records." }` |
-| 401 | `{ "message": "Invalid admin credentials." }` |
+### POST `/api/auth/set-password`
+```json
+Request:  { "token": "the part of the link after #", "password": "at least 8 characters" }
+```
+**Success (200)**, or **400** if the link expired or was used. Emailed links last 1 hour and admin links 24 hours. Setting a password ends the user's other sessions.
 
-> **Default admin credentials:** `admin@highway.com` / `admin123` (set in `application.properties` via `ADMIN_EMAIL` and `ADMIN_PASSWORD` env vars)
+> **Admin account:** set by `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Without a password there, the first start creates one and prints it once.
 
 ---
 
 ## 2. Users — `/api/users`
 
-### POST `/api/users` — Create User
+### POST `/api/users` — Add a User (admin)
+The user has no password yet. Give them a password link.
 ```json
 Request:  { "name": "John Doe", "email": "john@example.com", "phoneNumber": "9876543210" }
 ```
@@ -169,7 +185,7 @@ Request:  { "name": "John Doe", "email": "john@example.com", "phoneNumber": "987
   "phoneNumber": "9876543210", "createdAt": "2026-04-01T10:00:00", "vehicles": []
 }
 ```
-**Errors:** `400` — empty body (missing required fields)
+**Errors:** `400` — `{ "success": false, "message": "..." }`
 
 ---
 
@@ -186,7 +202,7 @@ Request:  { "name": "John Doe", "email": "john@example.com", "phoneNumber": "987
 
 ### PUT `/api/users/{userId}` — Update User
 ```json
-Request:  { "name": "Updated Name", "email": "new@example.com", "phoneNumber": "9999999999" }
+Request:  { "name": "Updated Name", "phoneNumber": "9999999999" }
 ```
 **Success (200):** Updated User object.
 **Errors:** `404` — empty body.
@@ -437,7 +453,7 @@ Request (optional): { "adminNotes": "Identity verified." }
 ## 9. IoT Data Ingestion — `/api/iot`
 
 ### POST `/api/iot/data` — Receive GPS Ping
-Called exclusively by the IoT Simulator. Triggers the full GPS processing pipeline.
+Called exclusively by the IoT Simulator. Needs the header `X-Device-Key` with the value of `IOT_API_KEY`; otherwise `401`. Triggers the full GPS processing pipeline.
 
 ```json
 {
@@ -496,7 +512,7 @@ Request: { "amount": 500.0 }
   "upiReference": "UPI1714567890123"
 }
 ```
-**Errors:** `404 { "success": false, "message": "User not found" }`
+**Errors:** `404 { "success": false, "message": "User not found" }`, or `400` with a message if the amount is missing, not a number, zero or less, over ₹1,00,000, or has more than 2 decimal places.
 
 ---
 
@@ -593,11 +609,12 @@ Success (200): { "marked": 5 }
 ### GET `/api/admin/stats`
 ```json
 {
-  "totalUsers": 42,
   "totalVehicles": 87,
   "totalWallets": 42,
-  "totalHighwayUsageSessions": 318,
-  "totalBills": 95
+  "totalBills": 95,
+  "totalTollCollected": 2461.05,
+  "totalTollOutstanding": 1200.5,
+  "walletsInDeficit": 0
 }
 ```
 
@@ -631,26 +648,26 @@ Success (200): { "message": "Usage data population complete!", "recordsCreated":
 
 ### POST `/api/admin/generate-bills` — Trigger Monthly Bill Generation
 ```json
-Success (200): { "message": "Monthly bill generation triggered successfully!" }
+Success (200): { "success": true, "message": "18 bills created for last month.", "billsGenerated": 18 }
 ```
 
 ---
 
 ### POST `/api/admin/generate-bill/user/{userId}`
 **Success (200):** `{ "success": true, "message": "Bill generated for User 1", "billId": 42 }`
-**Errors:** `204 { "success": false, "message": "No usage found or bill already exists for User 1" }`
+**Nothing to bill (200):** `{ "success": false, "message": "No bill created for User 1: no usage last month, or already billed." }`
 
 ---
 
 ### POST `/api/admin/generate-bill/vehicle/{vehicleId}`
 **Success (200):** `{ "success": true, "message": "Bill generated for Vehicle 5", "billId": 43 }`
-**Errors:** `204 { "success": false, "message": "No usage found or bill already exists for Vehicle 5" }`
+**Nothing to bill (200):** `{ "success": false, "message": "No bill created for Vehicle 5: no usage last month, or already billed." }`
 
 ---
 
 ### POST `/api/admin/generate-all-vehicle-bills`
 ```json
-{ "success": true, "message": "Completed bulk vehicle bill generation.", "billsGenerated": 18 }
+{ "success": true, "message": "18 bills created for last month.", "billsGenerated": 18 }
 ```
 
 ---
@@ -684,26 +701,9 @@ Success (200): { "message": "Monthly bill generation triggered successfully!" }
 ```json
 Request:  { "amount": 1000.0 }
 Success:  { "success": true, "message": "₹1000.0 added to user wallet successfully." }
-Errors:   { "success": false, "message": "Wallet not found for user." }
+Errors:   404 { "success": false, "message": "Wallet not found for user." }
+          400 for the same invalid amounts as a recharge request
 ```
-
----
-
-## 14. DB Explorer — `/api/db-explorer` (Dev Only)
-
-### GET `/api/db-explorer/tables`
-```json
-[
-  { "key": "users", "label": "📊 Users", "endpoint": "/db-explorer/table/users" },
-  { "key": "vehicles", "label": "📊 Vehicles", "endpoint": "/db-explorer/table/vehicles" }
-]
-```
-
-### GET `/api/db-explorer/table/{tableName}`
-**Success (200):** Array of raw row maps (up to 100 rows) — column names as JSON keys.
-**Errors:** `500` — IllegalArgumentException if `tableName` contains non-alphanumeric characters (SQL injection protection).
-
-> ⚠️ This endpoint is for development use only. Remove or secure before any production deployment.
 
 ---
 
@@ -801,14 +801,6 @@ Success (200): Updated settings object (same shape as GET)
 
 ---
 
-### H2 Console (Dev Only)
-**URL:** `http://localhost:8082/h2-console`
-- **JDBC URL:** `jdbc:h2:file:./data/iot_simulator_db`
-- **Username:** `sa`
-- **Password:** `password`
-
----
-
 ## 🔢 HTTP Status Code Reference
 
 | Code | When |
@@ -817,7 +809,8 @@ Success (200): Updated settings object (same shape as GET)
 | `201 Created` | POST creates a new record |
 | `204 No Content` | DELETE success or no-op |
 | `400 Bad Request` | Validation failure, missing fields, business rule violation |
-| `401 Unauthorized` | Login credentials incorrect |
+| `401 Unauthorized` | Not logged in, or login incorrect |
+| `403 Forbidden` | Logged in but not allowed, or the `X-XSRF-TOKEN` header is missing |
 | `404 Not Found` | Entity ID does not exist |
 | `500 Internal Server Error` | Unexpected exception |
 
@@ -826,7 +819,7 @@ Success (200): Updated settings object (same shape as GET)
 ## 🧪 Quick End-to-End Test Sequence
 
 ```
-1. POST /api/users                              → Create a user
+1. POST /api/auth/login (as admin), then POST /api/users → Create a user
 2. POST /api/highways                           → Create a highway
 3. POST /api/admin/seed-wallets                 → Initialize wallets
 4. POST /api/vehicle-requests                   → Submit ADD request

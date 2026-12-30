@@ -87,6 +87,18 @@ public class HighwayUsageAggregationService {
         return totalToll;
     }
 
+    /**
+     * Toll and distance for a user so far this month. Bills exist only for past months,
+     * so this is worked out from usage.
+     */
+    public Map<String, Object> getCurrentMonthToll(Long userId) {
+        YearMonth month = YearMonth.now();
+        return Map.of(
+                "month", month.toString(),
+                "totalDistance", highwayUsageService.getMonthlyDistanceForUser(userId, month),
+                "totalAmount", calculateTotalUserTollForMonth(userId, month));
+    }
+
     private double getRateForVehicleType(Highway highway, VehicleType type) {
         if (type == null) return highway.getRatePerKmForCar();
         switch (type) {

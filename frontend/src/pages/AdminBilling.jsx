@@ -75,7 +75,7 @@ function AdminBilling() {
         try {
             const response = await postRequest(endpoint);
             setStatus({ 
-                type: 'success', 
+                type: response.success === false ? 'error' : 'success',
                 message: response.message || `Successfully triggered ${label}` 
             });
             fetchRecentBills(); // Refresh history
@@ -124,13 +124,6 @@ function AdminBilling() {
                             disabled={actionLoading}
                         >
                             Generate All (Consolidated)
-                        </button>
-                        <button 
-                            className="action-btn btn-success"
-                            onClick={() => handleAction('/admin/generate-all-vehicle-bills', 'Bulk Vehicle Billing')}
-                            disabled={actionLoading}
-                        >
-                            Generate All (Individual Vehicles)
                         </button>
                     </div>
                 </div>

@@ -1,5 +1,6 @@
 package com.highway.tolling.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import com.highway.tolling.model.ProfileUpdateRequest;
 import com.highway.tolling.model.User;
 import com.highway.tolling.model.UserNotification;
@@ -61,12 +62,17 @@ public class ProfileUpdateRequestService {
     }
 
     /** Admin: approve request, apply changes to user, and notify user */
+    @Transactional
     public ProfileUpdateRequest approveRequest(Long requestId, String adminNotes) {
-        ProfileUpdateRequest req = requestRepo.findById(requestId)
-                .orElseThrow(() -> new RuntimeException("Request not found: " + requestId));
+        ProfileUpdateRequest req = findPending(requestId);
 
         User user = userRepo.findById(req.getUserId())
                 .orElseThrow(() -> new RuntimeException("User not found: " + req.getUserId()));
+
+        if (!req.getRequestedEmail().equalsIgnoreCase(user.getEmail())
+                && userRepo.existsByEmailIgnoreCase(req.getRequestedEmail())) {
+            throw new IllegalArgumentException("That email is already registered to someone else.");
+        }
 
         // Apply changes
         user.setName(req.getRequestedName());
@@ -93,9 +99,9 @@ public class ProfileUpdateRequestService {
     }
 
     /** Admin: reject request and notify user */
+    @Transactional
     public ProfileUpdateRequest rejectRequest(Long requestId, String adminNotes) {
-        ProfileUpdateRequest req = requestRepo.findById(requestId)
-                .orElseThrow(() -> new RuntimeException("Request not found: " + requestId));
+        ProfileUpdateRequest req = findPending(requestId);
 
         req.setStatus(ProfileUpdateRequest.RequestStatus.REJECTED);
         req.setAdminNotes(adminNotes);
@@ -112,6 +118,15 @@ public class ProfileUpdateRequestService {
                 "Your profile update request was not approved." + noteText
         ));
 
+        return req;
+    }
+
+    private ProfileUpdateRequest findPending(Long requestId) {
+        ProfileUpdateRequest req = requestRepo.findWithLockById(requestId)
+                .orElseThrow(() -> new IllegalArgumentException("Request not found: " + requestId));
+        if (req.getStatus() != ProfileUpdateRequest.RequestStatus.PENDING) {
+            throw new IllegalArgumentException("This request was already " + req.getStatus().name().toLowerCase() + ".");
+        }
         return req;
     }
 }

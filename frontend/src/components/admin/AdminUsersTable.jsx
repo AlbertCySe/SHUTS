@@ -4,7 +4,7 @@ import Paginator from '../Paginator';
 export default function AdminUsersTable({
     users,
     handleAddClick, fetchUsers, setViewingUser, 
-    handleEditClick, handleDelete
+    handleEditClick, handleDelete, handlePasswordLink
 }) {
     const { page, setPage, totalPages, paged: pagedUsers, rangeLabel } = usePagination(users, 10);
 
@@ -78,6 +78,13 @@ export default function AdminUsersTable({
                                                 title="Edit User"
                                             >
                                                 ✏️ Edit
+                                            </button>
+                                            <button 
+                                                className="admin-btn-sm" 
+                                                onClick={() => handlePasswordLink(user)}
+                                                title="Create a link the user can set their password with"
+                                            >
+                                                🔑 Password link
                                             </button>
                                             <button 
                                                 className="admin-btn-sm admin-btn-delete" 

@@ -24,8 +24,8 @@ function AdminReports() {
             const summary = await getRequest(`/highway-usage/summary/${searchId}`);
             setReportData(summary);
 
-            // Fetch raw location pings
-            const locations = await getRequest(`/locations/vehicle/${searchId}`);
+            // Fetch the latest location pings (the API returns up to 20)
+            const locations = await getRequest(`/locations/vehicle/${searchId}/history`);
             setLocationLogs(Array.isArray(locations) ? locations : []);
 
         } catch (err) {
@@ -122,7 +122,7 @@ function AdminReports() {
                     {/* Raw Location Tracking Logs */}
                     <div className="card">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                            <h3 style={{ margin: 0 }}>Raw GPS Tracking Logs</h3>
+                            <h3 style={{ margin: 0 }}>Latest GPS Pings</h3>
                             <span className="admin-id-pill">{locationLogs.length} pings</span>
                         </div>
                         

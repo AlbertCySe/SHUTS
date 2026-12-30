@@ -88,8 +88,18 @@ public class VehicleService {
         Vehicle vehicle = vehicleRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Vehicle not found with id: " + id));
 
+        String number = updatedVehicle.getVehicleNumber();
+        if (number == null || number.isBlank() || updatedVehicle.getVehicleType() == null) {
+            throw new IllegalArgumentException("Vehicle number and type are required.");
+        }
+        number = number.trim().toUpperCase();
+        if (!number.equalsIgnoreCase(vehicle.getVehicleNumber()) && vehicleRepository.existsByVehicleNumber(number)) {
+            throw new IllegalArgumentException("Vehicle number " + number + " is already registered.");
+        }
+
+        vehicle.setVehicleNumber(number);
         vehicle.setVehicleType(updatedVehicle.getVehicleType());
-        vehicle.setUser(updatedVehicle.getUser());
+        // The owner is left alone: ownership changes only through an approved SELL request
 
         return vehicleRepository.save(vehicle);
     }
@@ -116,6 +126,10 @@ public class VehicleService {
         Vehicle vehicle = vehicleRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Vehicle not found with id: " + id));
         
+        if ("SCRAPPED".equalsIgnoreCase(vehicle.getStatus())) {
+            throw new IllegalArgumentException("A scrapped vehicle cannot be reactivated.");
+        }
+
         String newStatus = "ACTIVE".equalsIgnoreCase(vehicle.getStatus()) ? "INACTIVE" : "ACTIVE";
         vehicle.setStatus(newStatus);
         

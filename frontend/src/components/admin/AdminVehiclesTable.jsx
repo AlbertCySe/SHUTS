@@ -63,7 +63,7 @@ function AdminVehiclesTable({ refreshTrigger, onEditTrigger, onAddTrigger, onTra
         try {
             const updatedVehicle = await patchRequest(`/vehicles/${vehicle.vehicleId}/toggle-status`);
             setVehicles(vehicles.map(v => v.vehicleId === vehicle.vehicleId ? { ...v, status: updatedVehicle.status } : v));
-        } catch (err) { alert('Failed to update vehicle status.'); } 
+        } catch (err) { alert(err.response?.data?.message || 'Failed to update vehicle status.'); } 
         finally { setTogglingId(null); }
     };
 
@@ -130,10 +130,10 @@ function AdminVehiclesTable({ refreshTrigger, onEditTrigger, onAddTrigger, onTra
                                             </td>
                                             <td>
                                                 <button 
-                                                    className={`status-toggle-btn ${vehicle.status?.toUpperCase() === 'INACTIVE' ? 'status-inactive' : 'status-active'}`}
+                                                    className={`status-toggle-btn ${vehicle.status?.toUpperCase() === 'ACTIVE' ? 'status-active' : 'status-inactive'}`}
                                                     onClick={() => handleToggleStatus(vehicle)}
-                                                    disabled={togglingId === vehicle.vehicleId}
-                                                    title={vehicle.status?.toUpperCase() === 'INACTIVE' ? 'Click to Activate' : 'Click to Deactivate'}
+                                                    disabled={togglingId === vehicle.vehicleId || vehicle.status === 'SCRAPPED'}
+                                                    title={vehicle.status === 'SCRAPPED' ? 'Scrapped vehicles cannot be reactivated' : vehicle.status === 'INACTIVE' ? 'Click to Activate' : 'Click to Deactivate'}
                                                 >
                                                     {togglingId === vehicle.vehicleId ? '...' : (
                                                         <><span className="status-dot">●</span> {vehicle.status || 'ACTIVE'}</>
