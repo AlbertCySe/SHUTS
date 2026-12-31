@@ -84,13 +84,55 @@ if errorlevel 1 (
 )
 
 rem Another database address can be set in .env as DB_URL
-if defined DB_URL goto mysql_ok
+if defined DB_URL goto database_ok
 call :port_used 3306
-if errorlevel 1 (
-    set "PROBLEM=MySQL is not running. Open Windows Services, start MySQL80 and run this again."
+if not errorlevel 1 goto mysql_ok
+call :start_mysql
+if errorlevel 2 (
+    set "PROBLEM=MySQL was not found on this computer. Install MySQL 8 from https://dev.mysql.com/downloads/installer/"
     goto failed
 )
+if errorlevel 1 (
+    set "PROBLEM=MySQL could not be started. Right-click start-project.bat, choose Run as administrator, and answer Yes."
+    goto failed
+)
+set "LEFT=30"
+:wait_mysql
+call :port_used 3306
+if not errorlevel 1 goto mysql_ok
+set /a LEFT-=1
+if %LEFT% LEQ 0 (
+    set "PROBLEM=MySQL was started but does not answer on port 3306. If it uses another port, set DB_URL in .env."
+    goto failed
+)
+ping -n 2 127.0.0.1 >nul
+goto wait_mysql
+
 :mysql_ok
+set "TRIES=3"
+:login
+call :login_refused
+if errorlevel 1 goto login_ok
+if defined QUIET set "TRIES=0"
+if %TRIES% LEQ 0 (
+    set "PROBLEM=MySQL refuses the username or password in .env. Run this again with the login you use in MySQL Workbench."
+    goto failed
+)
+set /a TRIES-=1
+echo.
+echo       MySQL refuses the login for "%DB_USERNAME%". Type the login you use in MySQL Workbench.
+set "DB_USERNAME="
+set "DB_PASSWORD="
+set /p "DB_USERNAME=      MySQL username (Enter for root): "
+if not defined DB_USERNAME set "DB_USERNAME=root"
+set /p "DB_PASSWORD=      MySQL password: "
+set "NEW_LOGIN=1"
+goto login
+:login_ok
+if not defined NEW_LOGIN goto database_ok
+powershell -NoProfile -Command "$rest = @(Get-Content -LiteralPath .env -Encoding UTF8 | Where-Object { $_ -notmatch '^DB_(USERNAME|PASSWORD)=' }); [IO.File]::WriteAllLines((Join-Path $PWD '.env'), [string[]](@('DB_USERNAME=' + $env:DB_USERNAME; 'DB_PASSWORD=' + $env:DB_PASSWORD) + $rest))" <nul
+echo       The new login works and is saved in .env
+:database_ok
 
 call :port_used 8080
 if not errorlevel 1 (
@@ -201,6 +243,18 @@ exit /b 1
 rem Returns 0 if a program listens on the port
 :port_used
 netstat -an | findstr /r /c:":%~1 .*LISTENING" >nul
+exit /b %errorlevel%
+
+rem Starts the MySQL service. Windows asks for permission unless this window already has administrator rights.
+rem Returns 0 when it runs, 1 if it could not be started, 2 if there is no MySQL service.
+:start_mysql
+echo       MySQL is not running. Starting it. If Windows asks for permission, choose Yes.
+powershell -NoProfile -Command "$s = Get-CimInstance Win32_Service | Where-Object PathName -match 'mysqld' | Sort-Object Name -Descending | Select-Object -First 1; if (-not $s) { exit 2 }; try { Start-Service $s.Name -ErrorAction Stop -WarningAction SilentlyContinue } catch { if ($env:QUIET) { exit 1 }; try { Start-Process net.exe -ArgumentList 'start', $s.Name -Verb RunAs -WindowStyle Hidden -Wait -ErrorAction Stop } catch { exit 1 } }; if ((Get-Service $s.Name).Status -ne 'Running') { exit 1 }"
+exit /b %errorlevel%
+
+rem Returns 0 if MySQL refuses the login, 1 if it works or cannot be tested (then the backend reports problems)
+:login_refused
+powershell -NoProfile -Command "$s = Get-CimInstance Win32_Service | Where-Object PathName -match 'mysqld' | Sort-Object Name -Descending | Select-Object -First 1; if ($s.PathName -notmatch '^.?(.+)mysqld\.exe') { exit 1 }; $mysql = $Matches[1] + 'mysql.exe'; if (-not (Test-Path $mysql)) { exit 1 }; $env:MYSQL_PWD = $env:DB_PASSWORD; $answer = & $mysql --no-defaults --protocol=TCP --host=localhost --port=3306 ('--user=' + $env:DB_USERNAME) --execute=quit 2>&1 | Out-String; if ($answer -match 'ERROR 1045') { exit 0 }; exit 1" <nul
 exit /b %errorlevel%
 
 rem Address, attempts of about 2 seconds, optional file that says the program stopped.

@@ -101,12 +101,12 @@ Connection refused to host: localhost, port: 3306
 
 **Fix A — MySQL service not running:**
 ```bash
-# Windows: Win+R → services.msc → MySQL80 → Start
+# Windows: start-project.bat starts it. By hand: Win+R → services.msc → MySQL80 → Start
 # macOS:   brew services start mysql
 # Linux:   sudo systemctl start mysql
 ```
 
-**Fix B — Wrong credentials in `.env`:**
+**Fix B — Wrong credentials in `.env`:** `start-project.bat` asks for the right login and saves it. By hand:
 ```bash
 # Open your .env file and verify:
 DB_USERNAME=root

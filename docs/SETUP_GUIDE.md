@@ -28,7 +28,7 @@
 What it does, in this order. It stops with one clear message if something is missing.
 
 1. **Settings:** creates `.env` on the first run (asks for the MySQL login), adds the simulator key if it is missing, and passes everything in `.env` to the backend.
-2. **Programs:** checks Java 17 or newer, Node.js, that MySQL is running, and that ports 8080 and 3000 are free.
+2. **Programs:** checks Java 17 or newer and Node.js, starts MySQL if it is not running (Windows may ask for permission), asks for the MySQL login again if the one in `.env` is refused, and checks that ports 8080 and 3000 are free.
 3. **Backend:** builds it with the Maven wrapper, or with an installed Maven if the wrapper cannot be downloaded.
 4. **Website:** installs its packages if they are missing or outdated.
 5. **Start:** opens the backend (blue window) and the website (yellow window), waits until each one answers, asks whether to start the simulator too (purple window), and opens the browser.
