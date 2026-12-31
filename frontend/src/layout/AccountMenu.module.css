@@ -1,0 +1,49 @@
+.initials {
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background: var(--green);
+    color: var(--on-green);
+    font-size: 14px;
+    line-height: 35px;
+    font-weight: 700;
+}
+
+.person {
+    display: flex;
+    flex-direction: column;
+    padding: 16px 16px 12px;
+    font-size: 16px;
+    line-height: 22px;
+    overflow-wrap: anywhere;
+}
+
+.person span { color: var(--ink-soft); font-size: 14px; }
+
+.item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: 4px 16px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: none;
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.item:hover { background: var(--page); }
+
+.problem {
+    padding: 12px 16px;
+    background: var(--problem-soft);
+    color: var(--problem);
+    font-size: 15px;
+    line-height: 21px;
+}

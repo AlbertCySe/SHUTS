@@ -1,0 +1,58 @@
+/* The look of Indian highway signs. New pages use only these colours. */
+@import '@fontsource/overpass/400.css';
+@import '@fontsource/overpass/600.css';
+@import '@fontsource/overpass/700.css';
+@import '@fontsource/overpass/800.css';
+
+:root {
+    --page: #F4F6F4;
+    --panel: #FFFFFF;
+    --ink: #1B211E;
+    --ink-soft: #59645E;
+    --line: #D5DCD8;
+    --line-strong: #7C8882;
+    --track: #CDD5D0;
+    --green: #0B6640;
+    --green-dark: #074A2E;
+    --on-green: #FFFFFF;
+    --yellow: #F5C518;
+    --problem: #B3261E;
+    --problem-soft: #FBE9E7;
+    --asphalt: #252B2D;
+    --asphalt-road: #3A4245;
+    --asphalt-ink-soft: #C9D2CD;
+    --sign-font: Overpass, 'Segoe UI', Arial, sans-serif;
+}
+
+/* Everything inside .shuts has the new look. Pages outside it still use the old styles. */
+.shuts {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--sign-font);
+    font-variant-numeric: tabular-nums;
+}
+
+.shuts button,
+.shuts input {
+    font-family: inherit;
+}
+
+.shuts :focus-visible {
+    outline: 3px solid var(--yellow);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--ink);
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Pages with the old look, inside the new frame: wide tables scroll here instead of moving the whole screen */
+.old-page {
+    overflow-x: auto;
+}

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import org.springframework.data.jpa.repository.Modifying;
 import com.highway.tolling.model.HighwayUsage;
 import com.highway.tolling.model.Vehicle;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -90,6 +91,10 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
     @Query("SELECT u FROM HighwayUsage u WHERE u.userId = :userId AND u.entryTimestamp >= :start AND u.entryTimestamp < :end")
     List<HighwayUsage> findByUserAndPeriod(@Param("userId") Long userId,
             @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT u FROM HighwayUsage u WHERE u.userId = :userId AND u.distanceTraveled > 0 "
+            + "ORDER BY CASE WHEN u.exitTimestamp IS NULL THEN 0 ELSE 1 END, u.entryTimestamp DESC")
+    List<HighwayUsage> findLatestOfUser(@Param("userId") Long userId, Pageable page);
 
     /** Returns 0 when the trip is already on a bill, whose total must not change any more. */
     @Modifying

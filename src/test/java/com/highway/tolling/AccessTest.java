@@ -133,7 +133,8 @@ class AccessTest extends ApiTest {
         long car = bensCar.getVehicleId();
         for (String url : List.of("/api/users/" + id, "/api/users/" + id + "/vehicles", "/api/wallets/user/" + id,
                 "/api/wallets/user/" + id + "/recharge-requests", "/api/wallets/user/" + id + "/transactions", "/api/bills/user/" + id,
-                "/api/highway-usage/user/" + id + "/current-month", "/api/highway-usage/summary/" + car,
+                "/api/highway-usage/user/" + id + "/current-month", "/api/highway-usage/user/" + id + "/trips",
+                "/api/highway-usage/summary/" + car,
                 "/api/locations/vehicle/" + car + "/history", "/api/notifications/user/" + id,
                 "/api/notifications/user/" + id + "/unread-count", "/api/profile-requests/user/" + id,
                 "/api/vehicle-requests/user/" + id, "/api/highways")) {

@@ -2,6 +2,7 @@ package com.highway.tolling.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The shape of a highway: one or more lines of [latitude, longitude] points. A line runs in driving direction,
@@ -32,19 +33,31 @@ public final class Road {
         return best;
     }
 
+    /** A part of the road. Kilometres count in driving direction, so toKm is never smaller than fromKm. */
+    public record Stretch(double fromKm, double toKm, double roadKm) {
+    }
+
     /** Kilometres driven along the road between two points on it. */
     public double alongKm(double fromLat, double fromLon, double toLat, double toLon) {
-        Double best = null;
+        return stretch(fromLat, fromLon, toLat, toLon).map(stretch -> stretch.toKm - stretch.fromKm)
+                .orElseGet(() -> distanceKm(fromLat, fromLon, toLat, toLon));
+    }
+
+    /** The part of the road between two points. Empty if one of them is not on it. */
+    public Optional<Stretch> stretch(double fromLat, double fromLon, double toLat, double toLon) {
+        Stretch best = null;
         boolean bestIsForward = false;
         double bestOffset = 0;
         for (Line line : lines) {
             Double km = null;
+            double start = 0;
             double offset = 0;
             // A road that passes the same place twice gives several matches. The shortest way is the one driven.
             for (Match from : line.match(fromLat, fromLon, ON_ROAD_METERS)) {
                 for (Match to : line.match(toLat, toLon, ON_ROAD_METERS)) {
                     if (km == null || Math.abs(to.km - from.km) < Math.abs(km)) {
                         km = to.km - from.km;
+                        start = from.km;
                         offset = from.offsetMeters + to.offsetMeters;
                     }
                 }
@@ -55,12 +68,15 @@ public final class Road {
             // Prefer the line that runs the way the vehicle went, then the closest one
             boolean forward = km >= 0;
             if (best == null || (forward && !bestIsForward) || (forward == bestIsForward && offset < bestOffset)) {
-                best = km;
+                double length = line.km[line.km.length - 1];
+                // Driven against the line, which happens on a road with one line for both directions
+                best = forward ? new Stretch(start, start + km, length)
+                        : new Stretch(length - start, length - start - km, length);
                 bestIsForward = forward;
                 bestOffset = offset;
             }
         }
-        return best != null ? Math.abs(best) : distanceKm(fromLat, fromLon, toLat, toLon);
+        return Optional.ofNullable(best);
     }
 
     public double lengthKm() {

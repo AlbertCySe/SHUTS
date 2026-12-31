@@ -69,6 +69,7 @@
 | GET | `/api/highway-usage` | Admin | All usage records |
 | GET | `/api/highway-usage/summary/{vehicleId}` | Both | Usage summary |
 | GET | `/api/highway-usage/user/{userId}/current-month` | User | Toll and distance so far this month |
+| GET | `/api/highway-usage/user/{userId}/trips` | User | Trips with their place on the road and price |
 | GET | `/api/locations` | Admin | Recent 200 GPS pings |
 | GET | `/api/locations/vehicle/{id}/latest` | Both | Latest GPS ping |
 | GET | `/api/locations/vehicle/{id}/history` | Both | Last 20 GPS pings |
@@ -433,6 +434,21 @@ Adding or moving a highway also looks up its real road. If none is found, `roadU
 }
 ```
 **Errors:** `500 "Error retrieving usage summary: <message>"`
+
+### GET `/api/highway-usage/user/{userId}/trips`
+Without parameters: trips in progress, then the latest, 10 in total (`?limit=` up to 50). With `?month=2026-12`: all trips that began in that month, newest first.
+
+**Success (200):**
+```json
+[{
+  "id": 41, "vehicleNumber": "TN45 AB 1234", "vehicleType": "CAR",
+  "highwayName": "Chennai-Bangalore Highway",
+  "enteredAt": "2026-12-21T09:10:00", "leftAt": "2026-12-21T11:25:00",
+  "distanceKm": 139.0, "ratePerKm": 2.50, "amount": 347.50, "billId": null,
+  "fromKm": 12.0, "toKm": 151.0, "roadKm": 327.0
+}]
+```
+`leftAt` is null while the vehicle is driving. `fromKm`, `toKm` and `roadKm` count in driving direction. They are null when the stored points are not on the road or do not fit the distance, as with old sample trips.
 
 ---
 

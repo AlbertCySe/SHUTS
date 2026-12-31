@@ -1,0 +1,23 @@
+.button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    box-sizing: border-box;
+    /* Overpass sits high on its line, so the text is moved down a little */
+    padding: 4px 16px 0;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.main { background: var(--green); color: var(--on-green); }
+.main:hover { background: var(--green-dark); }
+.quiet { background: transparent; border-color: var(--green); color: var(--green); }
+.quiet:hover { background: var(--panel); border-color: var(--green-dark); color: var(--green-dark); }
+.highlight { background: var(--yellow); color: var(--ink); }
+.highlight:hover { background: #FFD84D; }

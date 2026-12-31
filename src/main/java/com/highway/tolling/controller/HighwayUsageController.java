@@ -4,11 +4,12 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import com.highway.tolling.model.HighwayUsage;
 import com.highway.tolling.repository.HighwayUsageRepository;
 import com.highway.tolling.service.HighwayUsageAggregationService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.highway.tolling.service.TripService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 
@@ -22,12 +23,13 @@ public class HighwayUsageController {
 
     private final HighwayUsageAggregationService aggregationService;
     private final HighwayUsageRepository highwayUsageRepository;
+    private final TripService tripService;
 
-    @Autowired
     public HighwayUsageController(HighwayUsageAggregationService aggregationService,
-            HighwayUsageRepository highwayUsageRepository) {
+            HighwayUsageRepository highwayUsageRepository, TripService tripService) {
         this.aggregationService = aggregationService;
         this.highwayUsageRepository = highwayUsageRepository;
+        this.tripService = tripService;
     }
 
     /**
@@ -74,5 +76,17 @@ public class HighwayUsageController {
     @PreAuthorize("@access.isSelf(#userId)")
     public ResponseEntity<Map<String, Object>> getCurrentMonthToll(@PathVariable Long userId) {
         return ResponseEntity.ok(aggregationService.getCurrentMonthToll(userId));
+    }
+
+    /**
+     * Get a user's trips, with their place on the road and their price
+     * GET /api/highway-usage/user/{userId}/trips?month=2026-12 — all trips of a month
+     * GET /api/highway-usage/user/{userId}/trips?limit=10 — trips in progress, then the latest
+     */
+    @GetMapping("/user/{userId}/trips")
+    @PreAuthorize("@access.isSelf(#userId)")
+    public List<TripService.Trip> getTrips(@PathVariable Long userId,
+            @RequestParam(required = false) YearMonth month, @RequestParam(defaultValue = "10") int limit) {
+        return month != null ? tripService.ofMonth(userId, month) : tripService.latest(userId, limit);
     }
 }

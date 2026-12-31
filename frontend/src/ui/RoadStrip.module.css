@@ -1,0 +1,100 @@
+.strip {
+    /* The middle of the left stone is the entry, the middle of the right one the end of the road */
+    --at: calc(13px + (100% - 26px) * var(--share));
+}
+
+.stones {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    height: 28px;
+}
+
+.stone {
+    min-width: 26px;
+    height: 28px;
+    box-sizing: border-box;
+    padding: 8px 2px 0;
+    border: 1.5px solid var(--line-strong);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(var(--yellow) 8px, #fff 8px);
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 19px;
+    font-weight: 800;
+    text-align: center;
+}
+
+/* Kept clear of the stones on very short and very long trips */
+.vehicle {
+    position: absolute;
+    bottom: 0;
+    left: clamp(48px, var(--at), calc(100% - 48px));
+    margin-left: -18px;
+}
+
+.place {
+    position: absolute;
+    bottom: 0;
+    font-size: 13px;
+    line-height: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.vehicle[data-label='right'] .place { left: 41px; }
+.vehicle[data-label='left'] .place { right: 41px; }
+
+.track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--track);
+    overflow: hidden;
+}
+
+.driven {
+    height: 6px;
+    width: clamp(48px, var(--at), calc(100% - 48px));
+    background: var(--green);
+}
+
+/* ---- While driving: the road from above ---- */
+
+.live .stones { margin: 0 16px; }
+.live .stone { border-color: #fff; }
+
+.road {
+    height: 40px;
+    box-sizing: border-box;
+    padding: 0 16px;
+    border-block: 3px solid #fff;
+    background:
+        repeating-linear-gradient(90deg, #fff 0 20px, transparent 20px 36px) 0 50% / 100% 3px no-repeat,
+        var(--asphalt-road);
+}
+
+.lane {
+    position: relative;
+    height: 100%;
+    display: flex;
+    align-items: center;
+}
+
+.live .driven {
+    width: var(--at);
+    background: var(--yellow);
+}
+
+.car {
+    position: absolute;
+    /* Half of the longest vehicle fits beside the road ends */
+    left: clamp(15px, var(--at), calc(100% - 15px));
+    transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* A new position comes every 5 seconds, so the vehicle rolls there instead of jumping */
+    .car { transition: left 5s linear; }
+    .live .driven { transition: width 5s linear; }
+}

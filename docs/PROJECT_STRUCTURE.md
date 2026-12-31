@@ -886,8 +886,7 @@ Services contain all business logic. Controllers call services; services use rep
 |-------|---------------|---------------|
 | `/login` | `Login.jsx` | Public |
 | `/register` | `Register.jsx` | Public |
-| `/` | `Home.jsx` | Authenticated |
-| `/dashboard` | `UserDashboard.jsx` | Users |
+| `/` | `UserHome.jsx` for users, `Home.jsx` for guests, redirect to `/admin` for admins | Everyone |
 | `/vehicles` | `Vehicles.jsx` | Users |
 | `/toll-history` | `TollHistory.jsx` | Users |
 | `/wallet-bills` | `WalletBills.jsx` | Users |
@@ -928,8 +927,8 @@ Services contain all business logic. Controllers call services; services use rep
 |------|-------|-------------------|
 | `Login.jsx` | `/login` | Email + phone + role login form |
 | `Register.jsx` | `/register` | New user registration form |
-| `Home.jsx` | `/` | Landing/redirect based on role |
-| `UserDashboard.jsx` | `/dashboard` | 4 summary stat cards + vehicle table + "Track" button |
+| `Home.jsx` | `/` (guests) | Public start page |
+| `UserHome.jsx` | `/` (users) | Wallet balance, bill to pay, vehicles driving now, latest trips |
 | `Vehicles.jsx` | `/vehicles` | User's vehicles + lifecycle request submission |
 | `TollHistory.jsx` | `/toll-history` | Paginated table of all highway trip records |
 | `WalletBills.jsx` | `/wallet-bills` | Wallet balance + recharge request + monthly bills |

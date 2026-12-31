@@ -33,6 +33,7 @@ import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.hamcrest.Matchers.closeTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -238,6 +239,54 @@ class DetectionTest extends ApiTest {
     }
 
     // ---- Silence, inactive vehicles, alerts ----
+
+    @Test
+    void tripsAreListedWithTheirPlaceOnTheRoad() throws Exception {
+        highwayAlong("North", new double[] { 10, 78 }, new double[] { 11, 78 }); // 111.2 km, one line for both ways
+        String url = "/api/highway-usage/user/" + car.getOwnerId() + "/trips";
+
+        for (int km = 20; km <= 30; km++) at(10 + km * KM, 78, T0.plusMinutes(km));
+        mvc.perform(get(url)).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].leftAt").value((Object) null))
+                .andExpect(jsonPath("$[0].highwayName").value("North"))
+                .andExpect(jsonPath("$[0].vehicleNumber").value("TEST-1"))
+                .andExpect(jsonPath("$[0].vehicleType").value("CAR"))
+                .andExpect(jsonPath("$[0].fromKm").value(closeTo(20, 0.1)))
+                .andExpect(jsonPath("$[0].toKm").value(closeTo(30, 0.1)))
+                .andExpect(jsonPath("$[0].roadKm").value(closeTo(111.2, 0.1)))
+                .andExpect(jsonPath("$[0].amount").value(closeTo(20, 0.1)));
+        for (int i = 0; i < 5; i++) at(10 + 30 * KM, 78.1, T0.plusMinutes(40 + i));
+
+        // The way back in the next month: kilometres count from the other end
+        for (int km = 90; km >= 80; km--) at(10 + km * KM, 78, T0.plusMonths(1).minusMinutes(km));
+        mvc.perform(get(url)).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].leftAt").value((Object) null))
+                .andExpect(jsonPath("$[0].fromKm").value(closeTo(21.2, 0.1)))
+                .andExpect(jsonPath("$[0].toKm").value(closeTo(31.2, 0.1)))
+                .andExpect(jsonPath("$[1].leftAt").isNotEmpty())
+                .andExpect(jsonPath("$[1].fromKm").value(closeTo(20, 0.1)))
+                .andExpect(jsonPath("$[1].toKm").value(closeTo(30, 0.1)));
+        mvc.perform(get(url + "?limit=1")).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get(url + "?month=2026-11")).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].leftAt").isNotEmpty());
+        mvc.perform(get(url + "?month=2026-13")).andExpect(status().isBadRequest());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "10.2, 78.3, 10.3, 78.3", "10.0, 78.0, 11.0, 78.0" }) // beside the road; 111 km apart
+    void oldTripWhosePointsDoNotFitIsListedWithoutAPlace(double fromLat, double fromLon, double toLat, double toLon)
+            throws Exception {
+        Highway highway = highwayAlong("North", new double[] { 10, 78 }, new double[] { 11, 78 });
+        HighwayUsage old = new HighwayUsage(car, highway, T0, fromLat, fromLon);
+        old.setDistanceTraveled(5.0);
+        old.setExitTimestamp(T0.plusHours(1));
+        old.setExitLatitude(toLat);
+        old.setExitLongitude(toLon);
+        usage.save(old);
+        mvc.perform(get("/api/highway-usage/user/" + car.getOwnerId() + "/trips"))
+                .andExpect(jsonPath("$[0].amount").value(10.0))
+                .andExpect(jsonPath("$[0].fromKm").value((Object) null));
+    }
 
     @Test // DET-5
     void silentVehicleEndsItsTripWhereItWasLastSeen() {

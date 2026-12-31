@@ -35,7 +35,7 @@ function Login({ setUserRole }) {
             if (session.role === 'admin') {
                 navigate('/admin');
             } else {
-                navigate('/user-dashboard');
+                navigate('/');
             }
         } catch (err) {
             setError(err.message || 'Login failed. Please verify your credentials.');
