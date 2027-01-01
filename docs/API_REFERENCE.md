@@ -35,7 +35,6 @@
 | POST | `/api/auth/register` | Public | Create an account |
 | POST | `/api/auth/forgot-password` | Public | Email a password link |
 | POST | `/api/auth/set-password` | Public | Use a password link |
-| GET | `/api/users` | Admin | All users |
 | POST | `/api/users` | Admin | Add a user |
 | GET | `/api/users/{id}` | Both | Get user |
 | PUT | `/api/users/{id}` | Admin | Change name, email and phone number |
@@ -70,14 +69,12 @@
 | POST | `/api/wallets/user/{id}/recharge-request` | User | Request top-up |
 | GET | `/api/wallets/user/{id}/recharge-requests` | User | Recharge history |
 | GET | `/api/wallets/user/{id}/transactions` | User | Wallet history |
-| GET | `/api/bills` | Admin | All bills |
 | GET | `/api/bills/user/{id}` | User | User's bills |
 | POST | `/api/bills/{id}/pay` | User | Pay bill from wallet |
 | GET | `/api/notifications/user/{id}` | User | All notifications |
 | GET | `/api/notifications/user/{id}/unread-count` | User | Unread count |
 | PUT | `/api/notifications/{id}/read` | User | Mark one read |
 | PUT | `/api/notifications/user/{id}/read-all` | User | Mark all read |
-| GET | `/api/admin/stats` | Admin | System statistics |
 | GET | `/api/admin/vehicles` | Admin | All vehicles with owner, place, distance, alerts and open request |
 | GET | `/api/admin/vehicles/{id}` | Admin | One vehicle with its trips and kilometres by highway |
 | POST | `/api/admin/vehicles/{id}/pause` | Admin | Pause a vehicle: its trips are not charged |
@@ -85,16 +82,15 @@
 | GET | `/api/admin/highways` | Admin | All highways with prices, kilometres and tolls of this month, and the vehicles there now |
 | POST | `/api/admin/highways/{id}/start` | Admin | Start charging on a highway |
 | POST | `/api/admin/highways/{id}/stop` | Admin | Stop charging on a highway |
-| GET | `/api/admin/bills/recent` | Admin | Recent 20 bills |
-| GET | `/api/admin/bills/duplicates` | Admin | Unpaid bills that repeat another bill |
+| GET | `/api/admin/bills` | Admin | The bills of a month with wallet balances |
+| GET | `/api/admin/users/{userId}/bills` | Admin | All bills of one user |
+| GET | `/api/admin/bills/unbilled` | Admin | Who would get a bill for a month, and how much |
+| POST | `/api/admin/bills` | Admin | Create the bills of a month |
+| POST | `/api/admin/bills/{id}/collect` | Admin | Take a bill from the wallet now |
 | POST | `/api/admin/bills/{id}/void` | Admin | Cancel a duplicate bill |
 | POST | `/api/admin/bills/{id}/remind` | Admin | Remind the user of an unpaid bill |
 | POST | `/api/admin/seed-wallets` | Admin | Seed wallets |
 | POST | `/api/admin/populate-usage` | Admin | Seed test data |
-| POST | `/api/admin/generate-bills` | Admin | Trigger monthly bills |
-| POST | `/api/admin/generate-bill/user/{id}` | Admin | Bill for one user |
-| POST | `/api/admin/generate-bill/vehicle/{id}` | Admin | Bill for one vehicle |
-| POST | `/api/admin/generate-all-vehicle-bills` | Admin | Bulk vehicle bills |
 | POST | `/api/admin/wallets/recharge-requests/{id}/{action}` | Admin | Approve/decline recharge |
 | POST | `/api/admin/wallets/user/{id}/topup` | Admin | Manual wallet top-up |
 | GET | `/api/admin/requests` | Admin | Everything that waits for an admin |
@@ -198,11 +194,6 @@ Request:  { "name": "John Doe", "email": "john@example.com", "phoneNumber": "987
 }
 ```
 **Errors:** `400` — `{ "success": false, "message": "..." }`
-
----
-
-### GET `/api/users` — All Users
-**Success (200):** Array of User objects (same shape as above).
 
 ---
 
@@ -593,20 +584,6 @@ Request: { "amount": 500.0 }
 
 ## 11. Bills — `/api/bills`
 
-### GET `/api/bills` — All Bills (Admin/Diagnostic)
-**Success (200):**
-```json
-[{
-  "billId": 1, "userId": 1, "vehicleId": null,
-  "totalDistance": 145.5, "totalAmount": 362.75,
-  "billMonth": "2026-03", "dueDate": "2026-04-15",
-  "status": "PENDING", "createdAt": "2026-04-01T00:00:00",
-  "autoDeductAttempted": false
-}]
-```
-
----
-
 ### GET `/api/bills/user/{userId}` — User's Bills
 **Success (200):** Array of Bill objects for that user across all months.
 
@@ -626,9 +603,6 @@ Request: { "amount": 500.0 }
 | 400 | `{ "success": false, "message": "This bill repeats trips from another bill. An admin has to check it first." }` |
 
 `status` is `PENDING`, `PAID`, `OVERDUE` (past its due date, can still be paid) or `VOID` (cancelled duplicate).
-
-### GET `/api/admin/bills/duplicates` and POST `/api/admin/bills/{billId}/void`
-Lists unpaid bills whose trips are already on another bill, and cancels one. Any other bill is refused with `400`.
 
 ---
 
@@ -672,20 +646,6 @@ Success (200): { "marked": 5 }
 ---
 
 ## 13. Admin Operations — `/api/admin`
-
-### GET `/api/admin/stats`
-```json
-{
-  "totalVehicles": 87,
-  "totalWallets": 42,
-  "totalBills": 95,
-  "totalTollCollected": 2461.05,
-  "totalTollOutstanding": 1200.5,
-  "walletsInDeficit": 0
-}
-```
-
----
 
 ### GET `/api/admin/vehicles` — All Vehicles
 Vehicles that wait for approval are in the list too, with `vehicleId` and `status` `null`. `place` is where the vehicle is, or was last, on a highway; it can be `null`.
@@ -737,29 +697,46 @@ Success (200): { "message": "Usage data population complete!", "recordsCreated":
 
 ---
 
-### POST `/api/admin/generate-bills` — Trigger Monthly Bill Generation
+### GET `/api/admin/bills?month=2026-12` — The Bills of a Month
+Without `month`, those of the last month. Cancelled bills are left out. `months` are all months with bills, or with trips that are not billed yet.
 ```json
-Success (200): { "success": true, "message": "18 bills created for last month.", "billsGenerated": 18 }
+{
+  "month": "2026-12", "months": ["2026-12", "2026-11"],
+  "bills": [{
+    "billId": 12, "userId": 2, "userName": "John Doe", "vehicleNumber": null, "month": "2026-12",
+    "amount": 553.50, "balance": 1842.50, "status": "PENDING", "duplicate": false, "dueDate": "2027-01-16",
+    "paysAt": "2027-01-02T00:30:00", "tried": false, "remindedAt": null, "paidAt": null,
+    "highways": [{ "highwayName": "Chennai-Bangalore Highway", "km": 177.0, "amount": 385.50 }]
+  }]
+}
+```
+- `vehicleNumber` is null if the bill covers all vehicles of the user.
+- `paysAt` is when the automatic payment takes the money. It is null if that failed already (`tried`), or if the wallet will not hold enough for it after the bills before it.
+- `duplicate` bills are unpaid and have no trips of their own, because an old version billed trips twice. They are never collected.
+
+### GET `/api/admin/users/{userId}/bills` — The Bills of a User
+`{ "userId": 2, "userName": "John Doe", "bills": [ ] }` with the same entries, newest month first and with cancelled bills. **Errors:** `404`.
+
+---
+
+### GET `/api/admin/bills/unbilled?month=2026-12` — Preview
+Who would get a bill if the month was billed now: `amount` on one bill, or a bill for each vehicle.
+```json
+[{ "userId": 3, "userName": "Jane Doe", "amount": 152.20, "vehicles": [{ "number": "TN01AB1234", "amount": 152.20 }] }]
 ```
 
----
-
-### POST `/api/admin/generate-bill/user/{userId}`
-**Success (200):** `{ "success": true, "message": "Bill generated successfully for User 1", "billId": 42 }`
-**Nothing to bill (200):** `{ "success": false, "message": "No bill created for User 1: no usage last month, or already billed." }`
-
----
-
-### POST `/api/admin/generate-bill/vehicle/{vehicleId}`
-**Success (200):** `{ "success": true, "message": "Bill generated successfully for Vehicle 5", "billId": 43 }`
-**Nothing to bill (200):** `{ "success": false, "message": "No bill created for Vehicle 5: no usage last month, or already billed." }`
+### POST `/api/admin/bills` — Create Bills
+**Request:** `{ "month": "2026-12", "perVehicle": false }`. All trips of the month that are on no bill yet are billed, so calling it again creates nothing.
+**Success (200):** `{ "created": 2, "amount": 214.60, "failed": 0 }`
+**Errors:** `400` if the month is missing or not over yet.
 
 ---
 
-### POST `/api/admin/generate-all-vehicle-bills`
-```json
-{ "success": true, "message": "18 bills created for last month.", "billsGenerated": 18 }
-```
+### POST `/api/admin/bills/{billId}/collect`
+Takes the amount from the wallet, as if the user had paid, and sends the user a notification. **Errors:** `404`, or `400` if the wallet does not hold enough, or the bill is paid, cancelled or a duplicate.
+
+### POST `/api/admin/bills/{billId}/void`
+Cancels a duplicate. Any other bill is refused with `400`.
 
 ---
 

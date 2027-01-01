@@ -2,8 +2,6 @@ package com.highway.tolling.controller;
 
 import java.util.NoSuchElementException;
 import com.highway.tolling.security.PasswordService;
-import com.highway.tolling.model.Bill;
-import com.highway.tolling.scheduler.MonthlyBillingScheduler;
 import com.highway.tolling.service.AdminService;
 import com.highway.tolling.service.WalletService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,9 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.YearMonth;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -26,29 +22,14 @@ public class AdminController {
 
     private final AdminService adminService;
     private final WalletService walletService;
-    private final MonthlyBillingScheduler monthlyBillingScheduler;
     private final PasswordService passwordService;
 
     @Autowired
-    public AdminController(AdminService adminService, WalletService walletService,
-            MonthlyBillingScheduler monthlyBillingScheduler, PasswordService passwordService) {
+    public AdminController(AdminService adminService, WalletService walletService, PasswordService passwordService) {
         this.adminService = adminService;
         this.walletService = walletService;
-        this.monthlyBillingScheduler = monthlyBillingScheduler;
         this.passwordService = passwordService;
     }
-
-    /**
-     * Get system statistics dashboard
-     * GET /api/admin/stats
-     */
-    @GetMapping("/stats")
-    public ResponseEntity<AdminService.AdminStats> getSystemStats() {
-        AdminService.AdminStats stats = adminService.getSystemStats();
-        return new ResponseEntity<>(stats, HttpStatus.OK);
-    }
-
-
 
     /**
      * Seed random wallet balances for all users with ₹0 or no wallet.
@@ -77,56 +58,6 @@ public class AdminController {
     }
 
     /**
-     * Manually trigger monthly bill generation (Consolidated)
-     * POST /api/admin/generate-bills
-     */
-    @PostMapping("/generate-bills")
-    public ResponseEntity<Map<String, Object>> generateBills() {
-        return bulkResponse(monthlyBillingScheduler.generateBillsForAllUsers());
-    }
-
-    /**
-     * Generate bill for a specific user
-     * POST /api/admin/generate-bill/user/{userId}
-     */
-    @PostMapping("/generate-bill/user/{userId}")
-    public ResponseEntity<Map<String, Object>> generateUserBill(@PathVariable Long userId) {
-        YearMonth previousMonth = YearMonth.now().minusMonths(1);
-        return singleResponse(monthlyBillingScheduler.generateBillForUser(userId, previousMonth).stream().toList(),
-                "User " + userId);
-    }
-
-    /**
-     * Generate bill for a specific vehicle
-     * POST /api/admin/generate-bill/vehicle/{vehicleId}
-     */
-    @PostMapping("/generate-bill/vehicle/{vehicleId}")
-    public ResponseEntity<Map<String, Object>> generateVehicleBill(@PathVariable Long vehicleId) {
-        YearMonth previousMonth = YearMonth.now().minusMonths(1);
-        return singleResponse(monthlyBillingScheduler.generateBillsForVehicle(vehicleId, previousMonth),
-                "Vehicle " + vehicleId);
-    }
-
-    /**
-     * Generate individual bills for all vehicles with usage
-     * POST /api/admin/generate-all-vehicle-bills
-     */
-    @PostMapping("/generate-all-vehicle-bills")
-    public ResponseEntity<Map<String, Object>> generateAllVehicleBills() {
-        return bulkResponse(monthlyBillingScheduler.generateBillsForAllVehicles());
-    }
-
-    /**
-     * Get recent bills generated in the system
-     * GET /api/admin/bills/recent
-     */
-    @GetMapping("/bills/recent")
-    public ResponseEntity<List<Bill>> getRecentBills() {
-        List<Bill> recentBills = adminService.getRecentBills();
-        return ResponseEntity.ok(recentBills);
-    }
-
-    /**
      * Create a one-time link that lets a user set their password. Valid for 24 hours.
      * POST /api/admin/users/{userId}/password-link
      */
@@ -137,32 +68,5 @@ public class AdminController {
         } catch (NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", e.getMessage()));
         }
-    }
-
-    private static ResponseEntity<Map<String, Object>> singleResponse(List<Bill> bills, String who) {
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", !bills.isEmpty());
-        if (bills.isEmpty()) {
-            response.put("message", "No bill created for " + who + ": no usage last month, or already billed.");
-        } else {
-            response.put("message", "Bill generated successfully for " + who);
-            response.put("billId", bills.get(0).getBillId());
-        }
-        return ResponseEntity.ok(response);
-    }
-
-    private static ResponseEntity<Map<String, Object>> bulkResponse(MonthlyBillingScheduler.Result result) {
-        int count = result.created();
-        String message = count == 0 && result.failed() == 0
-                ? "No new bills: there was no usage last month, or it is already billed."
-                : count + (count == 1 ? " bill" : " bills") + " created for last month.";
-        if (result.failed() > 0) {
-            message += " " + result.failed() + " could not be created. See the backend log.";
-        }
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", result.failed() == 0);
-        response.put("message", message);
-        response.put("billsGenerated", count);
-        return ResponseEntity.ok(response);
     }
 }

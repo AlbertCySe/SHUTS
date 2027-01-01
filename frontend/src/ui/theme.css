@@ -1,4 +1,4 @@
-/* The look of Indian highway signs. New pages use only these colours. */
+/* The look of Indian highway signs. Pages use only these colours. */
 @import '@fontsource/overpass/400.css';
 @import '@fontsource/overpass/600.css';
 @import '@fontsource/overpass/700.css';
@@ -30,7 +30,7 @@
     --sign-font: Overpass, 'Segoe UI', Arial, sans-serif;
 }
 
-/* Everything inside .shuts has the new look. Pages outside it still use the old styles. */
+/* The frame of every page */
 .shuts {
     background: var(--page);
     color: var(--ink);
@@ -56,9 +56,4 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-}
-
-/* Pages with the old look, inside the new frame: wide tables scroll here instead of moving the whole screen */
-.old-page {
-    overflow-x: auto;
 }

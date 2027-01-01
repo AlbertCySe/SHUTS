@@ -1,30 +1,17 @@
-/* ===================================================================
-   MODULAR CSS ARCHITECTURE
-   ==================================================================
-   
-   This file imports all CSS modules from the styles directory.
-   Each module is organized by concern for better maintainability.
-   
-   Total: 9 modules (~600 lines split into manageable pieces)
-   
-   Module Breakdown:
-   - global.css      ~35 lines  (resets, base styles, animations)
-   - layout.css      ~66 lines  (app structure, containers, cards)
-   - forms.css       ~45 lines  (form elements and layouts)
-   - buttons.css     ~96 lines  (all button variations)
-   - tables.css      ~64 lines  (table styles and enhancements)
-   - badges.css     ~110 lines  (badges, status indicators, stats)
-   - messages.css    ~51 lines  (success, error, info messages)
-   
-   =================================================================== */
+/* Every page starts from here. The colours and the font are in ui/theme.css. */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
 
-/* Core Styles */
-@import './styles/global.css';
-@import './styles/layout.css';
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f5f5f5;
+    color: #333;
+    line-height: 1.6;
+}
 
-/* Component Styles */
-@import './styles/forms.css';
-@import './styles/buttons.css';
-@import './styles/tables.css';
-@import './styles/badges.css';
-@import './styles/messages.css';
+#root {
+    min-height: 100vh;
+}

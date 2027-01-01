@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -126,8 +128,8 @@ class MoneyTest extends ApiTest {
 
         assertThat(billing.generateBillsForVehicle(car.getVehicleId(), MONTH)).hasSize(1);
         assertThat(billFor(asha).getTotalAmount()).isEqualByComparingTo("40"); // only the second car is left
-        assertThat(billing.generateBillsForAllVehicles().created()).isZero();
-        assertThat(billing.generateBillsForAllUsers()).isEqualTo(new MonthlyBillingScheduler.Result(0, 0));
+        assertThat(billing.generateBillsForAllVehicles(MONTH).created()).isZero();
+        assertThat(billing.generateBillsForAllUsers(MONTH)).isEqualTo(new MonthlyBillingScheduler.Result(0, BigDecimal.ZERO, 0));
 
         assertThat(totalBilled()).isEqualByComparingTo("70");
         assertThat(bills.count()).isEqualTo(2);
@@ -138,8 +140,8 @@ class MoneyTest extends ApiTest {
         trip(car, 3, 10);
         List<Callable<Integer>> runs = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
-            runs.add(() -> billing.generateBillsForAllUsers().created());
-            runs.add(() -> billing.generateBillsForAllVehicles().created());
+            runs.add(() -> billing.generateBillsForAllUsers(MONTH).created());
+            runs.add(() -> billing.generateBillsForAllVehicles(MONTH).created());
         }
         assertThat(atOnce(runs).stream().mapToInt(Integer::intValue).sum()).isEqualTo(1);
         assertThat(totalBilled()).isEqualByComparingTo("20");
@@ -314,6 +316,10 @@ class MoneyTest extends ApiTest {
         jdbc.update("UPDATE highway_usage SET user_id = NULL, rate_per_km = NULL WHERE id = ?", id);
     }
 
+    private ResultActions billsOfMonth() throws Exception {
+        return mvc.perform(get("/api/admin/bills").param("month", MONTH.toString())).andExpect(status().isOk());
+    }
+
     private Bill oldBill(Vehicle vehicle, String amount, BillStatus status) {
         Bill bill = new Bill(asha.getUserId(), vehicle == null ? null : vehicle.getVehicleId(), 1.0,
                 new BigDecimal(amount), MONTH.toString(), LocalDate.now().plusDays(5));
@@ -332,9 +338,8 @@ class MoneyTest extends ApiTest {
 
         upgrade.run(null);
         upgrade.run(null);
-        assertThat(billing.generateBillsForAllUsers().created()).isZero();
-        mvc.perform(get("/api/admin/bills/duplicates")).andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].billId").value(duplicate.getBillId()));
+        assertThat(billing.generateBillsForAllUsers(MONTH).created()).isZero();
+        billsOfMonth().andExpect(jsonPath("$.bills[?(@.duplicate == true)].billId", contains(duplicate.getBillId().intValue())));
 
         deduction.processDelayedAutoDeductions();
         assertThat(statusOf(real)).isEqualTo(BillStatus.PAID);
@@ -344,7 +349,7 @@ class MoneyTest extends ApiTest {
         mvc.perform(post("/api/admin/bills/{id}/void", duplicate.getBillId())).andExpect(status().isOk());
         assertThat(statusOf(duplicate)).isEqualTo(BillStatus.VOID);
         mvc.perform(post("/api/admin/bills/{id}/void", real.getBillId())).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/admin/stats")).andExpect(jsonPath("$.totalTollOutstanding").value(0.0));
+        billsOfMonth().andExpect(jsonPath("$.bills[*].billId", contains(real.getBillId().intValue())));
     }
 
     @Test
@@ -353,7 +358,7 @@ class MoneyTest extends ApiTest {
         Bill consolidated = oldBill(null, "20.00", BillStatus.PENDING);
         oldBill(car, "20.00", BillStatus.PAID);
         upgrade.run(null);
-        mvc.perform(get("/api/admin/bills/duplicates")).andExpect(jsonPath("$[0].billId").value(consolidated.getBillId()));
+        billsOfMonth().andExpect(jsonPath("$.bills[?(@.duplicate == true)].billId", contains(consolidated.getBillId().intValue())));
     }
 
     @Test

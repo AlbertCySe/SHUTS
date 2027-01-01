@@ -54,16 +54,6 @@ public class UserController {
     }
 
     /**
-     * Get all users
-     * GET /api/users
-     */
-    @GetMapping
-    public ResponseEntity<List<User>> getAllUsers() {
-        List<User> users = userService.getAllUsers();
-        return new ResponseEntity<>(users, HttpStatus.OK);
-    }
-
-    /**
      * Get user by ID with their vehicles
      * GET /api/users/{userId}
      */

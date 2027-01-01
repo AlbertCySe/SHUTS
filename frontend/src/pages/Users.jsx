@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import AdminPage, { Picked, WIDE } from '../layout/AdminPage';
 import styles from '../layout/AdminDetails.module.css';
 import FormEnd from '../layout/FormEnd';
@@ -26,7 +27,7 @@ const ROOMY = '(min-width: 1200px), (min-width: 800px) and (max-width: 1059.98px
 
 const newLink = (userId) => postRequest(`/admin/users/${userId}/password-link`, {}).then((answer) => answer.link);
 
-/** All users: their wallet and vehicles, adding money, a link for a password, changing and blocking an account */
+/** All users: their wallet and vehicles, adding money, a link for a password, changing and blocking an account. A link can open one. */
 export default function Users() {
     const users = useUsers();
     const wide = useMedia(WIDE);
@@ -39,7 +40,7 @@ export default function Users() {
 
     const all = (users.data ?? []).map(describe);
     const list = all.filter((user) => (!state || user.state === state) && finds(user.text, find));
-    const [open, setPicked] = usePicked(list, wide);
+    const [open, setPicked] = usePicked(list, wide, list, useLocation().state?.open);
     const adding = task?.type === 'add';
     const current = open && task?.key === open.key ? task : null; // a form never moves on to another user
 
@@ -147,7 +148,7 @@ function UserDetails({ user, task, ended, busy, done, problem, onStart, onClose,
             {task?.type === 'link' && <PasswordLink name={name} link={task.link} onCopied={onCopied} onClose={onClose} />}
             {!task && problem && <p role="alert" className={styles.problem}>{problem}</p>}
             {!task && (
-                <Actions blocked={blocked} ended={ended} busy={busy} onStart={onStart}
+                <Actions userId={userId} blocked={blocked} ended={ended} busy={busy} onStart={onStart}
                     onLink={() => onSend({ type: 'link', send: () => newLink(userId), then: onLink })}
                     onBlock={() => block('block', `${name} is blocked.`)}
                     onUnblock={() => block('unblock', `${name} can use the app again.`)} />
@@ -156,14 +157,14 @@ function UserDetails({ user, task, ended, busy, done, problem, onStart, onClose,
     );
 }
 
-function Actions({ blocked, ended, busy, onStart, onLink, onBlock, onUnblock }) {
+function Actions({ userId, blocked, ended, busy, onStart, onLink, onBlock, onUnblock }) {
     const settled = useSettled();
     const press = (action) => ({ disabled: busy, onClick: () => { if (settled()) action(); } });
     if (blocked) return <div className={styles.actions}><Button {...press(onUnblock)}>Unblock account</Button></div>;
     return (
         <div className={`${styles.actions} ${own.actions}`}>
             <Button autoFocus={ended === 'money'} {...press(() => onStart('money'))}>Add money</Button>
-            <Button kind="quiet" to="/admin/billing">See bills</Button>
+            <Button kind="quiet" to={`/admin/billing?user=${userId}`}>See bills</Button>
             <Button kind="quiet" autoFocus={ended === 'edit'} {...press(() => onStart('edit'))}>Edit</Button>
             <Button kind="quiet" autoFocus={ended === 'link'} {...press(onLink)}>Password link</Button>
             <Button kind="danger" {...press(onBlock)}>Block account</Button>

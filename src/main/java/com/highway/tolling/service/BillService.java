@@ -33,6 +33,8 @@ import java.util.Optional;
 public class BillService {
 
     private static final int DAYS_TO_PAY = 15;
+    /** A new bill is taken from the wallet by itself after this time. */
+    public static final int HOURS_TO_DEDUCTION = 24;
     /** After a reminder, the user has this many days before an admin is asked again. */
     private static final int DAYS_AFTER_REMINDER = 7;
 
@@ -111,6 +113,22 @@ public class BillService {
         }
     }
 
+    /** The same, started by an admin. The user is told. */
+    @Transactional
+    public void collect(Long billId) {
+        pay(billId);
+        Bill bill = lock(billId);
+        BigDecimal balance = walletService.getWalletByUserId(bill.getUserId()).map(Wallet::getBalance).orElse(BigDecimal.ZERO);
+        notificationRepository.save(new UserNotification(bill.getUserId(), "Bill paid",
+                String.format(Locale.ENGLISH, "An admin collected your bill of ₹%.2f for %s from your wallet. It now holds ₹%.2f.",
+                        bill.getTotalAmount(), YearMonth.parse(bill.getBillMonth()).format(MONTH), balance)));
+    }
+
+    /** What the payment of a bill is called in the wallet's history */
+    public static String reference(Bill bill) {
+        return "bill-" + bill.getBillId();
+    }
+
     private Bill lockUnpaid(Long billId) {
         Bill bill = lock(billId);
         if (bill.getStatus() == BillStatus.PAID) {
@@ -153,7 +171,7 @@ public class BillService {
     }
 
     public List<Long> billsToDeduct() {
-        return billRepository.findIdsToDeduct(LocalDateTime.now().minusHours(24));
+        return billRepository.findIdsToDeduct(LocalDateTime.now().minusHours(HOURS_TO_DEDUCTION));
     }
 
     /** One automatic attempt. If the balance is too low, the user is told to pay by hand. */
@@ -175,7 +193,7 @@ public class BillService {
 
     private boolean takePayment(Bill bill) {
         if (bill.getTotalAmount().signum() > 0 && !walletService.debit(bill.getUserId(), bill.getTotalAmount(),
-                WalletTransactionType.BILL, "bill-" + bill.getBillId())) {
+                WalletTransactionType.BILL, reference(bill))) {
             return false;
         }
         bill.setStatus(BillStatus.PAID);
@@ -188,11 +206,7 @@ public class BillService {
         return billRepository.markOverdue(LocalDate.now());
     }
 
-    /** Unpaid bills without a trip of their own. Billing used to create these; it cannot any more. */
-    public List<Bill> getDuplicates() {
-        return billRepository.findUnpaidWithoutTrips();
-    }
-
+    /** Cancels an unpaid bill without a trip of its own. Billing used to create these; it cannot any more. */
     @Transactional
     public void voidDuplicate(Long billId) {
         Bill bill = lock(billId);

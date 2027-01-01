@@ -4,8 +4,8 @@ import styles from './Facts.module.css';
 export default function Facts({ facts }) {
     return (
         <dl className={styles.facts}>
-            {facts.filter(Boolean).map(([name, value, problem]) => (
-                <div key={name}><dt>{name}</dt><dd className={problem ? styles.problem : undefined}>{value}</dd></div>
+            {facts.filter(Boolean).map(([name, value, problem], i) => (
+                <div key={i}><dt>{name}</dt><dd className={problem ? styles.problem : undefined}>{value}</dd></div>
             ))}
         </dl>
     );

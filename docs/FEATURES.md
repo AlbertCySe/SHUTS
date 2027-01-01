@@ -189,8 +189,8 @@ After any approval or rejection: `userNotificationRepository.save(new UserNotifi
 @Scheduled(cron = "0 30 0 1 * ?")   // 00:30 on the 1st of every month
 public void generateMonthlyBills();
 
-public Result generateBillsForAllUsers();      // Result = bills created and failed
-public Result generateBillsForAllVehicles();
+public Result generateBillsForAllUsers(YearMonth month);      // Result = bills created, their sum, and failed
+public Result generateBillsForAllVehicles(YearMonth month);
 public Optional<Bill> generateBillForUser(Long userId, YearMonth month);
 public List<Bill> generateBillsForVehicle(Long vehicleId, YearMonth month);   // one per owner
 ```
@@ -209,6 +209,19 @@ public List<Bill> generateBillsForVehicle(Long vehicleId, YearMonth month);   //
 **Duplicate-bill protection:** `BillService` creates the bill, then claims the trips that no bill has charged yet (`UPDATE highway_usage SET bill_id = ... WHERE bill_id IS NULL ...`) in the same transaction. If nothing was claimed, no bill is kept.
 
 **Deduction companion:** `BillDeductionScheduler` runs every hour. It tries once to pay each bill older than 24 hours from the wallet, notifies the user if the balance is too low, and marks unpaid bills past their due date as `OVERDUE`.
+
+### The admin's Billing page
+
+**Classes:** `AdminBillService`, `AdminBillController`, page `AdminBilling.jsx`
+
+It shows the bills of a month with the wallet balance of each person, what was paid and what is still open. "See bills" on the Users page shows all bills of one user instead. The admin can:
+
+- create the bills of a month, one for each person or vehicle, after seeing who would pay what. This is also possible for an earlier month, for example if the backend was not running on the 1st.
+- collect a bill from the wallet at once instead of waiting a day. The user gets a notification.
+- send a reminder if the wallet holds too little or the bill is overdue, at most one a day.
+- cancel a duplicate from an old version.
+
+"Paid tomorrow" is only shown if the wallet covers the bill together with the earlier bills of the same person, which are taken first.
 
 ---
 

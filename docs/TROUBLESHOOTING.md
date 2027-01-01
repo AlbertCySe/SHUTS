@@ -359,7 +359,7 @@ For a faster test, lower `MAX_SILENCE` in `HighwayStateProcessor.java` and resta
 
 This can be correct: one bill can cover all vehicles while another covers a trip added later. A trip is never on two bills.
 
-Older versions did create real duplicates. Those are listed under **Admin → Billing → Duplicate Bills**, are never deducted, and can be cancelled there. Do not delete bills with SQL: their trips would keep pointing at the missing bill and never be charged.
+Older versions did create real duplicates. Those are listed under **Admin → Billing → Duplicates** in their month, are never deducted, and can be cancelled there. Do not delete bills with SQL: their trips would keep pointing at the missing bill and never be charged.
 
 ---
 

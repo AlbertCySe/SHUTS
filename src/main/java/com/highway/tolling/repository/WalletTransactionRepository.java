@@ -10,4 +10,6 @@ public interface WalletTransactionRepository extends JpaRepository<WalletTransac
     List<WalletTransaction> findTop100ByUserIdOrderByIdDesc(Long userId);
 
     boolean existsByUserId(Long userId);
+
+    List<WalletTransaction> findByReferenceIn(List<String> references);
 }

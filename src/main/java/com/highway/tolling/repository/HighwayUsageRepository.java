@@ -58,6 +58,20 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
 
     List<HighwayUsage> findByBillId(Long billId);
 
+    /** The trips a billing run would take */
+    @Query("SELECT u FROM HighwayUsage u WHERE u.userId IS NOT NULL AND" + UNBILLED)
+    List<HighwayUsage> findUnbilled(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    /** Months with trips that are not on a bill, as numbers like 202612, in no order */
+    @Query("SELECT DISTINCT YEAR(u.entryTimestamp) * 100 + MONTH(u.entryTimestamp) FROM HighwayUsage u "
+            + "WHERE u.userId IS NOT NULL AND u.billId IS NULL AND u.distanceTraveled > 0 AND u.entryTimestamp < :before")
+    List<Integer> findUnbilledMonths(@Param("before") LocalDateTime before);
+
+    /** Trips by bill, highway and price, as [bill ID, highway ID, price per kilometre, kilometres] */
+    @Query("SELECT u.billId, u.highwayId, u.ratePerKm, SUM(u.distanceTraveled) FROM HighwayUsage u WHERE u.billId IN :billIds "
+            + "GROUP BY u.billId, u.highwayId, u.ratePerKm")
+    List<Object[]> sumOfBills(@Param("billIds") List<Long> billIds);
+
     List<HighwayUsage> findByUserIdAndVehicleIdAndBillIdIsNull(Long userId, Long vehicleId);
 
     boolean existsByBillId(Long billId);

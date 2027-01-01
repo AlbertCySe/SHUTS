@@ -42,7 +42,7 @@ The login page also shows these, with a button that logs you in. They exist only
 1. **As the user:** see the balance, the open bill and the trips. Pay the bill under Bills.
 2. **See a vehicle drive:** the simulator at http://localhost:8082 moves the sample vehicles on real roads. After 200 m on a highway, a trip appears on the user's home page and grows.
 3. **As the admin:** decide what waits on the first page: a wallet recharge, a vehicle, a profile change, an alert and a failed payment.
-4. **Create bills:** Billing → Generate All (Consolidated). Two users still have trips from last month without a bill.
+4. **Create bills:** Billing → Create bills. Two users still have trips from last month without a bill.
 5. **Cause an alert:** in the simulator, let a vehicle jump or lose its signal, then open Alerts as the admin.
 
 To start over with fresh data, stop SHUTS and delete the folder `demo-data`.

@@ -174,7 +174,7 @@ class AccessTest extends ApiTest {
         User eve = users.findByEmailIgnoreCase("eve@example.test").orElseThrow();
         assertEquals(UserRole.USER, eve.getRole());
         assertNotEquals(asha.getUserId(), eve.getUserId());
-        send(login("eve"), HttpMethod.GET, "/api/users", null).andExpect(status().isForbidden());
+        send(login("eve"), HttpMethod.GET, "/api/admin/users", null).andExpect(status().isForbidden());
     }
 
     @Test
@@ -192,7 +192,7 @@ class AccessTest extends ApiTest {
 
     @Test
     void passwordHashIsNeverSent() throws Exception {
-        String list = send(login("root"), HttpMethod.GET, "/api/users", null).andExpect(status().isOk())
+        String list = send(login("root"), HttpMethod.GET, "/api/admin/users", null).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertTrue(list.contains("ben@example.test"));
         assertFalse(list.contains("passwordHash") || list.contains("$2a$"));

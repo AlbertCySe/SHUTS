@@ -1,322 +1,211 @@
-import { useState, useEffect } from 'react';
-import { getRequest, postRequest } from '../services/api';
-import BillStatus from '../components/wallet/BillStatus';
-import './AdminBillingStyles.css';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import AdminPage, { Picked, WIDE } from '../layout/AdminPage';
+import styles from '../layout/AdminDetails.module.css';
+import FormEnd from '../layout/FormEnd';
+import usePicked from '../layout/usePicked';
+import useTask from '../layout/useTask';
+import { billCount, created, describe, filtersFor, isMonth, matches, preview, totalsOf } from '../services/adminBills';
+import { postRequest } from '../services/api';
+import { isUnknown, useBillsOfMonth, useBillsOfUser, useUnbilled } from '../services/queries';
+import Button from '../ui/Button';
+import Dialog from '../ui/Dialog';
+import Facts from '../ui/Facts';
+import Failed from '../ui/Failed';
+import Filters from '../ui/Filters';
+import { monthAndYear, monthName } from '../ui/format';
+import MonthSwitch from '../ui/MonthSwitch';
+import PickTable from '../ui/PickTable';
+import useMedia from '../ui/useMedia';
+import useSettled from '../ui/useSettled';
+import own from './AdminBilling.module.css';
 
-function AdminBilling() {
-    const [users, setUsers] = useState([]);
-    const [vehicles, setVehicles] = useState([]);
-    const [recentBills, setRecentBills] = useState([]);
-    const [duplicates, setDuplicates] = useState([]);
-    const [loading, setLoading] = useState(true);
+/** Room for the column with the status, and for the one with the wallet */
+const TABLET = '(min-width: 600px)';
+const ROOMY = '(min-width: 1200px), (min-width: 800px) and (max-width: 1059.98px)';
+const COLOURS = { PAID: styles.green, DUPLICATE: styles.amber };
 
-    // Selection State
-    const [selectedUser, setSelectedUser] = useState(null);
-    const [selectedVehicle, setSelectedVehicle] = useState(null);
-    const [userSearch, setUserSearch] = useState('');
-    const [vehicleSearch, setVehicleSearch] = useState('');
+const colourOf = ({ problem, kind }) => (problem ? styles.red : COLOURS[kind] ?? styles.soft);
 
-    // Action States
-    const [status, setStatus] = useState({ type: '', message: '' });
-    const [actionLoading, setActionLoading] = useState(false);
+/** Billing may send an email for each bill */
+const SLOW = { timeout: 120_000 };
 
-    useEffect(() => {
-        fetchInitialData();
-    }, []);
+/** The bills of a month (?month=2026-12), or all bills of one user (?user=2) */
+export default function AdminBilling() {
+    const [params, setParams] = useSearchParams();
+    const user = params.get('user');
+    const month = isMonth(params.get('month')) ? params.get('month') : undefined;
+    return user
+        ? <OfUser key={user} userId={user} />
+        : <OfMonth wanted={month} onMonth={(other) => setParams({ month: other }, { replace: true })} />;
+}
 
-    const fetchInitialData = async () => {
-        setLoading(true);
-        setStatus({ type: '', message: '' });
-        
-        try {
-            // Try fetching users
-            try {
-                const userData = await getRequest('/users');
-                setUsers(Array.isArray(userData) ? userData : []);
-            } catch (e) {
-                console.error('Failed to fetch users:', e);
-            }
-
-            // Try fetching vehicles
-            try {
-                const vehicleData = await getRequest('/admin/vehicles');
-                setVehicles(vehicleData.filter(v => v.vehicleId)); // without new ones that wait for approval
-            } catch (e) {
-                console.error('Failed to fetch vehicles:', e);
-            }
-
-            // Try fetching recent bills
-            try {
-                const billData = await getRequest('/admin/bills/recent');
-                setRecentBills(Array.isArray(billData) ? billData.sort((a, b) => a.billId - b.billId) : []);
-            } catch (e) {
-                console.error('Failed to fetch recent bills:', e);
-                // If this is the only one failing, we can still show the page
-            }
-            await fetchDuplicates();
-
-        } catch (err) {
-            console.error('Unexpected error in fetchInitialData:', err);
-            setStatus({ type: 'error', message: 'Failed to load initial billing data' });
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const fetchRecentBills = async () => {
-        try {
-            const data = await getRequest('/admin/bills/recent');
-            setRecentBills(Array.isArray(data) ? data.sort((a, b) => a.billId - b.billId) : []);
-        } catch (err) {
-            console.error('Error refreshing bills:', err);
-        }
-    };
-
-    const fetchDuplicates = async () => {
-        try {
-            const data = await getRequest('/admin/bills/duplicates');
-            setDuplicates(Array.isArray(data) ? data : []);
-        } catch (err) {
-            console.error('Failed to fetch duplicate bills:', err);
-        }
-    };
-
-    const vehicleLabel = (bill) => bill.vehicleId
-        ? (vehicles.find(v => v.vehicleId === bill.vehicleId)?.vehicleNumber || `ID: ${bill.vehicleId}`)
-        : <span style={{ color: '#7f8c8d' }}>(Consolidated)</span>;
-
-    const handleAction = async (endpoint, label) => {
-        setActionLoading(true);
-        setStatus({ type: '', message: '' });
-        try {
-            const response = await postRequest(endpoint);
-            setStatus({ 
-                type: response.success === false ? 'error' : 'success',
-                message: response.message || `Successfully triggered ${label}` 
-            });
-            fetchRecentBills(); // Refresh history
-            fetchDuplicates();
-        } catch (err) {
-            setStatus({ 
-                type: 'error', 
-                message: err.response?.data?.message || `Failed to trigger ${label}` 
-            });
-        } finally {
-            setActionLoading(false);
-        }
-    };
-
-    const filteredUsers = users.filter(u => 
-        u.name?.toLowerCase().includes(userSearch.toLowerCase()) || 
-        u.email?.toLowerCase().includes(userSearch.toLowerCase())
-    ).slice(0, 5);
-
-    const filteredVehicles = vehicles.filter(v => 
-        v.vehicleNumber?.toLowerCase().includes(vehicleSearch.toLowerCase())
-    ).slice(0, 5);
-
+function OfUser({ userId }) {
+    const query = useBillsOfUser(userId);
+    const unknown = isUnknown(query.error);
     return (
-        <div className="page admin-billing-page">
-            <h2>💰 Granular Admin Billing</h2>
-            <p className="subtitle">Trigger bill generation for specific users, vehicles, or bulk groups with highway-specific tolling.</p>
+        <Bills query={query} bills={query.data?.bills} title={query.data ? `Bills of ${query.data.userName}` : 'Bills'}
+            heading={() => <h2 className={own.always}>All months</h2>} byMonth none={unknown ? 'This user does not exist.' : 'No bills yet.'} unknown={unknown}
+            action={() => <Button kind="quiet" to="/admin/billing">Show all users</Button>} />
+    );
+}
 
-            {status.message && (
-                <div className={`status-indicator status-${status.type}`}>
-                    {status.type === 'success' ? '✓ ' : '⚠️ '}
-                    {status.message}
-                </div>
+function OfMonth({ wanted, onMonth }) {
+    const query = useBillsOfMonth(wanted);
+    const month = wanted ?? query.data?.month;
+    // While another month is loading, `data` is still the one before
+    const bills = query.data?.month === month ? query.data?.bills : undefined;
+    return (
+        <Bills query={query} bills={bills} title="Billing" month={month} none="No bills for this month yet."
+            heading={(leave) => month && (
+                <MonthSwitch month={month} months={query.data?.months ?? []} onChange={(other) => { leave(); onMonth(other); }} />
             )}
+            action={(busy, onCreate) => <Button disabled={busy || !month} onClick={onCreate}>Create bills</Button>} />
+    );
+}
 
-            <div className="billing-grid">
-                {/* Bulk Actions */}
-                <div className="billing-card bulk-actions">
-                    <div style={{ flex: 1 }}>
-                        <h3>📦 Bulk Operations</h3>
-                        <p>Generate monthly bills using highway-specific rates defined for each section.</p>
-                    </div>
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                        <button 
-                            className="action-btn btn-primary"
-                            onClick={() => handleAction('/admin/generate-bills', 'Bulk Consolidated Billing')}
-                            disabled={actionLoading}
-                        >
-                            Generate All (Consolidated)
-                        </button>
-                        <button 
-                            className="action-btn btn-success"
-                            onClick={() => handleAction('/admin/generate-all-vehicle-bills', 'Bulk Vehicle Billing')}
-                            disabled={actionLoading}
-                        >
-                            Generate All (Individual Vehicles)
-                        </button>
-                    </div>
-                </div>
+/**
+ * `bills` is undefined while they are loading. With `byMonth` they all belong to one user, and the list says the month
+ * instead of the name. `month` is the one to create bills for.
+ */
+function Bills({ query, bills, title, heading, action, month, byMonth, none, unknown }) {
+    const wide = useMedia(WIDE);
+    const tablet = useMedia(TABLET);
+    const roomy = useMedia(ROOMY) && !byMonth;
+    const [filter, setFilter] = useState('');
+    const [find, setFind] = useState('');
+    const { task, done, problem, ended, busy, clear, start, close, send } = useTask();
 
-                {/* User Specific Billing */}
-                <div className="billing-card">
-                    <h3>👤 User Billing</h3>
-                    <p>Aggregate distance across all user vehicles for highway-accurate billing.</p>
-                    
-                    {!selectedUser ? (
-                        <div className="search-box">
-                            <input 
-                                type="text" 
-                                className="search-input" 
-                                placeholder="Search by name or email..."
-                                value={userSearch}
-                                onChange={(e) => setUserSearch(e.target.value)}
-                            />
-                            {userSearch.length > 0 && (
-                                <div className="dropdown-list">
-                                    {filteredUsers.map(user => (
-                                        <div 
-                                            key={user.userId} 
-                                            className="dropdown-item"
-                                            onClick={() => setSelectedUser(user)}
-                                        >
-                                            <strong>{user.name}</strong> ({user.email})
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    ) : (
-                        <div className="selected-item">
-                            <span>{selectedUser.name}</span>
-                            <button className="clear-btn" onClick={() => setSelectedUser(null)}>×</button>
-                        </div>
-                    )}
+    const all = (bills ?? []).map(describe);
+    const list = all.filter((bill) => matches(bill, filter, find));
+    // A bill that is paid leaves the list "Paid soon", but what the admin reads must not turn into another one
+    const [open, setPicked] = usePicked(list, wide, all);
+    const creating = task?.type === 'create' && task.key === month;
 
-                    <button 
-                        className="action-btn btn-primary"
-                        disabled={!selectedUser || actionLoading}
-                        onClick={() => handleAction(`/admin/generate-bill/user/${selectedUser.userId}`, 'User Bill')}
-                    >
-                        {actionLoading ? 'Processing...' : 'Generate User Bill'}
-                    </button>
-                </div>
+    const pick = (key) => { if (!busy) { clear(); setPicked(key); } };
+    const narrow = (newFilter, text) => {
+        clear();
+        setFilter(newFilter);
+        setFind(text);
+        if (!all.some((bill) => bill.key === open?.key && matches(bill, newFilter, text))) setPicked(null);
+    };
+    const show = (key) => { setFilter(''); setFind(''); setPicked(key); };
+    const change = ({ key, billId, who, amount }, way) => send({
+        type: way, key,
+        send: () => postRequest(`/admin/bills/${billId}/${way}`, {}),
+        said: () => ({
+            collect: `${amount} collected from the wallet of ${who}.`,
+            remind: `${who} was reminded.`,
+            void: `The duplicate bill of ${who} is cancelled.`,
+        })[way],
+        then: () => show(way === 'void' ? null : key),
+    });
+    const create = (perVehicle) => send({
+        type: 'create', key: 'create',
+        send: () => postRequest('/admin/bills', { month, perVehicle }, SLOW),
+        said: (answer) => created(month, answer),
+        then: () => show(null),
+        lost: 'The server did not answer. Check the list before you try again. No trip is ever billed twice.',
+    });
 
-                {/* Vehicle Specific Billing */}
-                <div className="billing-card">
-                    <h3>🚗 Vehicle Billing</h3>
-                    <p>Trigger bill generation for a specific vehicle's highway usage.</p>
-
-                    {!selectedVehicle ? (
-                        <div className="search-box">
-                            <input 
-                                type="text" 
-                                className="search-input" 
-                                placeholder="Search by vehicle number..."
-                                value={vehicleSearch}
-                                onChange={(e) => setVehicleSearch(e.target.value)}
-                            />
-                            {vehicleSearch.length > 0 && (
-                                <div className="dropdown-list">
-                                    {filteredVehicles.map(v => (
-                                        <div 
-                                            key={v.vehicleId} 
-                                            className="dropdown-item"
-                                            onClick={() => setSelectedVehicle(v)}
-                                        >
-                                            <strong>{v.vehicleNumber}</strong>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    ) : (
-                        <div className="selected-item">
-                            <span>{selectedVehicle.vehicleNumber}</span>
-                            <button className="clear-btn" onClick={() => setSelectedVehicle(null)}>×</button>
-                        </div>
-                    )}
-
-                    <button 
-                        className="action-btn btn-success"
-                        disabled={!selectedVehicle || actionLoading}
-                        onClick={() => handleAction(`/admin/generate-bill/vehicle/${selectedVehicle.vehicleId}`, 'Vehicle Bill')}
-                    >
-                        {actionLoading ? 'Processing...' : 'Generate Vehicle Bill'}
-                    </button>
-                </div>
-
-                {duplicates.length > 0 && (
-                    <div className="billing-card recent-activity">
-                        <h3>♻️ Duplicate Bills ({duplicates.length})</h3>
-                        <p>These unpaid bills repeat trips that another bill already charges. They are never deducted. Cancel them to clear them from the user's list.</p>
-                        <div className="table-container" style={{ maxHeight: '300px', overflowY: 'auto' }}>
-                            <table className="table">
-                                <thead>
-                                    <tr><th>ID</th><th>User ID</th><th>Vehicle</th><th>Month</th><th>Amount</th><th>Action</th></tr>
-                                </thead>
-                                <tbody>
-                                    {duplicates.map(bill => (
-                                        <tr key={bill.billId}>
-                                            <td>#{bill.billId}</td>
-                                            <td>User #{bill.userId}</td>
-                                            <td>{vehicleLabel(bill)}</td>
-                                            <td>{bill.billMonth}</td>
-                                            <td style={{ fontWeight: 600 }}>₹{bill.totalAmount.toFixed(2)}</td>
-                                            <td>
-                                                <button
-                                                    className="btn-small"
-                                                    disabled={actionLoading}
-                                                    onClick={() => window.confirm(`Cancel duplicate bill #${bill.billId}?`)
-                                                        && handleAction(`/admin/bills/${bill.billId}/void`, 'Cancel Bill')}
-                                                >
-                                                    Cancel bill
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+    const shownKey = creating ? 'create' : open?.key;
+    const problemHere = problem && problem.key === shownKey ? problem.text : '';
+    const formTitle = creating && `Create bills for ${monthName(month)}`;
+    const columns = [byMonth ? 'Month' : 'Person', { name: 'Bill', end: true }, roomy && { name: 'Wallet', end: true }, tablet && 'Status'];
+    const details = creating ? <CreateForm month={month} busy={busy} problem={problemHere} onCancel={close} onSend={create} /> : open && (
+        <BillDetails key={`${open.key} ${open.kind} ${open.canRemind}`} bill={open} changed={Boolean(ended) && ended !== 'create'}
+            busy={busy} done={wide ? '' : done} problem={problemHere} onChange={(way) => change(open, way)} />
+    );
+    return (
+        <AdminPage title={title} done={done} problem={problem && !problemHere ? problem.text : ''}
+            search={byMonth ? undefined : { label: 'Name', value: find, onChange: (text) => narrow(filter, text) }}
+            action={action(busy, () => start({ type: 'create', key: month }))}
+            summary={!unknown && (
+                <section aria-label={byMonth ? 'All months' : 'Month'} className={own.band}>
+                    {heading(() => { clear(); setFilter(''); setPicked(null); })}
+                    <dl>{totalsOf(all).map(([name, sum]) => <div key={name}><dt>{name}</dt><dd>{bills ? sum : '₹ …'}</dd></div>)}</dl>
+                </section>
+            )}
+            filters={!unknown && <Filters label="Status" value={filter} onChange={(value) => narrow(value, find)} options={filtersFor(all)} />}>
+            <div>
+                {!unknown && <Failed queries={[query]} />}
+                {!bills && !query.isError && <p className={styles.none}>Loading the bills…</p>}
+                {list.length > 0 && (
+                    <PickTable key={`${month} ${filter}`} columns={columns.filter(Boolean)} picked={creating ? null : open?.key} onPick={pick}
+                        rows={list.map((bill) => ({
+                            key: bill.key, title: byMonth ? monthAndYear(bill.month) : bill.who,
+                            note: tablet ? bill.sub : bill.status, problem: !tablet && bill.problem,
+                            cells: [bill.amount, roomy && bill.wallet, tablet && <span className={colourOf(bill)}>{bill.status}</span>].filter(Boolean),
+                        }))} />
                 )}
+                {(bills || unknown) && list.length === 0 && <p className={styles.none}>{all.length ? 'No bill matches.' : none}</p>}
+            </div>
+            {details && (wide
+                ? <Picked label={formTitle || 'Selected bill'}><h2 className={styles.title}>{formTitle || open.amount}</h2>{details}</Picked>
+                : (
+                    <Dialog key={shownKey} title={formTitle || open.amount}
+                        onClose={() => { if (!busy) { if (creating) close(); else pick(null); } }}>{details}</Dialog>
+                ))}
+        </AdminPage>
+    );
+}
 
-                {/* Recent Billing Activity Table */}
-                <div className="billing-card recent-activity">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <h3>🕒 Recent Billing Activity</h3>
-                        <button className="btn-small" onClick={fetchRecentBills}>Refresh</button>
-                    </div>
-                    <div className="table-container" style={{ maxHeight: '300px', overflowY: 'auto' }}>
-                        <table className="table">
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>User ID</th>
-                                    <th>Vehicle</th>
-                                    <th>Month</th>
-                                    <th>Amount</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {recentBills.length > 0 ? recentBills.map(bill => (
-                                    <tr key={bill.billId}>
-                                        <td>#{bill.billId}</td>
-                                        <td>User #{bill.userId}</td>
-                                        <td>{vehicleLabel(bill)}</td>
-                                        <td>{bill.billMonth}</td>
-                                        <td style={{ fontWeight: 600 }}>₹{bill.totalAmount.toFixed(2)}</td>
-                                        <td>
-                                            <BillStatus status={bill.status} />
-                                        </td>
-                                    </tr>
-                                )) : (
-                                    <tr>
-                                        <td colSpan="6" style={{ textAlign: 'center', padding: '20px' }}>No recent bills found.</td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+function BillDetails({ bill, changed, busy, done, problem, onChange }) {
+    const { userId, who, known, month, kind, effect, facts, canCollect, canRemind } = bill;
+    const settled = useSettled();
+    const line = useRef(null);
+    const justChanged = useRef(changed);
+
+    // The button that had the focus is gone
+    useEffect(() => { if (justChanged.current) line.current?.focus(); }, []);
+
+    const press = (way) => ({ disabled: busy, onClick: () => { if (settled()) onChange(way); } });
+    return (
+        <div className={styles.details}>
+            <p ref={line} tabIndex={-1} className={`${styles.status} ${styles.soft}`}>{who}, {monthAndYear(month)}</p>
+            {done && <p role="status" className={styles.done}>{done}</p>}
+            <Facts facts={facts} />
+            <p className={styles.text}>{effect}</p>
+            {problem && <p role="alert" className={styles.problem}>{problem}</p>}
+            <div className={styles.actions}>
+                {canCollect && <Button {...press('collect')}>Collect now</Button>}
+                {canRemind && <Button kind={canCollect ? 'quiet' : 'main'} {...press('remind')}>Send reminder</Button>}
+                {kind === 'DUPLICATE' && <Button kind="danger" {...press('void')}>Cancel this bill</Button>}
+                {known && <Button kind="quiet" to="/admin/users" state={{ open: String(userId) }}>See user</Button>}
             </div>
         </div>
     );
 }
 
-export default AdminBilling;
+const WAYS = [{ value: 'person', label: 'One per person' }, { value: 'vehicle', label: 'One per vehicle' }];
+
+/** Shows what would be billed first. `onSend` gets whether each vehicle has a bill of its own. */
+function CreateForm({ month, busy, problem, onCancel, onSend }) {
+    const unbilled = useUnbilled(month);
+    const [way, setWay] = useState('person');
+    const people = unbilled.data?.length;
+    const perVehicle = way === 'vehicle';
+    const { count, facts } = preview(unbilled.data ?? [], perVehicle);
+    const submit = (event) => {
+        event.preventDefault();
+        if (!busy && count > 0) onSend(perVehicle);
+    };
+    return (
+        <form onSubmit={submit} className={styles.form}>
+            <Failed queries={[unbilled]} />
+            {unbilled.isPending && <p className={styles.text}>Looking for trips without a bill…</p>}
+            {people === 0 && <p className={styles.text}>All trips of {monthName(month)} are on a bill already.</p>}
+            {people > 0 && (
+                <>
+                    <p className={`${styles.status} ${styles.soft}`}>{people === 1 ? '1 person has' : `${people} people have`} trips without a bill</p>
+                    <Facts facts={facts} />
+                    <div className={own.ways}><Filters label="How" value={way} options={WAYS} onChange={(value) => { if (!busy) setWay(value); }} /></div>
+                </>
+            )}
+            <p className={styles.text}>SHUTS does this by itself on the 1st of each month, if it is running then. Nobody is billed twice for a trip.</p>
+            {people > 0
+                ? <FormEnd busy={busy} problem={problem} label={busy ? 'Creating…' : `Create ${billCount(count)}`} onCancel={onCancel} />
+                : <div className={styles.buttons}><Button kind="quiet" onClick={onCancel}>Close</Button></div>}
+        </form>
+    );
+}

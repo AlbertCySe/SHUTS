@@ -73,6 +73,16 @@ export const useAllVehicles = () => useAdminData('vehicles', '/admin/vehicles', 
 /** All highways with prices, what was driven and earned this month, and the vehicles on them now */
 export const useAllHighways = () => useAdminData('highways', '/admin/highways', { refetchInterval: 10_000 });
 
+/** The bills of a month, or of the last one that is over, and the months there are */
+export const useBillsOfMonth = (month) => useAdminData(`bills-${month ?? 'last'}`, `/admin/bills${month ? `?month=${month}` : ''}`,
+    { placeholderData: keepPreviousData });
+
+export const useBillsOfUser = (userId) => useAdminData(`bills-of-${userId}`, `/admin/users/${encodeURIComponent(userId)}/bills`,
+    { retry: (count, error) => !isUnknown(error) && count < 1 });
+
+/** Who would get a bill if the month was billed now */
+export const useUnbilled = (month) => useAdminData(`unbilled-${month}`, `/admin/bills/unbilled?month=${month}`);
+
 export const isUnknown = (error) => [400, 404].includes(error?.response?.status);
 
 /** One vehicle with its newest `trips` trips and the kilometres on each highway */

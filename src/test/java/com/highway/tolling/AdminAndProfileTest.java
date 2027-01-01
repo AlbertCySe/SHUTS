@@ -65,21 +65,6 @@ class AdminAndProfileTest extends ApiTest {
                 .andExpect(jsonPath("$.totalAmount").value(closeTo(20.0, 0.001)));
     }
 
-    @Test // FUN-10
-    void billingButtonsExplainWhatHappened() throws Exception {
-        User asha = user("Asha");
-        String url = "/api/admin/generate-bill/user/" + asha.getUserId();
-        mvc.perform(post(url)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.message").isNotEmpty());
-
-        trip(car("TEST-1", asha), highway(), YearMonth.now().minusMonths(1).atDay(5).atTime(9, 0), 10);
-
-        mvc.perform(post("/api/admin/generate-bills")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.billsGenerated").value(1))
-                .andExpect(jsonPath("$.message").value("1 bill created for last month."));
-    }
-
     @Test
     void approvedScrapRequestUsesTheCorrectSpelling() throws Exception {
         User asha = user("Asha");

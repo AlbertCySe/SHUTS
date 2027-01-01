@@ -227,8 +227,8 @@ SELECT * FROM highway_usage WHERE vehicle_id = 1 ORDER BY entry_time DESC;
 ```
 1. Log in as admin
 2. POST http://localhost:8080/api/admin/populate-usage   (sample trips for last month)
-3. Admin → Billing → Generate All (Consolidated)
-4. Click it again, then Generate All (Individual Vehicles): both must say "No new bills"
+3. Admin → Billing → Create bills, check the amounts, then confirm
+4. Press Create bills again: it must say that all trips are on a bill already
 ```
 **Expected:** After bill generation, a record appears in the `bills` table for the test user and vehicle, with the correct month, total distance, and total amount.
 

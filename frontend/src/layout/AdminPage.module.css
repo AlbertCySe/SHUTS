@@ -14,6 +14,7 @@
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .tools { display: flex; gap: 10px; flex: 0 1 340px; min-width: 0; }
 .tools:has(button) { flex-basis: 470px; }
+.tools:not(:has(input)) { flex-basis: auto; }
 .filters { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
 
 .tools input {
@@ -44,7 +45,7 @@
 .problem { background: var(--problem-soft); color: var(--problem); }
 
 @media (max-width: 499.98px) {
-    .head .tools { flex-basis: 100%; }
+    .head .tools:has(input) { flex-basis: 100%; }
 }
 
 @media (min-width: 800px) {

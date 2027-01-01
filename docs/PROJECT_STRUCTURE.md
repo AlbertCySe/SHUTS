@@ -59,8 +59,9 @@ SHUTS/                                ← PROJECT ROOT
 │   └── src/
 │       ├── services/                  ← API client + auth session
 │       ├── pages/                     ← 14 full-page views
-│       ├── components/                ← 15+ reusable UI pieces
-│       └── styles/                    ← 9 global CSS files
+│       ├── layout/                    ← Frames around the pages
+│       ├── ui/                        ← Parts and colours the pages share
+│       └── components/                ← Loading spinner
 │
 ├── iot-simulator/                     ← Standalone IoT Simulator
 │   └── src/main/java/
@@ -516,8 +517,14 @@ Services contain all business logic. Controllers call services; services use rep
 
 ### `BillService.java`
 - **Purpose:** Creates bills from trips that are not billed yet, takes payments, marks late bills overdue and cancels old duplicates.
-- **Methods:** `billUser()`, `billVehicle()`, `pay()`, `autoDeduct()`, `markOverdue()`, `getDuplicates()`, `voidDuplicate()`
-- **Used by:** `MonthlyBillingScheduler`, `BillDeductionScheduler`, `BillController`
+- **Methods:** `billUser()`, `billVehicle()`, `pay()`, `collect()`, `remind()`, `autoDeduct()`, `markOverdue()`, `voidDuplicate()`
+- **Used by:** `MonthlyBillingScheduler`, `BillDeductionScheduler`, `BillController`, `AdminBillController`
+
+---
+
+### `AdminBillService.java`
+- **Purpose:** What the admin's Billing page shows: bills by month or user with wallet balances, and a preview of bills that were not created yet.
+- **Used by:** `AdminBillController`
 
 ---
 
@@ -529,8 +536,8 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `AdminService.java`
-- **Purpose:** Admin-specific data aggregation. Provides system-wide statistics, negative wallet detection, and test data seeding.
-- **Methods:** `getSystemStats()` (returns `AdminStats` inner class), `getRecentBills()`, `populateSampleUsage()`
+- **Purpose:** Creates sample trips for testing.
+- **Methods:** `populateSampleUsage()`
 - **Used by:** `AdminController`
 
 ---
@@ -575,15 +582,15 @@ Services contain all business logic. Controllers call services; services use rep
 ## 🔵 SECTION 6: Core Backend — Schedulers
 
 ### `scheduler/MonthlyBillingScheduler.java`
-- **Purpose:** Automatically runs on the 1st of every month at 00:30. Generates one consolidated bill per user for the previous month from the trips not billed yet. Sends an email notification. Also exposes manual trigger endpoints for admin use.
+- **Purpose:** Automatically runs on the 1st of every month at 00:30. Generates one consolidated bill per user for the previous month from the trips not billed yet. Sends an email notification.
 - **Schedule:** `@Scheduled(cron = "0 30 0 1 * ?")`
 - **Methods:**
   - `generateMonthlyBills()` — the scheduled main method
   - `generateBillForUser(userId, month)` — single user bill
   - `generateBillsForVehicle(vehicleId, month)` — single vehicle, one bill per owner
-  - `generateBillsForAllVehicles()` — all vehicles
-  - `generateBillsForAllUsers()` — admin manual trigger
-- **Used by:** `AdminController` (for manual triggers)
+  - `generateBillsForAllVehicles(month)` — all vehicles
+  - `generateBillsForAllUsers(month)` — all users
+- **Used by:** `AdminBillController`, when an admin creates bills
 - **If deleted:** Monthly bills are never generated automatically.
 
 ---
@@ -621,7 +628,6 @@ Services contain all business logic. Controllers call services; services use rep
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/users` | Get all users |
 | `GET` | `/api/users/{id}` | Get single user |
 | `POST` | `/api/users` | Create new user |
 | `PUT` | `/api/users/{id}` | Change name, email and phone number |
@@ -716,15 +722,29 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `controller/BillController.java`
-- **Purpose:** Lists and pays bills, and cancels old duplicates.
+- **Purpose:** What users do with their own bills.
 - **Endpoints:**
 
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/bills/user/{userId}` | All bills for a user |
 | `POST` | `/api/bills/{billId}/pay` | Pay from the wallet |
-| `GET` | `/api/admin/bills/duplicates` | Unpaid bills that repeat another bill |
-| `POST` | `/api/admin/bills/{billId}/void` | Cancel one of those |
+
+---
+
+### `controller/AdminBillController.java`
+- **Purpose:** The admin's Billing page.
+- **Endpoints:**
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/admin/bills` | The bills of a month |
+| `GET` | `/api/admin/users/{userId}/bills` | All bills of a user |
+| `GET` | `/api/admin/bills/unbilled` | Who would get a bill, and how much |
+| `POST` | `/api/admin/bills` | Create the bills of a month |
+| `POST` | `/api/admin/bills/{billId}/collect` | Take it from the wallet now |
+| `POST` | `/api/admin/bills/{billId}/remind` | Ask the user to pay |
+| `POST` | `/api/admin/bills/{billId}/void` | Cancel a duplicate |
 
 ---
 
@@ -758,19 +778,13 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `controller/AdminController.java`
-- **Purpose:** Admin-only power operations — system stats, manual billing triggers, wallet management, test data seeding.
+- **Purpose:** Sample data for testing, and password links.
 - **Endpoints:**
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/admin/stats` | System-wide statistics |
 | `POST` | `/api/admin/seed-wallets` | Create wallets for all users |
 | `POST` | `/api/admin/populate-usage` | Seed test highway usage data |
-| `POST` | `/api/admin/generate-bills` | Trigger monthly bill generation for all |
-| `POST` | `/api/admin/generate-bill/user/{userId}` | Bill for one user |
-| `POST` | `/api/admin/generate-bill/vehicle/{vehicleId}` | Bill for one vehicle |
-| `POST` | `/api/admin/generate-all-vehicle-bills` | Bill per vehicle for all |
-| `GET` | `/api/admin/bills/recent` | Most recently generated bills |
 | `POST` | `/api/admin/wallets/recharge-requests/{id}/{action}` | Approve or reject recharge |
 | `POST` | `/api/admin/wallets/user/{userId}/topup` | Manual wallet top-up |
 
@@ -949,7 +963,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `Users.jsx` | `/admin/users` | All users with wallet and vehicles; add money, password links, edit, block |
 | `Profile.jsx` | `/profile` | Own details, a new password, earlier changes, log out |
 | `AdminHighways.jsx` | `/admin/highways` | All highways with the tolls of this month; change prices, start or stop charging, add one, delete an unused one |
-| `AdminBilling.jsx` | `/admin/billing` | Manual billing triggers + recent bills |
+| `AdminBilling.jsx` | `/admin/billing` | Bills by month or user with wallet balances; create, collect, remind, cancel duplicates |
 | `AdminVehicle.jsx` | `/admin/vehicles/:vehicleId` | One vehicle on the map of its highway, its trips, kilometres by highway and alerts |
 | `SetPassword.jsx` | `/set-password` | Use a password link, or ask for one by email |
 
@@ -965,17 +979,9 @@ Services contain all business logic. Controllers call services; services use rep
 
 ---
 
-### Styles (`styles/`)
+### Styles
 
-| File | What It Styles |
-|------|---------------|
-| `global.css` | Body, fonts, CSS root variables |
-| `layout.css` | Main layout containers, page structure |
-| `buttons.css` | All button variants — primary, danger, ghost |
-| `badges.css` | Status pill badges — ACTIVE, INACTIVE, PENDING, etc. |
-| `tables.css` | Table wrappers, striped rows, responsive overflow |
-| `forms.css` | Input, select, textarea base styles |
-| `messages.css` | Error messages, success banners, empty state text |
+Each page and part has its own CSS module. The colours and the font are in `ui/theme.css`, and `index.css` resets the browser's margins.
 
 ---
 

@@ -98,16 +98,4 @@ class TripToPaymentTest extends ApiTest {
 
         assertThat(bills.findAll()).hasSize(1);
     }
-
-    @Test
-    void unpaidBillsAreNotCountedAsCollected() throws Exception {
-        highway();
-        User asha = user("Asha");
-        billing.generateBillForUser(asha.getUserId(), drive(car("TEST-1", asha)));
-
-        mvc.perform(get("/api/admin/stats"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalTollCollected").value(0.0))
-                .andExpect(jsonPath("$.totalTollOutstanding").value(closeTo(2 * KM_PER_PING * 2.0, 0.02)));
-    }
 }

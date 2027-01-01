@@ -26,7 +26,11 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
 
     List<Bill> findByUserId(Long userId);
 
-    List<Bill> findByStatus(BillStatus status);
+    List<Bill> findByBillMonthAndStatusNot(String billMonth, BillStatus status);
+
+    /** Months with bills that count, as "2026-12", in no order */
+    @Query("SELECT DISTINCT b.billMonth FROM Bill b WHERE b.status <> com.highway.tolling.model.BillStatus.VOID")
+    List<String> findMonths();
 
     boolean existsByBillIdAndUserId(Long billId, Long userId);
 

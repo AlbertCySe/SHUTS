@@ -86,7 +86,7 @@ frontend/
 ├── src/
 │   ├── App.jsx                    ← Router tree + auth gateway
 │   ├── main.jsx                   ← React DOM entry point
-│   ├── index.css                  ← Master CSS importer (8 modules)
+│   ├── index.css                  ← Resets margins. Colours are in ui/theme.css
 │   │
 │   ├── services/
 │   │   ├── api.js                 ← Pre-configured Axios instance + 5 helper functions
@@ -108,18 +108,13 @@ frontend/
 │   │   ├── AdminVehicles.jsx      ← All vehicles: what they do now, add, pause, resume
 │   │   ├── AdminHighways.jsx      ← All highways: prices, charging, add, delete
 │   │   ├── AdminVehicle.jsx       ← One vehicle: map, trips, alerts
-│   │   └── AdminBilling.jsx       ← Manual billing trigger panel
+│   │   └── AdminBilling.jsx       ← Bills by month or user: create, collect, remind
 │   │
-│   ├── components/
-│   │   ├── LoadingFallback.jsx    ← Suspense spinner
-│   │   │
-│   │   └── wallet/
-│   │       └── BillStatus.jsx     ← Coloured bill status for the admin pages
+│   ├── layout/                    ← Frames around the pages
+│   ├── ui/                        ← Parts and colours the pages share
 │   │
-│   └── styles/
-│       ├── global.css    ├── layout.css    ├── forms.css
-│       ├── buttons.css   ├── tables.css    ├── badges.css
-│       └── messages.css
+│   └── components/
+│       └── LoadingFallback.jsx    ← Suspense spinner
 │
 ├── public/                        ← Static assets
 ├── index.html                     ← HTML shell for React app
@@ -325,15 +320,11 @@ All highways in one list with the kilometres and tolls of this month. Next to it
 #### `AdminBilling.jsx` — `/admin/billing`
 **Access:** Admin only | **Lazy:** Yes
 
-A powerful billing control panel. Admins can force-generate bills in bulk or for specific targets. Features autocomplete search boxes for user and vehicle selection.
+The bills of a month with wallet balances, or with `?user=2` all bills of one user. Creates the bills of a month after a preview, collects one, sends a reminder, and cancels duplicates.
 
-- **API Calls:**
-  - `GET /users`, `GET /admin/vehicles`, `GET /admin/bills/recent`
-  - `POST /admin/generate-bills` — bulk all users
-  - `POST /admin/generate-all-vehicle-bills` — bulk all vehicles
-  - `POST /admin/generate-bill/user/{id}` — single user
-  - `POST /admin/generate-bill/vehicle/{id}` — single vehicle
-- **State:** `users`, `vehicles`, `recentBills`, `selectedUser`, `selectedVehicle`, `userSearch`, `vehicleSearch`
+- **Data** (`services/queries.js`): `useBillsOfMonth` (`?month=2026-12`), `useBillsOfUser`, and `useUnbilled` for the preview
+- **Words:** `services/adminBills.js`
+- **Parts** (`ui/`): `MonthSwitch`, `Filters`, `PickTable`, `Facts`
 
 ---
 
@@ -385,14 +376,6 @@ A clickable bell icon in the header with a red unread-count badge. Opens a float
 
 #### `LoadingFallback.jsx`
 A centered spinner component used as the `<Suspense>` fallback while lazy-loaded pages are being fetched.
-
----
-
-### Wallet Components
-
-| Component | What it does |
-|---|---|
-| `BillStatus.jsx` | Coloured bill status for the admin pages |
 
 ---
 
@@ -452,26 +435,7 @@ The server keeps the session and identifies it with an `HttpOnly` cookie. `sessi
 
 ## 🎨 CSS Architecture
 
-The frontend uses a **8-module CSS system** organized for maintainability. `index.css` acts as the master importer — all 8 files load from there.
-
-| File | What It Styles |
-|------|---------------|
-| `global.css` | CSS resets (`margin: 0`), font definitions, `@keyframes` animations |
-| `layout.css` | Main container widths, cards, grid structure |
-| `forms.css` | Input fields, labels, focus outlines |
-| `buttons.css` | `.btn`, `.btn-primary`, hover and active states |
-| `tables.css` | `.custom-data-table`, borders, alternating row colors |
-| `badges.css` | Status pills — Active, Inactive, Pending, Approved, Rejected, Paid, Overdue |
-| `messages.css` | Success/error alert boxes, empty state text |
-
-**Design tokens used throughout:**
-```css
-font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-background: #f5f5f5;   /* App background */
-color: #333;           /* Base text */
-```
-
-> **Architecture note:** The project uses direct hex codes and class names rather than CSS custom properties (`--color-primary`). This keeps the styling simple and avoids the need for a CSS preprocessor.
+Each page and part has its own CSS module next to it, such as `Bills.module.css`, so class names cannot clash. All colours and the font (Overpass) are custom properties in `ui/theme.css`, for example `--green` and `--problem`. `index.css` only resets the browser's margins.
 
 ---
 
@@ -486,8 +450,8 @@ Authenticated routes check the session role before rendering. Admin routes redir
 ### 3. Data Governance — Request-Based UI
 Standard users cannot directly edit vehicles or profile data. The UI enforces this by replacing "Edit" buttons with "Request Change" forms. This mirrors the backend's approval workflow architecture.
 
-### 4. Admin Billing Control Panel
-`AdminBilling.jsx` provides a comprehensive billing control panel with autocomplete search. Admins can trigger bill generation for all users, a specific user, a specific vehicle, or all vehicles — all with a single click.
+### 4. Admin Billing
+`AdminBilling.jsx` shows who would pay what before any bill is created, and collects a bill or sends a reminder.
 
 ### 5. CSV Export for Bills
 `Bills.jsx` has a "Download" button that generates a downloadable CSV of the user's billing history directly in the browser — no backend call needed.
@@ -515,7 +479,7 @@ This is a summary of what changed since the old `README.md` was written.
 | `UserHome.jsx` | `/` | User home: wallet, bill, live and latest trips |
 | `Trips.jsx` | `/trips` | Trips of a month, by vehicle and highway |
 | `AdminHighways.jsx` | `/admin/highways` | Highways: prices, charging, add, delete |
-| `AdminBilling.jsx` | `/admin/billing` | Manual billing trigger panel |
+| `AdminBilling.jsx` | `/admin/billing` | Bills by month or user: create, collect, remind |
 | `Users.jsx` | `/admin/users` | All users with wallet and vehicles |
 | `AdminVehicle.jsx` | `/admin/vehicles/:vehicleId` | One vehicle: map, trips, alerts |
 | `Requests.jsx` | `/admin` | Everything that waits for an admin |

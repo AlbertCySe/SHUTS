@@ -1,10 +1,11 @@
 import { useState, lazy, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { BrowserRouter as Router, Routes, Route, Link, Navigate, Outlet } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import AdminLayout from './layout/AdminLayout'
 import GuestLayout from './layout/GuestLayout'
 import UserLayout from './layout/UserLayout'
 import Login from './pages/Login'
+import NotFound from './pages/NotFound'
 import Register from './pages/Register'
 import SetPassword from './pages/SetPassword'
 import LoadingFallback from './components/LoadingFallback';
@@ -73,16 +74,13 @@ function App() {
                     <Route path="/admin/vehicles" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminVehicles /></ProtectedRoute>} />
                     <Route path="/admin/vehicles/:vehicleId" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminVehicle /></ProtectedRoute>} />
                     <Route path="/admin/highways" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminHighways /></ProtectedRoute>} />
+                    <Route path="/admin/billing" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminBilling /></ProtectedRoute>} />
                     <Route path="/admin/reports" element={<Navigate to="/admin/vehicles" replace />} />
                     <Route path="/admin/wallets" element={<Navigate to="/admin/users" replace />} />
                     <Route path="/admin/alerts" element={<Navigate to="/admin" replace />} />
                     <Route path="/admin/profile-requests" element={<Navigate to="/admin" replace />} />
 
-                    {/* The page that still has the old look */}
-                    <Route element={<div className="container old-page"><Outlet /></div>}>
-                        <Route path="/admin/billing" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminBilling /></ProtectedRoute>} />
-                        <Route path="*" element={<NotFound />} />
-                    </Route>
+                    <Route path="*" element={<NotFound />} />
                 </Route>
             </Routes>
         </Router>
@@ -93,15 +91,6 @@ function App() {
 function Start({ userRole, setUserRole }) {
     if (userRole === 'admin') return <Navigate to="/admin" replace />;
     return userRole === 'user' ? <UserHome /> : <Login setUserRole={setUserRole} />;
-}
-
-function NotFound() {
-    return (
-        <div className="page">
-            <h2>Page not found</h2>
-            <p>There is nothing at this address. <Link to="/">Go to the home page</Link></p>
-        </div>
-    );
 }
 
 function ProtectedRoute({ userRole, allowedRoles, children }) {

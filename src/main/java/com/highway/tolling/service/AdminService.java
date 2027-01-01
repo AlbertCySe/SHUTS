@@ -1,17 +1,11 @@
 package com.highway.tolling.service;
 
-import java.math.BigDecimal;
-import com.highway.tolling.model.Bill;
-import com.highway.tolling.model.BillStatus;
 import com.highway.tolling.model.Highway;
 import com.highway.tolling.model.HighwayUsage;
 import com.highway.tolling.model.Vehicle;
-import com.highway.tolling.model.Wallet;
-import com.highway.tolling.repository.BillRepository;
 import com.highway.tolling.repository.HighwayRepository;
 import com.highway.tolling.repository.HighwayUsageRepository;
 import com.highway.tolling.repository.VehicleRepository;
-import com.highway.tolling.repository.WalletRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -20,88 +14,26 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.stream.Collectors;
 
 /**
  * Admin Service
- * Provides administrative functions for monitoring and management
+ * Creates sample trips for testing
  */
 @Service
 public class AdminService {
 
     private final VehicleRepository vehicleRepository;
-    private final WalletRepository walletRepository;
-    private final BillRepository billRepository;
     private final HighwayRepository highwayRepository;
     private final HighwayUsageRepository highwayUsageRepository;
 
     @Autowired
     public AdminService(VehicleRepository vehicleRepository,
-            WalletRepository walletRepository,
-            BillRepository billRepository,
             HighwayRepository highwayRepository,
             HighwayUsageRepository highwayUsageRepository) {
         this.vehicleRepository = vehicleRepository;
-        this.walletRepository = walletRepository;
-        this.billRepository = billRepository;
         this.highwayRepository = highwayRepository;
         this.highwayUsageRepository = highwayUsageRepository;
     }
-
-    /**
-     * Get all wallets in deficit (below minimum balance)
-     * 
-     * @return List of wallets in deficit
-     */
-    public List<Wallet> getWalletsInDeficit() {
-        List<Wallet> allWallets = walletRepository.findAll();
-        return allWallets.stream()
-                .filter(Wallet::isInDeficit)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Calculate total toll collected from all paid bills
-     * 
-     * @return Total amount collected
-     */
-    public BigDecimal getTotalTollCollected() {
-        return billRepository.findByStatus(BillStatus.PAID).stream()
-                .map(Bill::getTotalAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    /**
-     * Calculate total toll on bills that are not paid yet
-     */
-    public BigDecimal getTotalTollOutstanding() {
-        return billRepository.findAll().stream()
-                .filter(bill -> bill.getStatus() == BillStatus.PENDING || bill.getStatus() == BillStatus.OVERDUE)
-                .map(Bill::getTotalAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    /**
-     * Get system statistics
-     * 
-     * @return AdminStats object with system statistics
-     */
-    public AdminStats getSystemStats() {
-        long totalVehicles = vehicleRepository.count();
-        long totalWallets = walletRepository.count();
-        long totalBills = billRepository.count();
-        BigDecimal totalTollCollected = getTotalTollCollected();
-        long walletsInDeficit = getWalletsInDeficit().size();
-
-        return new AdminStats(
-                totalVehicles,
-                totalWallets,
-                totalBills,
-                totalTollCollected,
-                getTotalTollOutstanding(),
-                walletsInDeficit);
-    }
-
 
     /**
      * Populate sample highway usage data for all vehicles
@@ -153,77 +85,5 @@ public class AdminService {
         
         highwayUsageRepository.saveAll(sampleUsages);
         return sampleUsages.size();
-    }
-
-
-    /**
-     * Get recent bills generated in the system
-     * 
-     * @return List of latest 20 bills
-     */
-    public List<Bill> getRecentBills() {
-        return billRepository.findAll().stream()
-                .sorted((b1, b2) -> b2.getBillId().compareTo(b1.getBillId()))
-                .limit(20)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Inner class to hold admin statistics
-     */
-    public static class AdminStats {
-        private long totalVehicles;
-        private long totalWallets;
-        private long totalBills;
-        private BigDecimal totalTollCollected;
-        private BigDecimal totalTollOutstanding;
-        private long walletsInDeficit;
-
-        public AdminStats(long totalVehicles, long totalWallets, long totalBills,
-                BigDecimal totalTollCollected, BigDecimal totalTollOutstanding, long walletsInDeficit) {
-            this.totalVehicles = totalVehicles;
-            this.totalWallets = totalWallets;
-            this.totalBills = totalBills;
-            this.totalTollCollected = totalTollCollected;
-            this.totalTollOutstanding = totalTollOutstanding;
-            this.walletsInDeficit = walletsInDeficit;
-        }
-
-        // Getters
-        public long getTotalVehicles() {
-            return totalVehicles;
-        }
-
-        public long getTotalWallets() {
-            return totalWallets;
-        }
-
-        public long getTotalBills() {
-            return totalBills;
-        }
-
-        public BigDecimal getTotalTollCollected() {
-            return totalTollCollected;
-        }
-
-        public BigDecimal getTotalTollOutstanding() {
-            return totalTollOutstanding;
-        }
-
-        public long getWalletsInDeficit() {
-            return walletsInDeficit;
-        }
-
-        @Override
-        public String toString() {
-            return "AdminStats{" +
-                    "totalVehicles=" + totalVehicles +
-                    ", totalWallets=" + totalWallets +
-                    ", totalBills=" + totalBills +
-                    ", totalTollCollected=₹" + totalTollCollected +
-                    ", totalTollOutstanding=₹" + totalTollOutstanding +
-                    ", walletsInDeficit=" + walletsInDeficit +
-                    '}';
-        }
     }
 }

@@ -9,7 +9,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -33,39 +35,37 @@ public class MonthlyBillingScheduler {
         this.emailService = emailService;
     }
 
-    /** Bills created, and users or vehicles that could not be billed because of an error. */
-    public record Result(int created, int failed) {
+    /** Bills created, what they add up to, and users or vehicles that could not be billed because of an error. */
+    public record Result(int created, BigDecimal amount, int failed) {
     }
 
     /** 00:30 on the 1st, so that the last GPS data of the month has arrived. */
     @Scheduled(cron = "0 30 0 1 * ?")
     public void generateMonthlyBills() {
-        Result result = generateBillsForAllUsers();
+        Result result = generateBillsForAllUsers(YearMonth.now().minusMonths(1));
         logger.info("Monthly billing: {} bills created, {} failed.", result.created(), result.failed());
     }
 
-    public Result generateBillsForAllUsers() {
-        YearMonth month = YearMonth.now().minusMonths(1);
-        return run(billService.usersToBill(month), userId -> generateBillForUser(userId, month).isPresent() ? 1 : 0);
+    public Result generateBillsForAllUsers(YearMonth month) {
+        return run(billService.usersToBill(month), userId -> generateBillForUser(userId, month).stream().toList());
     }
 
-    public Result generateBillsForAllVehicles() {
-        YearMonth month = YearMonth.now().minusMonths(1);
-        return run(billService.vehiclesToBill(month), vehicleId -> generateBillsForVehicle(vehicleId, month).size());
+    public Result generateBillsForAllVehicles(YearMonth month) {
+        return run(billService.vehiclesToBill(month), vehicleId -> generateBillsForVehicle(vehicleId, month));
     }
 
-    private Result run(List<Long> ids, Function<Long, Integer> bill) {
-        int created = 0;
+    private Result run(List<Long> ids, Function<Long, List<Bill>> bill) {
+        List<Bill> created = new ArrayList<>();
         int failed = 0;
         for (Long id : ids) {
             try {
-                created += bill.apply(id);
+                created.addAll(bill.apply(id));
             } catch (Exception e) { // one failure must not stop the others
                 failed++;
                 logger.error("Billing failed for {}: {}", id, e.getMessage(), e);
             }
         }
-        return new Result(created, failed);
+        return new Result(created.size(), created.stream().map(Bill::getTotalAmount).reduce(BigDecimal.ZERO, BigDecimal::add), failed);
     }
 
     public Optional<Bill> generateBillForUser(Long userId, YearMonth month) {

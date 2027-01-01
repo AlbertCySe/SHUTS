@@ -68,12 +68,12 @@ class DemoDataTest {
                 .andExpect(jsonPath("$[0].email").value(DemoData.USER.email()))
                 .andExpect(jsonPath("$[1].password").value(DemoData.ADMIN.password()));
         login(DemoData.USER);
-        web.perform(get("/api/admin/stats").session(login(DemoData.ADMIN))).andExpect(status().isOk());
+        web.perform(get("/api/admin/users").session(login(DemoData.ADMIN))).andExpect(status().isOk());
     }
 
     @Test
     void demoUserIsNotAnAdmin() throws Exception {
-        web.perform(get("/api/admin/stats").session(login(DemoData.USER))).andExpect(status().isForbidden());
+        web.perform(get("/api/admin/users").session(login(DemoData.USER))).andExpect(status().isForbidden());
     }
 
     @Test
