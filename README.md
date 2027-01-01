@@ -4,7 +4,15 @@ Pay for the kilometres you drive, not a flat price at a toll booth. Vehicles sen
 
 MCA final-year project by Albert J, SRM Institute of Science and Technology, Trichy.
 
-![Home page of a user: wallet balance, the bill to pay, and the latest trips on the road](docs/images/home.png)
+## See it live
+
+### **[shuts.onrender.com](https://shuts.onrender.com)**
+
+Nothing to install. Press **Log in as demo user** to see what a driver sees: the wallet, trips, bills and vehicles. Then log out, choose **Admin** and press **Log in as demo admin** for the other side: requests, users, vehicles on the map, highways and billing.
+
+The live site shows the website with sample data, so nothing you press is saved. To see vehicles drive and bills being paid, [run the whole system](#run-it) on your computer.
+
+[![Home page of a user: wallet balance, the bill to pay, and the latest trips on the road](docs/images/home.png)](https://shuts.onrender.com)
 
 ## What it looks like
 

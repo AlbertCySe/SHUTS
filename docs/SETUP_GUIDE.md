@@ -108,6 +108,8 @@ On macOS and Linux, double a backslash in a value: `\\`.
 
 ## Live preview
 
+It is at [shuts.onrender.com](https://shuts.onrender.com).
+
 The website can be shown on the internet without a backend. It then answers every request from recorded sample data, and nothing can be changed. The demo itself must not go online, because its logins are public.
 
 - **On your computer:** in `frontend`, run `npm run build:preview` and then `npm run preview`.
