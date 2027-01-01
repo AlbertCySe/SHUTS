@@ -53,27 +53,26 @@ public class WalletRechargeService {
         return rechargeRepository.findByUser_UserIdOrderByRequestDateDesc(userId);
     }
 
-    public List<WalletRechargeRequest> getPendingRequests() {
-        return rechargeRepository.findByStatusOrderByRequestDateAsc(RechargeStatus.PENDING);
-    }
-
+    /** Returns the new balance. */
     @Transactional
-    public void approve(Long requestId) {
-        WalletRechargeRequest request = process(requestId, RechargeStatus.APPROVED);
-        walletService.credit(request.getUser(), request.getAmount(), WalletTransactionType.RECHARGE,
+    public BigDecimal approve(Long requestId, String notes) {
+        WalletRechargeRequest request = process(requestId, RechargeStatus.APPROVED, notes);
+        BigDecimal balance = walletService.credit(request.getUser(), request.getAmount(), WalletTransactionType.RECHARGE,
                 "recharge-" + requestId);
-        tell(request, "Money added", "₹%.2f is in your wallet now.");
+        tell(request, "Money added", "₹%.2f is in your wallet now.", " Admin note: ", notes);
+        return balance;
     }
 
     @Transactional
-    public void decline(Long requestId) {
-        WalletRechargeRequest request = process(requestId, RechargeStatus.REJECTED);
-        tell(request, "Money not added", "An admin declined your request to add ₹%.2f, so your balance is unchanged.");
+    public void decline(Long requestId, String notes) {
+        WalletRechargeRequest request = process(requestId, RechargeStatus.REJECTED, notes);
+        tell(request, "Money not added", "An admin declined your request to add ₹%.2f, so your balance is unchanged.",
+                " Reason: ", notes);
     }
 
-    private void tell(WalletRechargeRequest request, String title, String message) {
+    private void tell(WalletRechargeRequest request, String title, String message, String label, String notes) {
         notifications.save(new UserNotification(request.getUser().getUserId(), title,
-                String.format(message, request.getAmount())));
+                String.format(message, request.getAmount()) + (notes == null || notes.isBlank() ? "" : label + notes)));
     }
 
     /** Adds money without a request. Returns the amount added. */
@@ -86,10 +85,10 @@ public class WalletRechargeService {
     }
 
     /** Moves a request out of PENDING. Only one caller can succeed, even if two act at once. */
-    private WalletRechargeRequest process(Long requestId, RechargeStatus newStatus) {
+    private WalletRechargeRequest process(Long requestId, RechargeStatus newStatus, String notes) {
         WalletRechargeRequest request = rechargeRepository.findById(requestId)
                 .orElseThrow(() -> new NoSuchElementException("Request not found."));
-        if (rechargeRepository.processIfPending(requestId, newStatus, LocalDateTime.now()) == 0) {
+        if (rechargeRepository.processIfPending(requestId, newStatus, LocalDateTime.now(), notes) == 0) {
             throw new IllegalStateException("Request is already processed.");
         }
         return request;

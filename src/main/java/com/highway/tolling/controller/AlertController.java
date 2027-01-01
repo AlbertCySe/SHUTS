@@ -1,12 +1,10 @@
 package com.highway.tolling.controller;
 
-import com.highway.tolling.model.DataAnomaly;
 import com.highway.tolling.service.AlertService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
@@ -22,12 +20,6 @@ public class AlertController {
 
     public AlertController(AlertService alertService) {
         this.alertService = alertService;
-    }
-
-    /** GET /api/admin/alerts — open alerts, latest first */
-    @GetMapping
-    public List<DataAnomaly> getOpen() {
-        return alertService.getOpen();
     }
 
     /** POST /api/admin/alerts/{id}/review — close one */

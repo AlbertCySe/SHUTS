@@ -4,6 +4,7 @@ import com.highway.tolling.model.Bill;
 import com.highway.tolling.model.BillStatus;
 import com.highway.tolling.model.HighwayUsage;
 import com.highway.tolling.model.UserNotification;
+import com.highway.tolling.model.Wallet;
 import com.highway.tolling.model.WalletTransactionType;
 import com.highway.tolling.repository.BillRepository;
 import com.highway.tolling.repository.HighwayUsageRepository;
@@ -16,8 +17,10 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
@@ -30,6 +33,11 @@ import java.util.Optional;
 public class BillService {
 
     private static final int DAYS_TO_PAY = 15;
+    /** After a reminder, the user has this many days before an admin is asked again. */
+    private static final int DAYS_AFTER_REMINDER = 7;
+
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
 
     private final BillRepository billRepository;
     private final HighwayUsageRepository usageRepository;
@@ -97,6 +105,13 @@ public class BillService {
     /** Pay from the wallet. The bill, the balance and the wallet record change together or not at all. */
     @Transactional
     public void pay(Long billId) {
+        Bill bill = lockUnpaid(billId);
+        if (!takePayment(bill)) {
+            throw new IllegalStateException("Insufficient wallet balance.");
+        }
+    }
+
+    private Bill lockUnpaid(Long billId) {
         Bill bill = lock(billId);
         if (bill.getStatus() == BillStatus.PAID) {
             throw new IllegalStateException("Bill is already paid.");
@@ -107,9 +122,34 @@ public class BillService {
         if (!usageRepository.existsByBillId(billId)) {
             throw new IllegalStateException("This bill repeats trips from another bill. An admin has to check it first.");
         }
-        if (!takePayment(bill)) {
-            throw new IllegalStateException("Insufficient wallet balance.");
+        return bill;
+    }
+
+    /** Unpaid bills an admin should look at, without those the user was reminded of in the last days */
+    public List<Bill> failedPayments() {
+        return billRepository.findFailedPayments(LocalDateTime.now().minusDays(DAYS_AFTER_REMINDER));
+    }
+
+    /** Tells the user what to do about an unpaid bill, at most once a day. */
+    @Transactional
+    public void remind(Long billId) {
+        Bill bill = lockUnpaid(billId);
+        LocalDateTime now = LocalDateTime.now();
+        if (bill.getRemindedAt() != null && bill.getRemindedAt().isAfter(now.minusDays(1))) {
+            throw new IllegalStateException("A reminder was already sent in the last 24 hours.");
         }
+        bill.setRemindedAt(now);
+        billRepository.save(bill);
+
+        BigDecimal balance = walletService.getWalletByUserId(bill.getUserId()).map(Wallet::getBalance).orElse(BigDecimal.ZERO);
+        BigDecimal missing = bill.getTotalAmount().subtract(balance);
+        notificationRepository.save(new UserNotification(bill.getUserId(), "Please pay your bill",
+                String.format(Locale.ENGLISH, "Your bill of ₹%.2f for %s %s %s. ", bill.getTotalAmount(),
+                        YearMonth.parse(bill.getBillMonth()).format(MONTH),
+                        bill.getDueDate().isBefore(now.toLocalDate()) ? "was due on" : "is due on", bill.getDueDate().format(DAY))
+                + (missing.signum() > 0
+                        ? String.format(Locale.ENGLISH, "Your wallet holds ₹%.2f, so add ₹%.2f first.", balance, missing)
+                        : "Your wallet holds enough money to pay it.")));
     }
 
     public List<Long> billsToDeduct() {

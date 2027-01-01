@@ -11,9 +11,8 @@ import java.util.List;
 
 @Repository
 public interface VehicleRequestRepository extends JpaRepository<VehicleRequest, Long> {
-    List<VehicleRequest> findAllByOrderByCreatedAtDesc();
     List<VehicleRequest> findByUserIdOrderByCreatedAtDesc(Long userId);
-    long countByStatus(VehicleRequest.RequestStatus status);
+    List<VehicleRequest> findByStatusOrderByCreatedAtDesc(VehicleRequest.RequestStatus status);
 
     /** Locks the row, so two admins cannot decide the same request at once. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

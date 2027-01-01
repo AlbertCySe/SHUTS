@@ -1,0 +1,65 @@
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 20px 16px 32px;
+    box-sizing: border-box;
+}
+
+.page h1, .page p { margin: 0; }
+.page h1 { font-size: 26px; line-height: 32px; font-weight: 800; letter-spacing: -0.01em; }
+
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.search { flex: 0 1 340px; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+
+.search input {
+    width: 100%;
+    height: 46px;
+    box-sizing: border-box;
+    padding: 3px 14px 0;
+    border: 2px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 16px;
+}
+
+.done, .problem {
+    padding: 12px 14px 9px;
+    border-radius: 8px;
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 700;
+}
+
+.done { background: var(--green-soft); color: var(--green-dark); }
+/* It stays on the page, because screen readers only announce changes inside it */
+.done:empty { position: absolute; padding: 0; }
+.problem { background: var(--problem-soft); color: var(--problem); }
+
+@media (max-width: 499.98px) {
+    .search { flex-basis: 100%; }
+}
+
+@media (min-width: 800px) {
+    .page { gap: 18px; padding: 26px 28px 32px; }
+    .page h1 { font-size: 32px; line-height: 40px; }
+}
+
+@media (min-width: 1060px) {
+    .split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); align-items: start; gap: 24px; }
+
+    .picked {
+        position: sticky;
+        top: 24px;
+        max-height: calc(100vh - 48px);
+        box-sizing: border-box;
+        padding: 22px 22px 20px;
+        border-radius: 12px;
+        background: var(--panel);
+        overflow-y: auto;
+    }
+}

@@ -57,17 +57,10 @@ class WalletRechargeTest extends ApiTest {
     }
 
     @Test
-    void adminCanListPendingRecharges() throws Exception {
-        pendingRequest();
-        mvc.perform(get("/api/admin/wallets/recharge-requests"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
-    }
-
-    @Test
     void approvalAddsTheMoneyOnce() throws Exception {
         Long id = pendingRequest().getRequestId();
-        mvc.perform(post("/api/admin/wallets/recharge-requests/{id}/approve", id)).andExpect(status().isOk());
+        mvc.perform(post("/api/admin/wallets/recharge-requests/{id}/approve", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.balance").value(250.0));
         mvc.perform(post("/api/admin/wallets/recharge-requests/{id}/approve", id)).andExpect(status().isBadRequest());
         assertThat(balance()).isEqualTo(250);
         assertToldOnce("₹200.00 is in your wallet now.");
@@ -81,9 +74,13 @@ class WalletRechargeTest extends ApiTest {
     @Test
     void declineLeavesTheBalanceAlone() throws Exception {
         Long id = pendingRequest().getRequestId();
-        mvc.perform(post("/api/admin/wallets/recharge-requests/{id}/decline", id)).andExpect(status().isOk());
+        postJson("/api/admin/wallets/recharge-requests/" + id + "/decline", "{\"adminNotes\": \"No such payment\"}")
+                .andExpect(status().isOk());
         assertThat(balance()).isEqualTo(50);
-        assertToldOnce("declined your request to add ₹200.00");
+        assertToldOnce("declined your request to add ₹200.00, so your balance is unchanged. Reason: No such payment");
+        mvc.perform(get("/api/wallets/user/{id}/recharge-requests", asha.getUserId()))
+                .andExpect(jsonPath("$[0].status").value("REJECTED"))
+                .andExpect(jsonPath("$[0].adminNotes").value("No such payment"));
     }
 
     @Test

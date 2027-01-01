@@ -119,6 +119,7 @@ public class DemoData implements ApplicationRunner {
         YearMonth before = lastMonth.minusMonths(1);
         trip(car, "Chennai-Bangalore Highway", 0, 12, 139, before.atDay(6).atTime(8, 10));
         trip(bike, "Coimbatore-Salem Highway", 0, 20, 64, before.atDay(17).atTime(17, 30));
+        trip(taxi, "Bangalore-Mysore Highway", 0, 8, 104, before.atDay(20).atTime(19, 40));
         trip(car, "Chennai-Bangalore Highway", 1, 40, 122, lastMonth.atDay(4).atTime(7, 45));
         trip(car, "Bangalore-Mysore Highway", 0, 5, 118, lastMonth.atDay(13).atTime(16, 20));
         trip(bike, "Coimbatore-Salem Highway", 1, 30, 58, lastMonth.atDay(22).atTime(9, 5));
@@ -131,6 +132,8 @@ public class DemoData implements ApplicationRunner {
         billService.billUser(asha.getUserId(), before).ifPresent(bill -> billService.pay(bill.getBillId()));
         billService.billUser(asha.getUserId(), lastMonth);
         recharge(chitra, 200);
+        // Costs more than Chitra has, so the payment fails
+        billService.billUser(chitra.getUserId(), before).ifPresent(bill -> billService.autoDeduct(bill.getBillId()));
 
         // Work for the admin
         recharges.requestRecharge(ben.getUserId(), 2000);
@@ -166,7 +169,7 @@ public class DemoData implements ApplicationRunner {
     }
 
     private void recharge(User user, int amount) {
-        recharges.approve(recharges.requestRecharge(user.getUserId(), amount).getRequestId());
+        recharges.approve(recharges.requestRecharge(user.getUserId(), amount).getRequestId(), null);
     }
 
     /** A finished trip along the real road. direction 0 is the way out, 1 the way back. */

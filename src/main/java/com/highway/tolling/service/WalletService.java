@@ -46,12 +46,12 @@ public class WalletService {
         return transactionRepository.findTop100ByUserIdOrderByIdDesc(userId);
     }
 
-    /** Add money. Creates the wallet if the user has none. */
+    /** Add money. Creates the wallet if the user has none. Returns the new balance. */
     @Transactional
-    public void credit(User user, BigDecimal amount, WalletTransactionType type, String reference) {
+    public BigDecimal credit(User user, BigDecimal amount, WalletTransactionType type, String reference) {
         Wallet wallet = walletRepository.findWithLockByUser_UserId(user.getUserId())
                 .orElseGet(() -> walletRepository.save(new Wallet(user, BigDecimal.ZERO, BigDecimal.ZERO)));
-        move(wallet, amount, type, reference);
+        return move(wallet, amount, type, reference);
     }
 
     /**
@@ -69,7 +69,7 @@ public class WalletService {
         return true;
     }
 
-    private void move(Wallet wallet, BigDecimal amount, WalletTransactionType type, String reference) {
+    private BigDecimal move(Wallet wallet, BigDecimal amount, WalletTransactionType type, String reference) {
         Long userId = wallet.getUser().getUserId();
         BigDecimal before = wallet.getBalance().setScale(2, RoundingMode.HALF_UP);
         if (before.signum() != 0 && !transactionRepository.existsByUserId(userId)) {
@@ -80,6 +80,7 @@ public class WalletService {
         wallet.setBalance(after);
         walletRepository.save(wallet);
         transactionRepository.save(new WalletTransaction(userId, amount, after, type, reference));
+        return after;
     }
 
     /**

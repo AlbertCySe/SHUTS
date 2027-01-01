@@ -105,23 +105,17 @@ frontend/
 │   │   ├── Bills.jsx              ← Wallet, bills to pay, earlier bills, wallet activity
 │   │   ├── AddMoney.jsx           ← Request to add money
 │   │   ├── Trips.jsx              ← Trips of a month, by vehicle and highway
-│   │   ├── AdminDashboard.jsx     ← Admin home — system metrics + deficit alerts
+│   │   ├── Requests.jsx           ← First page for admins: everything that waits
 │   │   ├── AdminUsers.jsx         ← User CRUD management
-│   │   ├── AdminVehicles.jsx      ← Vehicle management + lifecycle approvals
+│   │   ├── AdminVehicles.jsx      ← Vehicle management
 │   │   ├── AdminHighways.jsx      ← Highway GPS zone + rate management
 │   │   ├── AdminBilling.jsx       ← Manual billing trigger panel
-│   │   ├── AdminWallets.jsx       ← Recharge request approvals + top-up
-│   │   ├── AdminReports.jsx       ← Deep-dive GPS forensics per vehicle
-│   │   └── AdminProfileRequests.jsx ← Profile change approval queue
+│   │   ├── AdminWallets.jsx       ← Manual top-up
+│   │   └── AdminReports.jsx       ← Deep-dive GPS forensics per vehicle
 │   │
 │   ├── components/
-│   │   ├── Header.jsx             ← Top nav bar
 │   │   ├── Paginator.jsx          ← Reusable pagination controls
 │   │   ├── LoadingFallback.jsx    ← Suspense spinner
-│   │   │
-│   │   ├── dashboard/
-│   │   │   ├── DashboardSummaryCards.jsx ← 4 metric cards on user dashboard
-│   │   │   └── DashboardMyVehicles.jsx   ← Vehicle list on user dashboard
 │   │   │
 │   │   ├── wallet/
 │   │   │   └── BillStatus.jsx     ← Coloured bill status for the admin pages
@@ -132,7 +126,6 @@ frontend/
 │   │   │   ├── AdminUserProfileModal.jsx     ← User stats detail view modal
 │   │   │   ├── AdminVehiclesTable.jsx        ← Paginated vehicle registry table
 │   │   │   ├── AdminVehicleModal.jsx         ← Add/Edit vehicle form modal
-│   │   │   ├── AdminVehicleRequests.jsx      ← Lifecycle request approval queue
 │   │   │   └── AdminVehicleTrackingModal.jsx ← Latest position of a vehicle
 │   │
 │   └── styles/
@@ -168,14 +161,14 @@ frontend/
 | `/wallet-bills` | redirect to `/bills` | Everyone | – |
 | `/trips` | `Trips` | User only | ✅ |
 | `/toll-history` | redirect to `/trips` | Everyone | – |
-| `/admin` | `AdminDashboard` | Admin only | ✅ |
+| `/admin` | `Requests` | Admin only | ✅ |
 | `/admin/users` | `AdminUsers` | Admin only | ✅ |
 | `/admin/vehicles` | `AdminVehicles` | Admin only | ✅ |
 | `/admin/highways` | `AdminHighways` | Admin only | ✅ |
 | `/admin/billing` | `AdminBilling` | Admin only | ✅ |
 | `/admin/wallets` | `AdminWallets` | Admin only | ✅ |
 | `/admin/reports` | `AdminReports` | Admin only | ✅ |
-| `/admin/profile-requests` | `AdminProfileRequests` | Admin only | ✅ |
+| `/admin/profile-requests`, `/admin/alerts` | redirect to `/admin` | Everyone | – |
 
 > **Note:** `Header` is rendered **outside** the `<Routes>` block, so it appears on every page. These checks only choose what to show; the server enforces access on every request.
 
@@ -291,17 +284,15 @@ All trips of one month: what they cost, what became of their bill, and each trip
 
 ---
 
-#### `AdminDashboard.jsx` — `/admin`
+#### `Requests.jsx` — `/admin`
 **Access:** Admin only | **Lazy:** Yes
 
-The admin home screen. Focused on **live system monitoring** rather than charts. Features a large pulsing IoT Connection Indicator, total system revenue metrics, and a Deficit Alert table showing users whose wallet balance has dropped below zero.
+The first page for admins: recharges, vehicle and profile requests, alerts and failed payments in one list, with filters and a search. The picked entry is shown next to the list on wide screens and as a dialog on narrow ones.
 
-- **API Calls:**
-  - `GET /admin/stats` — system-wide counts
-  - `GET /admin/wallets/negative` — wallets in deficit
-  - `GET /admin/vehicles` — full vehicle list
-  - `GET http://localhost:8082/api/simulation/status` — IoT connection check
-- **State:** `stats`, `negativeWallets`, `vehicles`, `iotConnected`, `activeIotCount`
+- **Data** (`services/queries.js`): `useRequests`. The menu uses the same answer for its number.
+- **Words and answers** of each kind: `services/requests.js`
+- **Against wrong clicks:** after a decision the next entry opens, and its buttons ignore clicks for the first 0.6 seconds, so a double click never approves two. New entries do not replace the one that is open.
+- **Parts for the other admin pages:** `layout/AdminPage`, `ui/Filters`, `ui/PickTable`, `ui/Facts`
 
 ---
 
@@ -322,11 +313,10 @@ Full CRUD management for user accounts.
 #### `AdminVehicles.jsx` — `/admin/vehicles`
 **Access:** Admin only | **Lazy:** Yes
 
-Vehicle management combined with the lifecycle approval queue.
+All vehicles, with a form to add or edit one.
 
 - **State:** `refreshTrigger`, `showModal`, `modalMode`, `formData`, `trackingVehicle`
 - **Child Components:**
-  - `<AdminVehicleRequests />` — pending ADD/SELL/SCRAP/DEACTIVATE/MODIFY approval queue
   - `<AdminVehiclesTable />` — full vehicle registry with "Track Live" button
   - `<AdminVehicleModal />` — direct add/edit form (bypasses approval queue — admin privilege)
   - `<AdminVehicleTrackingModal />` — latest position and speed of a vehicle
@@ -363,14 +353,12 @@ A powerful billing control panel. Admins can force-generate bills in bulk or for
 #### `AdminWallets.jsx` — `/admin/wallets`
 **Access:** Admin only | **Lazy:** Yes
 
-Manages the wallet recharge approval queue and manual top-ups.
+Adds money to a wallet without a request, for example after a cash payment.
 
 - **API Calls:**
-  - `GET /admin/wallets/recharge-requests` — pending UPI requests
-  - `POST /admin/wallets/recharge-requests/{id}/{approve|decline}` — process request
   - `POST /admin/wallets/user/{userId}/topup` — manual direct top-up
-- **State:** `requests`, `topupUserId`, `topupAmount`
-- **Recharge flow:** Users submit a recharge request with a simulated UPI reference. The admin sees it in this page and approves or declines. On approval, the wallet balance is credited.
+- **State:** `topupUserId`, `topupAmount`
+- **Recharge requests** are decided on the Requests page.
 
 ---
 
@@ -383,20 +371,6 @@ Deep-dive forensic reporting on a single vehicle. Shows total distance, all high
   - `GET /highway-usage/summary/{vehicleId}` — usage breakdown by highway
   - `GET /locations/vehicle/{vehicleId}` — raw GPS ping history
 - **State:** `searchId`, `reportData`, `locationLogs`
-
----
-
-#### `AdminProfileRequests.jsx` — `/admin/profile-requests`
-**Access:** Admin only | **Lazy:** Yes
-
-The approval queue for user profile change requests (name, email, phone). Admin can filter by status and review requests inline.
-
-- **API Calls:**
-  - `GET /profile-requests` — all requests
-  - `PUT /profile-requests/{id}/{approve|reject}` — approve or reject with notes
-- **State:** `requests` (paginated via `usePagination`), `statusFilter`, `reviewingId`, `adminNotes`
-- **Child Components:** `<Paginator />`
-- **Review UI:** Clicking "Review" expands an inline panel inside the table row — no separate modal
 
 ---
 
@@ -413,10 +387,8 @@ Opened from a password link (`/set-password#token`) it sets a password. Without 
 
 ### Global Components
 
-#### `Header.jsx`
-Top navigation bar rendered on every page. Shows the project title, an "ADMIN" watermark if the current session role is admin, and the logged-in user's name.
-- **Props:** None — reads session directly from `getSession()`
-- **API Calls:** None
+#### `layout/AdminLayout.jsx`, `UserLayout.jsx`, `GuestLayout.jsx`
+The frames around all pages. For admins the menu is at the side, on narrow screens at the top, and shows how many requests are waiting.
 
 ---
 
@@ -459,15 +431,6 @@ A centered spinner component used as the `<Suspense>` fallback while lazy-loaded
 
 ---
 
-### Dashboard Components
-
-| Component | Purpose | Props |
-|-----------|---------|-------|
-| `DashboardSummaryCards.jsx` | Renders 4 metric cards: wallet balance, active vehicles, toll this month, last highway used | `userData` (Object), `apiStatus` (Object) |
-| `DashboardMyVehicles.jsx` | Vehicle list on user dashboard highlighting which are actively simulating | `vehicles` (Array), `activeSimIds` (Array) |
-
----
-
 ### Wallet Components
 
 | Component | What it does |
@@ -485,7 +448,6 @@ A centered spinner component used as the `<Suspense>` fallback while lazy-loaded
 | `AdminUserProfileModal.jsx` | Detailed user stats view (vehicles owned, total toll paid) |
 | `AdminVehiclesTable.jsx` | Paginated all-vehicles table with Track Live, Edit, Delete buttons |
 | `AdminVehicleModal.jsx` | Form modal to directly create or edit a vehicle (admin bypass — no approval queue) |
-| `AdminVehicleRequests.jsx` | Pending lifecycle request queue — Approve ✅ or Reject ❌ with notes |
 | `AdminVehicleTrackingModal.jsx` | Latest position, highway and speed of a vehicle |
 
 ---
@@ -566,7 +528,7 @@ A custom React hook that handles all the math for chopping a large data array in
 | `paged` | Array | Sliced array for the current page only |
 | `rangeLabel` | String | e.g. `"Showing 11–20 of 50"` or `"No records"` |
 
-**Used by:** `AdminHighways.jsx`, `AdminProfileRequests.jsx`, and any page using `<Paginator />`
+**Used by:** `AdminHighways.jsx` and any page using `<Paginator />`
 
 ---
 
@@ -624,7 +586,7 @@ This is a summary of what changed since the old `README.md` was written.
 | Old README Said | Current Reality |
 |----------------|----------------|
 | Uses `react-leaflet` for maps | ❌ **Removed** — replaced by an OpenStreetMap `<iframe>` in `AdminVehicleTrackingModal.jsx`. No external map library. |
-| Uses `Recharts` for admin analytics | ❌ **Removed** — admin dashboard uses CSS metric cards and data tables instead. |
+| Uses `Recharts` for admin analytics | ❌ **Removed** — the admin pages use tables. |
 | `Locations.jsx` is a dedicated map page | ❌ **Removed** — admins see the position in `AdminVehicleTrackingModal`. |
 | `auth.js` uses mock session management | ✅ **Replaced** — now makes real `POST /auth/login` calls to the Spring Boot backend. |
 | `NotificationBell.jsx` is static | ✅ **Upgraded** — now polls backend every 30 seconds for real-time unread counts. |
@@ -639,9 +601,9 @@ This is a summary of what changed since the old `README.md` was written.
 | `Trips.jsx` | `/trips` | Trips of a month, by vehicle and highway |
 | `AdminHighways.jsx` | `/admin/highways` | GPS highway zone management |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing trigger panel |
-| `AdminWallets.jsx` | `/admin/wallets` | Recharge approval + manual top-up |
+| `AdminWallets.jsx` | `/admin/wallets` | Manual top-up |
 | `AdminReports.jsx` | `/admin/reports` | Deep-dive GPS forensics per vehicle |
-| `AdminProfileRequests.jsx` | `/admin/profile-requests` | Profile change approval queue |
+| `Requests.jsx` | `/admin` | Everything that waits for an admin |
 | `SetPassword.jsx` | `/set-password` | Use or request a password link |
 
 ---

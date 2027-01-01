@@ -22,6 +22,8 @@
 /* Stronger than the headings of the page it belongs to */
 .dialog .content h2 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 800; }
 
+.dialog .content h2:focus { outline: none; box-shadow: none; }
+
 .buttons {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

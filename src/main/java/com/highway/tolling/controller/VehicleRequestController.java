@@ -30,18 +30,6 @@ public class VehicleRequestController {
         }
     }
 
-    /** GET /api/vehicle-requests — admin: all requests */
-    @GetMapping
-    public ResponseEntity<?> getAll() {
-        return ResponseEntity.ok(service.getAll());
-    }
-
-    /** GET /api/vehicle-requests/pending/count — admin badge count */
-    @GetMapping("/pending/count")
-    public ResponseEntity<?> pendingCount() {
-        return ResponseEntity.ok(Map.of("count", service.getPendingCount()));
-    }
-
     /** GET /api/vehicle-requests/user/{userId} — user: own requests */
     @GetMapping("/user/{userId}")
     @PreAuthorize("@access.isSelf(#userId)")
@@ -56,8 +44,8 @@ public class VehicleRequestController {
         try {
             String notes = body != null ? body.getOrDefault("adminNotes", "") : "";
             return ResponseEntity.ok(service.approve(id, notes));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Approval failed: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
@@ -68,8 +56,8 @@ public class VehicleRequestController {
         try {
             String notes = body != null ? body.getOrDefault("adminNotes", "") : "";
             return ResponseEntity.ok(service.reject(id, notes));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Rejection failed: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 }

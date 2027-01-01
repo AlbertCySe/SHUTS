@@ -77,12 +77,10 @@ Scenario 6 → Profile Update Request   (requires existing users from Scenario 1
 
 **Step 1.3 — Admin Approves the Request**
 ```
-1. Navigate to the "Admin Dashboard"
-2. Find the "Pending Vehicle Requests" section
-3. Locate the ADD request for TN01TEST01
-4. Click "Approve"
-5. In the notes field, type: "Test vehicle approved for demo"
-6. Confirm approval
+1. Log in as admin. The first page lists everything that waits
+2. Pick "Add TN01TEST01"
+3. In the note, type: "Test vehicle approved for demo"
+4. Press "Approve vehicle"
 ```
 **Expected Results:**
 - The request status changes to `APPROVED`
@@ -247,19 +245,19 @@ SELECT * FROM highway_usage WHERE vehicle_id = 1 ORDER BY entry_time DESC;
 
 ## 🧪 Scenario 4: The GPS Alert Flow
 
-**What This Tests:** Ending the trip of a vehicle that goes silent, and the admin alert page.
+**What This Tests:** Ending the trip of a vehicle that goes silent, and the alert for the admin.
 
 1. Run Scenario 2 until a vehicle has a trip on a highway (Admin → Reports shows its pings on a highway, and the owner's toll for this month goes up).
 2. In the simulator dashboard press **Track** on that vehicle, then **Lose signal**. (Not **Stop**: that parks the vehicle and ends the trip normally.)
 3. Wait 35 minutes. For a faster test, change `MAX_SILENCE` in `HighwayStateProcessor.java` to 2 minutes, restart the backend and change it back afterwards. The check itself runs every 5 minutes.
-4. Log in as admin and open **Alerts**.
+4. Log in as admin. On the first page, press the filter **Alerts**.
 
 | Check | Expected |
 |-------|---------|
 | Alert | "GPS signal lost" for the vehicle, with the time and place it was last seen |
 | Trip | Ended at the time of the last ping, not at the time of the check |
 | Wait longer | Still one alert for that vehicle |
-| Press **Close** | The alert leaves the list |
+| Press **Close alert** | The alert leaves the list |
 
 For alerts without waiting: **Impossible jump**, or press **Start** on a deactivated vehicle.
 
@@ -287,11 +285,9 @@ For alerts without waiting: **Impossible jump**, or press **Start** on a deactiv
 
 **Step 5.2 — Admin Reviews and Rejects (Test Rejection Path)**
 ```
-1. Go to Admin Dashboard → Pending Vehicle Requests
-2. Find the SELL request
-3. Click "Reject"
-4. Enter admin notes: "Insufficient documentation. Please provide transfer agreement."
-5. Confirm rejection
+1. Log in as admin and pick "Sell <number>" on the first page
+2. Note: "Insufficient documentation. Please provide transfer agreement."
+3. Press "Decline"
 ```
 **Expected:** Request status → `REJECTED`. Vehicle ownership unchanged.
 
@@ -309,7 +305,7 @@ For alerts without waiting: **Impossible jump**, or press **Start** on a deactiv
 **Step 5.4 — Resubmit and Approve**
 ```
 1. Resubmit the SELL request
-2. In Admin Dashboard, approve it with notes: "Transfer approved after document review."
+2. As admin, approve it with the note: "Transfer approved after document review."
 3. Verify ownership transfer: vehicle now shows User B as owner
 4. Verify User A receives approval notification with admin notes, and User B one about the new vehicle
 ```
@@ -354,9 +350,9 @@ For alerts without waiting: **Impossible jump**, or press **Start** on a deactiv
 
 **Step 6.3 — Admin Approves**
 ```
-1. Admin Dashboard → Profile Requests section
-2. Locate the pending request
-3. Approve with notes: "Identity verified. Update approved."
+1. Log in as admin and pick "New name and email" on the first page
+2. Note: "Identity verified. Update approved."
+3. Press "Approve change"
 ```
 **Expected:** User's name and email are now updated in the `users` table. The user logs in with the new email from now on.
 

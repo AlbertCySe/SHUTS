@@ -45,6 +45,12 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
             + "com.highway.tolling.model.BillStatus.OVERDUE) AND " + NO_TRIPS + " ORDER BY b.billId")
     List<Bill> findUnpaidWithoutTrips();
 
+    /** Unpaid bills that were overdue or could not be taken from the wallet, unless the user was reminded lately */
+    @Query("SELECT b FROM Bill b WHERE (b.status = com.highway.tolling.model.BillStatus.OVERDUE "
+            + "OR b.status = com.highway.tolling.model.BillStatus.PENDING AND b.autoDeductAttempted = true) "
+            + "AND (b.remindedAt IS NULL OR b.remindedAt < :remindedBefore) AND NOT " + NO_TRIPS + " ORDER BY b.createdAt DESC")
+    List<Bill> findFailedPayments(@Param("remindedBefore") LocalDateTime remindedBefore);
+
     @Modifying
     @Query("UPDATE Bill b SET b.status = com.highway.tolling.model.BillStatus.OVERDUE "
             + "WHERE b.status = com.highway.tolling.model.BillStatus.PENDING AND b.dueDate < :today")

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import useLogOut from '../layout/useLogOut';
 import { postRequest, problemOf } from '../services/api';
 import { getSession } from '../services/auth';
+import { changeNames, changesOf, DETAILS } from '../services/profile';
 import { useProfile, useProfileRequests } from '../services/queries';
 import Button from '../ui/Button';
 import Dialog, { DialogButtons } from '../ui/Dialog';
@@ -11,19 +12,6 @@ import Field from '../ui/Field';
 import { dayOrToday, monthAndYear, phoneText } from '../ui/format';
 import Lines from '../ui/Lines';
 import styles from './Profile.module.css';
-
-/** What can be changed: the name in the profile, and the names in a request */
-const DETAILS = [
-    { key: 'name', now: 'currentName', wanted: 'requestedName', label: 'Name' },
-    { key: 'email', now: 'currentEmail', wanted: 'requestedEmail', label: 'Email' },
-    { key: 'phoneNumber', now: 'currentPhone', wanted: 'requestedPhone', label: 'Phone number' },
-];
-
-const changesOf = (request) => DETAILS.filter(({ now, wanted }) => request[now] !== request[wanted]);
-
-/** "Name", "Name and email" or "Name, email and phone number" */
-const changeNames = (request) => changesOf(request)
-    .map(({ label }, i) => (i ? label.toLowerCase() : label)).join(', ').replace(/, ([^,]*)$/, ' and $1') || 'Nothing changed';
 
 /** Own details, a new password, and what became of earlier changes. An admin approves every change of the details. */
 export default function Profile({ onLogout }) {
@@ -108,9 +96,10 @@ export default function Profile({ onLogout }) {
 function changeLine(request) {
     const approved = request.status === 'APPROVED';
     const note = request.adminNotes?.trim();
+    const names = changeNames(request) || 'nothing changed';
     return {
         key: request.id,
-        title: changeNames(request),
+        title: names[0].toUpperCase() + names.slice(1),
         note: dayOrToday(request.reviewedAt ?? request.createdAt) + (note ? `. “${note}”` : ''),
         value: approved ? 'Approved' : 'Declined',
         tone: approved ? 'good' : 'problem',

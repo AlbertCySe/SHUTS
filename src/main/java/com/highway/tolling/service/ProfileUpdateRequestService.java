@@ -92,19 +92,9 @@ public class ProfileUpdateRequestService {
         return !Objects.equals(req.getRequestedPhone(), req.getCurrentPhone());
     }
 
-    /** Admin: get all requests */
-    public List<ProfileUpdateRequest> getAllRequests() {
-        return requestRepo.findAllByOrderByCreatedAtDesc();
-    }
-
     /** User: get profile update requests by user ID */
     public List<ProfileUpdateRequest> getRequestsByUser(Long userId) {
         return requestRepo.findByUserIdOrderByCreatedAtDesc(userId);
-    }
-
-    /** Admin: get pending count for badge */
-    public long getPendingCount() {
-        return requestRepo.countByStatus(ProfileUpdateRequest.RequestStatus.PENDING);
     }
 
     /** Admin: approve request, apply changes to user, and notify user */
@@ -113,7 +103,7 @@ public class ProfileUpdateRequestService {
         ProfileUpdateRequest req = findPending(requestId);
 
         User user = userRepo.findById(req.getUserId())
-                .orElseThrow(() -> new RuntimeException("User not found: " + req.getUserId()));
+                .orElseThrow(() -> new IllegalArgumentException("This user has no account any more."));
 
         checkNotTaken(req, user);
 

@@ -198,6 +198,7 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `status` | Enum (RechargeStatus) | `PENDING`, `APPROVED`, or `REJECTED` |
 | `requestDate` | LocalDateTime | When the request was submitted |
 | `processedDate` | LocalDateTime | When admin took action (null if still pending) |
+| `adminNotes` | String | Note to the user from the admin who decided |
 
 - **Used by:** `AdminController`, `WalletController`
 
@@ -542,8 +543,14 @@ Services contain all business logic. Controllers call services; services use rep
 | `ACTIVATE` | Sets vehicle `status` back to `ACTIVE` |
 | `MODIFY` | Updates vehicle number/type with requested values |
 
-- **Methods:** `submit()`, `getAll()`, `getByUser(userId)`, `getPendingCount()`, `approve(requestId, adminNotes)`, `reject(requestId, adminNotes)`
+- **Methods:** `submit()`, `getByUser(userId)`, `approve(requestId, adminNotes)`, `reject(requestId, adminNotes)`
 - **Used by:** `VehicleRequestController`
+
+---
+
+### `AdminRequestService.java`
+- **Purpose:** Puts everything that waits for an admin into one list: recharges, vehicle and profile requests, alerts and failed payments. Each kind is decided by its own service.
+- **Used by:** `AdminRequestController` (`GET /api/admin/requests`)
 
 ---
 
@@ -635,11 +642,9 @@ Services contain all business logic. Controllers call services; services use rep
 | Method | Path | Description |
 |--------|------|-------------|
 | `POST` | `/api/vehicle-requests` | Submit a lifecycle request |
-| `GET` | `/api/vehicle-requests` | All requests (admin view) |
 | `GET` | `/api/vehicle-requests/user/{userId}` | Requests by user |
-| `GET` | `/api/vehicle-requests/pending-count` | Count of pending requests |
-| `POST` | `/api/vehicle-requests/{id}/approve` | Admin approves |
-| `POST` | `/api/vehicle-requests/{id}/reject` | Admin rejects |
+| `PUT` | `/api/vehicle-requests/{id}/approve` | Admin approves |
+| `PUT` | `/api/vehicle-requests/{id}/reject` | Admin rejects |
 
 ---
 
@@ -730,7 +735,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `PATCH` | `/api/notifications/{id}/read` | Mark a single notification as read |
 | `DELETE` | `/api/notifications/user/{userId}/clear` | Clear all notifications for a user |
 
-- **Frontend polling:** `Header.jsx` calls the `unread-count` endpoint every 30 seconds.
+- **Frontend polling:** `NotificationBell.jsx` calls the `unread-count` endpoint every 30 seconds.
 
 ---
 
@@ -741,10 +746,9 @@ Services contain all business logic. Controllers call services; services use rep
 | Method | Path | Description |
 |--------|------|-------------|
 | `POST` | `/api/profile-requests` | Submit a profile change request |
-| `GET` | `/api/profile-requests` | All requests (admin view) |
 | `GET` | `/api/profile-requests/user/{userId}` | Requests by user |
-| `POST` | `/api/profile-requests/{id}/approve` | Admin approves |
-| `POST` | `/api/profile-requests/{id}/reject` | Admin rejects |
+| `PUT` | `/api/profile-requests/{id}/approve` | Admin approves |
+| `PUT` | `/api/profile-requests/{id}/reject` | Admin rejects |
 
 ---
 
@@ -764,7 +768,6 @@ Services contain all business logic. Controllers call services; services use rep
 | `POST` | `/api/admin/generate-bill/vehicle/{vehicleId}` | Bill for one vehicle |
 | `POST` | `/api/admin/generate-all-vehicle-bills` | Bill per vehicle for all |
 | `GET` | `/api/admin/bills/recent` | Most recently generated bills |
-| `GET` | `/api/admin/wallets/recharge-requests` | All pending recharge requests |
 | `POST` | `/api/admin/wallets/recharge-requests/{id}/{action}` | Approve or reject recharge |
 | `POST` | `/api/admin/wallets/user/{userId}/topup` | Manual wallet top-up |
 
@@ -898,13 +901,12 @@ Services contain all business logic. Controllers call services; services use rep
 | `/bills` (old address: `/wallet-bills`) | `Bills.jsx` | Users |
 | `/bills/add-money` | `AddMoney.jsx` | Users |
 | `/profile` (old address: `/users`) | `Profile.jsx` | Users |
-| `/admin/dashboard` | `AdminDashboard.jsx` | Admin |
+| `/admin` (old addresses: `/admin/alerts`, `/admin/profile-requests`) | `Requests.jsx` | Admin |
 | `/admin/vehicles` | `AdminVehicles.jsx` | Admin |
 | `/admin/users` | `AdminUsers.jsx` | Admin |
 | `/admin/highways` | `AdminHighways.jsx` | Admin |
 | `/admin/billing` | `AdminBilling.jsx` | Admin |
 | `/admin/reports` | `AdminReports.jsx` | Admin |
-| `AdminAlerts.jsx` | `/admin/alerts` | Open GPS alerts, close one or all |
 | `/admin/wallets` | `AdminWallets.jsx` | Admin |
 | `/set-password` | `SetPassword.jsx` | Public |
 
@@ -940,21 +942,23 @@ Services contain all business logic. Controllers call services; services use rep
 | `Trips.jsx` | `/trips` | All trips of a month with their place on the road and price, by vehicle and by highway |
 | `Bills.jsx` | `/bills` | Wallet balance, bills to pay, earlier bills with download, wallet activity |
 | `AddMoney.jsx` | `/bills/add-money` | Request to add money, as a played UPI payment |
-| `AdminDashboard.jsx` | `/admin/dashboard` | System-wide stats + pending request count |
-| `AdminVehicles.jsx` | `/admin/vehicles` | All vehicles + lifecycle approval queue |
+| `Requests.jsx` | `/admin` | Everything that waits: recharges, vehicle and profile requests, alerts, failed payments |
+| `AdminVehicles.jsx` | `/admin/vehicles` | All vehicles |
 | `AdminUsers.jsx` | `/admin/users` | All users + edit + password links |
 | `Profile.jsx` | `/profile` | Own details, a new password, earlier changes, log out |
 | `AdminHighways.jsx` | `/admin/highways` | All highways + add/edit forms |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing triggers + recent bills |
 | `AdminReports.jsx` | `/admin/reports` | Charts — revenue, anomalies, usage by type |
-| `AdminWallets.jsx` | `/admin/wallets` | Recharge request approvals + manual top-up |
+| `AdminWallets.jsx` | `/admin/wallets` | Manual top-up |
 | `SetPassword.jsx` | `/set-password` | Use a password link, or ask for one by email |
 
 ---
 
 ### Components
 
-**`Header.jsx`** — Top nav bar on all pages. Shows app name, current user, notification bell with unread badge count (polls `/api/notifications/user/{id}/unread-count` every 30s), and logout.
+**`layout/`** — The frames around the pages: `AdminLayout`, `UserLayout` and `GuestLayout`. `AdminPage` is the title, search and filters of an admin page.
+
+**`ui/`** — Parts used by several pages, such as `Button`, `Field`, `Dialog`, `Filters`, `PickTable` and `Facts`.
 
 **`Paginator.jsx`** — Reusable prev/next/page-number pagination control. Props: `currentPage`, `totalPages`, `onPageChange`.
 
@@ -969,8 +973,6 @@ Services contain all business logic. Controllers call services; services use rep
 **`admin/AdminVehiclesTable.jsx`** — Paginated all-vehicles table with Edit, Toggle Status, and Track buttons.
 
 **`admin/AdminVehicleModal.jsx`** — Modal for admin to directly create or edit a vehicle (bypasses approval queue).
-
-**`admin/AdminVehicleRequests.jsx`** — Pending lifecycle request queue. Each row has Approve (with notes) and Reject buttons.
 
 **`admin/AdminVehicleTrackingModal.jsx`** — Admin version of the vehicle tracking modal.
 

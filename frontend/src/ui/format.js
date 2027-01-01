@@ -56,6 +56,13 @@ export const tripTime = ({ enteredAt, leftAt }) => {
     return `${start}${clock(from)} to ${nextDay}${clock(to)}`;
 };
 
+/** "31 Dec, 18:20" or "Today, 08:12". Without the time but with the year if it was almost a year ago or more. */
+export const dayAndTime = (value) => {
+    const date = new Date(value);
+    const old = Date.now() - date > 330 * 24 * 60 * 60 * 1000;
+    return old ? date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : `${shortDay(date)}, ${clock(date)}`;
+};
+
 /** "since 09:40", with the day if the trip did not begin today */
 export const since = (value) => {
     const date = new Date(value);

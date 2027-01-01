@@ -193,6 +193,7 @@ Shape of the road: `highway_id` (key) and `points`, one encoded line per driving
 | `status` | `BillStatus` enum | `VARCHAR(20)` | ✅ | ❌ | `@Enumerated(STRING)`; default `PENDING`; values: `PENDING`, `PAID`, `OVERDUE`, `VOID` (cancelled duplicate) |
 | `created_at` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set in constructor |
 | `auto_deduct_attempted` | `boolean` | `BIT(1)` | ✅ | ❌ | Default `false`; set to `true` once `BillDeductionScheduler` has tried this bill, because it tries only once |
+| `reminded_at` | `LocalDateTime` | `DATETIME(6)` | ❌ | ❌ | When an admin last reminded the user to pay |
 
 **Duplicate-bill protection:** Creating a bill sets `highway_usage.bill_id` on its trips, and only trips without a bill can be taken. Running billing again, or mixing consolidated and per-vehicle bills, never charges a trip twice. Unpaid bills without any trips are duplicates from older versions; an admin can cancel them.
 
@@ -282,6 +283,7 @@ One row per vehicle, so a ping does not have to load the history: last ping, cur
 | `request_date` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set in constructor |
 | `processed_date` | `LocalDateTime` | `DATETIME(6)` | ❌ | ❌ | `NULL` until admin approves or rejects |
 | `upi_reference` | `String` | `VARCHAR(255)` | ❌ | ❌ | Simulated UPI payment reference ID — generated on request |
+| `admin_notes` | `String` | `VARCHAR(500)` | ❌ | ❌ | Note to the user from the admin who decided |
 
 ---
 

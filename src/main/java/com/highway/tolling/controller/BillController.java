@@ -55,6 +55,13 @@ public class BillController {
         return billService.getDuplicates();
     }
 
+    /** POST /api/admin/bills/{billId}/remind — ask the user to pay */
+    @PostMapping("/admin/bills/{billId}/remind")
+    public Map<String, Object> remind(@PathVariable Long billId) {
+        billService.remind(billId);
+        return Map.of("success", true, "message", "The user was reminded.");
+    }
+
     /** POST /api/admin/bills/{billId}/void — cancel one of those */
     @PostMapping("/admin/bills/{billId}/void")
     public Map<String, Object> voidDuplicate(@PathVariable Long billId) {

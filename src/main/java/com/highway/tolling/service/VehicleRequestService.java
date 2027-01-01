@@ -108,9 +108,7 @@ public class VehicleRequestService {
         return req;
     }
 
-    public List<VehicleRequest> getAll()               { return requestRepo.findAllByOrderByCreatedAtDesc(); }
     public List<VehicleRequest> getByUser(Long userId) { return requestRepo.findByUserIdOrderByCreatedAtDesc(userId); }
-    public long getPendingCount()                      { return requestRepo.countByStatus(VehicleRequest.RequestStatus.PENDING); }
 
     /** Admin approves — executes the action */
     @Transactional

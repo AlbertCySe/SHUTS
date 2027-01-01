@@ -51,27 +51,20 @@ public class WalletRechargeController {
     }
 
     /**
-     * Get all pending recharge requests
-     * GET /api/admin/wallets/recharge-requests
-     */
-    @GetMapping("/admin/wallets/recharge-requests")
-    public List<WalletRechargeRequest> getPendingRequests() {
-        return rechargeService.getPendingRequests();
-    }
-
-    /**
      * Approve or decline a recharge request
      * POST /api/admin/wallets/recharge-requests/{id}/{action}
-     * action: approve or decline
+     * action: approve or decline. The body can hold { "adminNotes": "..." } for the user.
      */
     @PostMapping("/admin/wallets/recharge-requests/{id}/{action}")
-    public Map<String, Object> handleRequest(@PathVariable Long id, @PathVariable String action) {
+    public Map<String, Object> handleRequest(@PathVariable Long id, @PathVariable String action,
+            @RequestBody(required = false) Map<String, String> body) {
+        String notes = body == null ? null : body.get("adminNotes");
         if ("approve".equalsIgnoreCase(action)) {
-            rechargeService.approve(id);
-            return Map.of("success", true, "message", "Request approved and wallet updated.");
+            return Map.of("success", true, "message", "Request approved and wallet updated.",
+                    "balance", rechargeService.approve(id, notes));
         }
         if ("decline".equalsIgnoreCase(action)) {
-            rechargeService.decline(id);
+            rechargeService.decline(id, notes);
             return Map.of("success", true, "message", "Request declined.");
         }
         throw new IllegalArgumentException("Invalid action.");

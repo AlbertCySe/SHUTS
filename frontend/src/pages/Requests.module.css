@@ -1,0 +1,26 @@
+.details { display: flex; flex-direction: column; gap: 18px; }
+.details h2, .details p, .text, .problem, .none { margin: 0; }
+.details h2 { font-size: 26px; line-height: 31px; font-weight: 800; overflow-wrap: anywhere; }
+.details h2:focus { outline: none; box-shadow: none; }
+.details .soft { padding-top: 4px; color: var(--ink-soft); font-size: 16px; line-height: 21px; }
+.text { font-size: 16px; line-height: 23px; overflow-wrap: anywhere; }
+.problem { color: var(--problem); font-size: 15px; line-height: 21px; font-weight: 600; }
+.none { padding: 12px 0; color: var(--ink-soft); font-size: 16px; line-height: 24px; }
+
+.note label { display: block; margin-bottom: 6px; font-size: 15px; line-height: 20px; font-weight: 700; }
+
+.note input {
+    width: 100%;
+    height: 46px;
+    box-sizing: border-box;
+    padding: 3px 12px 0;
+    border: 2px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 16px;
+}
+
+.answers { display: flex; flex-wrap: wrap; gap: 10px; }
+.answers > button { flex: 1 1 auto; }
+.answers > button:first-child { flex-grow: 2; }

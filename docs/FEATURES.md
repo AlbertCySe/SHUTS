@@ -137,7 +137,7 @@ toll = distance_km × rate              // charged with the monthly bill, not wh
 
 ## Feature 6: GPS Alerts
 
-**Classes:** `AlertService`, `AlertController`, page `AdminAlerts.jsx`
+**Classes:** `AlertService`, `AlertController`, page `Requests.jsx`
 
 | Type | Meaning | Severity |
 |---|---|---|
@@ -146,7 +146,7 @@ toll = distance_km × rate              // charged with the monthly bill, not wh
 | `SUSPICIOUS_DISTANCE` | Moved faster than 200 km/h | MEDIUM |
 | `INACTIVE_VEHICLE` | Deactivated or scrapped, but driving on a highway | HIGH |
 
-A vehicle has at most one open alert of each type. If the problem returns more than 30 minutes later, the alert counts it, and from the third time it is HIGH. Admins see open alerts at `/admin/alerts` and close them there. Users are not notified.
+A vehicle has at most one open alert of each type. If the problem returns more than 30 minutes later, the alert counts it, and from the third time it is HIGH. Admins see open alerts on the Requests page (`/admin`) and close them there, one by one or all at once. Users are not notified.
 
 ---
 
@@ -213,7 +213,7 @@ public List<Bill> generateBillsForVehicle(Long vehicleId, YearMonth month);   //
 
 ## Feature 9: Real-Time Notification Bell
 
-**Frontend component:** `components/Header.jsx`
+**Frontend component:** `layout/NotificationBell.jsx`
 
 ```javascript
 // Polling logic (simplified):
@@ -234,7 +234,7 @@ VehicleRequestService.approve() / reject()
     ↓
 UserNotificationRepository.save(notification)
     ↓  (up to 30 seconds later)
-Header.jsx polling: GET /api/notifications/user/{id}/unread-count
+NotificationBell.jsx polling: GET /api/notifications/user/{id}/unread-count
     ↓
 Badge count updates on bell icon
     ↓
@@ -254,8 +254,18 @@ Users cannot directly add money to their wallet. They submit a `WalletRechargeRe
 **This follows the same governance pattern** as vehicle lifecycle requests — no user can unilaterally modify their financial balance.
 
 **Models involved:** `WalletRechargeRequest`, `RechargeStatus` enum
-**Controllers:** `WalletController` (user-facing), `AdminController` (admin approval)
-**Admin endpoint:** `POST /api/admin/wallets/recharge-requests/{id}/{action}` where `action` = `approve` or `decline`
+**Controllers:** `WalletRechargeController`
+**Admin endpoint:** `POST /api/admin/wallets/recharge-requests/{id}/{action}` where `action` = `approve` or `decline`, with an optional note for the user
+
+---
+
+## The admin's first page
+
+**Classes:** `AdminRequestService`, `AdminRequestController`, page `Requests.jsx`
+
+Everything that waits for an admin is one list: recharges, vehicle requests, profile changes, GPS alerts and failed payments. Each entry shows what is needed to decide, for example the balance before and after a recharge, or what a seller still has to pay.
+
+A payment has failed if the bill is overdue or the wallet held too little for the automatic payment. The admin can remind the user, who then gets a notification with the missing amount. If the bill is still unpaid after a week, it is on the list again.
 
 ---
 

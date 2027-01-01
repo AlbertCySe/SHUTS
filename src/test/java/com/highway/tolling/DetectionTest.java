@@ -363,11 +363,13 @@ class DetectionTest extends ApiTest {
                 anomalies.save(alert);
             }
         }
-        mvc.perform(get("/api/admin/alerts")).andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].occurrences").value(4)).andExpect(jsonPath("$[0].severity").value("HIGH"));
+        mvc.perform(get("/api/admin/requests")).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].details.occurrences").value(4));
+        assertThat(anomalies.findAll()).singleElement()
+                .satisfies(alert -> assertThat(alert.getSeverity()).isEqualTo(AnomalySeverity.HIGH));
 
         mvc.perform(post("/api/admin/alerts/{id}/review", anomalies.findAll().get(0).getId())).andExpect(status().isOk());
-        mvc.perform(get("/api/admin/alerts")).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/admin/requests")).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(post("/api/admin/alerts/999999/review")).andExpect(status().isNotFound());
     }
 

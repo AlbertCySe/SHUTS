@@ -35,6 +35,9 @@ public class WalletRechargeRequest {
     // Optional reference number simulation
     private String upiReference;
 
+    @Column(length = 500)
+    private String adminNotes;
+
     public WalletRechargeRequest() {
     }
 
@@ -100,5 +103,13 @@ public class WalletRechargeRequest {
 
     public void setUpiReference(String upiReference) {
         this.upiReference = upiReference;
+    }
+
+    public String getAdminNotes() {
+        return adminNotes;
+    }
+
+    public void setAdminNotes(String adminNotes) {
+        this.adminNotes = adminNotes;
     }
 }

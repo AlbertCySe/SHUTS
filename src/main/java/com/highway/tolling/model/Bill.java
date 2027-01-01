@@ -46,6 +46,10 @@ public class Bill {
     @Column(nullable = false)
     private boolean autoDeductAttempted = false;
 
+    /** When an admin last reminded the user to pay */
+    @Column
+    private LocalDateTime remindedAt;
+
     // Constructors
     public Bill() {
         this.totalDistance = 0.0;
@@ -173,5 +177,13 @@ public class Bill {
                 ", status=" + status +
                 ", createdAt=" + createdAt +
                 '}';
+    }
+
+    public LocalDateTime getRemindedAt() {
+        return remindedAt;
+    }
+
+    public void setRemindedAt(LocalDateTime remindedAt) {
+        this.remindedAt = remindedAt;
     }
 }

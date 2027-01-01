@@ -38,23 +38,11 @@ public class ProfileUpdateRequestController {
         }
     }
 
-    /** GET /api/profile-requests — Admin: get all requests */
-    @GetMapping
-    public ResponseEntity<?> getAllRequests() {
-        return ResponseEntity.ok(service.getAllRequests());
-    }
-
     /** GET /api/profile-requests/user/{userId} — Get requests for a specific user */
     @GetMapping("/user/{userId}")
     @PreAuthorize("@access.isSelf(#userId)")
     public ResponseEntity<?> getRequestsByUser(@PathVariable Long userId) {
         return ResponseEntity.ok(service.getRequestsByUser(userId));
-    }
-
-    /** GET /api/profile-requests/pending/count — Admin: badge count */
-    @GetMapping("/pending/count")
-    public ResponseEntity<?> getPendingCount() {
-        return ResponseEntity.ok(Map.of("count", service.getPendingCount()));
     }
 
     /** PUT /api/profile-requests/{id}/approve — Admin approves */
@@ -63,8 +51,8 @@ public class ProfileUpdateRequestController {
         try {
             String notes = body != null ? body.getOrDefault("adminNotes", "") : "";
             return ResponseEntity.ok(service.approveRequest(id, notes));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Approval failed: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
@@ -74,8 +62,8 @@ public class ProfileUpdateRequestController {
         try {
             String notes = body != null ? body.getOrDefault("adminNotes", "") : "";
             return ResponseEntity.ok(service.rejectRequest(id, notes));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Rejection failed: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 }

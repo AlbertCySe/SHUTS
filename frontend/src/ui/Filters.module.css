@@ -1,0 +1,16 @@
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.filters button {
+    min-height: 44px;
+    padding: 3px 14px 0;
+    border: 2px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.filters button:hover { border-color: var(--ink); }
+.filters button[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--panel); }

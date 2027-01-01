@@ -25,6 +25,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -89,11 +90,8 @@ class DemoDataTest {
                 .as("trips left for the admin to bill").anyMatch(id -> !id.equals(asha.getUserId()));
 
         MockHttpSession admin = login(DemoData.ADMIN);
-        for (String list : List.of("/api/admin/wallets/recharge-requests", "/api/admin/alerts")) {
-            web.perform(get(list).session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$[0]").exists());
-        }
-        web.perform(get("/api/vehicle-requests/pending/count").session(admin)).andExpect(jsonPath("$.count").value(1));
-        web.perform(get("/api/profile-requests/pending/count").session(admin)).andExpect(jsonPath("$.count").value(1));
+        web.perform(get("/api/admin/requests").session(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].kind", contains("RECHARGE", "VEHICLE", "PROFILE", "ALERT", "PAYMENT")));
     }
 
     @Test

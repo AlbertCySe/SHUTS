@@ -161,11 +161,12 @@ function Activity({ transactions, recharges, bills }) {
         };
     });
     // Approved requests are among the movements
-    const asked = recharges.filter((request) => request.status !== 'APPROVED').map(({ requestId, status, amount, requestDate }) => {
+    const asked = recharges.filter((request) => request.status !== 'APPROVED').map(({ requestId, status, amount, requestDate, adminNotes }) => {
         const waiting = status === 'PENDING';
+        const reason = adminNotes ? `. “${adminNotes}”` : '';
         return {
             key: `asked-${requestId}`, at: requestDate, title: 'Money to add', waiting, tone: waiting ? 'waiting' : 'off', value: rupees(amount),
-            note: waiting ? `${dayOrToday(requestDate)}, waiting for approval` : `${dayOrToday(requestDate)}, declined by an admin`,
+            note: waiting ? `${dayOrToday(requestDate)}, waiting for approval` : `${dayOrToday(requestDate)}, declined by an admin${reason}`,
         };
     });
     const lines = [...asked, ...moved].sort((a, b) => Boolean(b.waiting) - Boolean(a.waiting) || b.at.localeCompare(a.at));

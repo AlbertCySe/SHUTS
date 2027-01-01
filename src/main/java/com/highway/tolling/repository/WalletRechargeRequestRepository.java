@@ -16,14 +16,14 @@ public interface WalletRechargeRequestRepository extends JpaRepository<WalletRec
 
     List<WalletRechargeRequest> findByUser_UserIdOrderByRequestDateDesc(Long userId);
 
-    List<WalletRechargeRequest> findByStatusOrderByRequestDateAsc(RechargeStatus status);
+    List<WalletRechargeRequest> findByStatusOrderByRequestDateDesc(RechargeStatus status);
 
     boolean existsByUser_UserId(Long userId);
 
     /** Sets the outcome only if the request is still PENDING. Returns 0 if it was already processed. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE WalletRechargeRequest r SET r.status = :status, r.processedDate = :processedDate " +
+    @Query("UPDATE WalletRechargeRequest r SET r.status = :status, r.processedDate = :processedDate, r.adminNotes = :notes " +
             "WHERE r.requestId = :id AND r.status = com.highway.tolling.model.RechargeStatus.PENDING")
     int processIfPending(@Param("id") Long id, @Param("status") RechargeStatus status,
-            @Param("processedDate") LocalDateTime processedDate);
+            @Param("processedDate") LocalDateTime processedDate, @Param("notes") String notes);
 }

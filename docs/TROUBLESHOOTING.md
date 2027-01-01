@@ -221,7 +221,7 @@ GET http://localhost:8080/api/notifications/user/1
 ```
 1. F12 → Network tab → filter "unread-count"
 2. Wait 30+ seconds — a request should fire every 30s
-3. If none: check Header.jsx for the setInterval/useEffect
+3. If none: check NotificationBell.jsx
 ```
 
 **Fix D — Notification not created in DB:**
@@ -235,12 +235,12 @@ SELECT * FROM user_notifications WHERE user_id = 1 ORDER BY created_at DESC LIMI
 ## Issue 10: Request Stuck in Pending
 
 ```
-1. Go to Admin Dashboard → Pending Requests section
+1. Log in as admin. The first page lists every waiting request
 2. Find the request → Approve or Reject it
 
 If not visible in Admin UI despite being in DB:
 SELECT * FROM vehicle_requests WHERE status = 'PENDING';
--- Check browser console for errors loading the admin requests component
+-- Check the browser console for errors of GET /api/admin/requests
 ```
 
 ---

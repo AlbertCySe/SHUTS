@@ -55,3 +55,8 @@ export const useTransactions = (userId) => useUserData(userId, 'transactions', `
 
 /** Requests to add money, newest first. An admin approves or declines them. */
 export const useRecharges = (userId) => useUserData(userId, 'recharges', `/wallets/user/${userId}/recharge-requests`);
+
+/** Everything that waits for an admin. Admin data has keys that start with ['admin']. */
+export const useRequests = () => useQuery({
+    queryKey: ['admin', 'requests'], queryFn: () => getRequest('/admin/requests'), refetchInterval: 30_000,
+});

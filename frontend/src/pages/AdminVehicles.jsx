@@ -1,5 +1,4 @@
 import React, { useState, useCallback } from 'react';
-import AdminVehicleRequests from '../components/admin/AdminVehicleRequests';
 import AdminVehiclesTable from '../components/admin/AdminVehiclesTable';
 import AdminVehicleModal from '../components/admin/AdminVehicleModal';
 import AdminVehicleTrackingModal from '../components/admin/AdminVehicleTrackingModal';
@@ -38,11 +37,6 @@ function AdminVehicles() {
     return (
         <div className="page admin-users-page">
             <h2>🚗 Vehicle Management</h2>
-
-            <AdminVehicleRequests 
-                refreshTrigger={refreshTrigger} 
-                onActionCompleted={triggerRefreshAll} 
-            />
 
             <AdminVehiclesTable 
                 refreshTrigger={refreshTrigger}

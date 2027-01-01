@@ -22,5 +22,7 @@
 .main:hover { background: var(--green-dark); }
 .quiet { background: transparent; border-color: var(--green); color: var(--green); }
 .quiet:hover { background: var(--panel); border-color: var(--green-dark); color: var(--green-dark); }
+.danger { background: var(--panel); border-color: var(--problem); color: var(--problem); }
+.danger:hover { background: var(--problem-soft); }
 .highlight { background: var(--yellow); color: var(--ink); }
 .highlight:hover { background: #FFD84D; }

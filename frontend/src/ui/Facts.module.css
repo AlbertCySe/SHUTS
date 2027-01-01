@@ -1,0 +1,14 @@
+.facts, .facts dd { margin: 0; }
+
+.facts div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0 8px;
+    border-top: 1px solid var(--line);
+    font-size: 16px;
+    line-height: 21px;
+}
+
+.facts dt { flex: none; max-width: 60%; color: var(--ink-soft); }
+.facts dd { font-weight: 700; text-align: right; overflow-wrap: anywhere; }

@@ -12,9 +12,7 @@ import java.util.List;
 @Repository
 public interface ProfileUpdateRequestRepository extends JpaRepository<ProfileUpdateRequest, Long> {
     List<ProfileUpdateRequest> findByUserIdOrderByCreatedAtDesc(Long userId);
-    List<ProfileUpdateRequest> findAllByOrderByCreatedAtDesc();
-    long countByStatus(ProfileUpdateRequest.RequestStatus status);
-    List<ProfileUpdateRequest> findByStatus(ProfileUpdateRequest.RequestStatus status);
+    List<ProfileUpdateRequest> findByStatusOrderByCreatedAtDesc(ProfileUpdateRequest.RequestStatus status);
 
     /** Locks the row, so two admins cannot decide the same request at once. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

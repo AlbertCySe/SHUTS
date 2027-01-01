@@ -82,6 +82,8 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
 
     List<HighwayUsage> findByBillId(Long billId);
 
+    List<HighwayUsage> findByUserIdAndVehicleIdAndBillIdIsNull(Long userId, Long vehicleId);
+
     boolean existsByBillId(Long billId);
 
     boolean existsByUserId(Long userId);

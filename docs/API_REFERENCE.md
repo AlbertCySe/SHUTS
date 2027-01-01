@@ -49,15 +49,11 @@
 | PATCH | `/api/vehicles/{id}/toggle-status` | Admin | Toggle ACTIVE/INACTIVE |
 | DELETE | `/api/vehicles/{id}` | Admin | Delete vehicle |
 | POST | `/api/vehicle-requests` | User | Submit lifecycle request |
-| GET | `/api/vehicle-requests` | Admin | All requests |
-| GET | `/api/vehicle-requests/pending/count` | Admin | Pending count badge |
 | GET | `/api/vehicle-requests/user/{id}` | User | Own requests |
 | PUT | `/api/vehicle-requests/{id}/approve` | Admin | Approve request |
 | PUT | `/api/vehicle-requests/{id}/reject` | Admin | Reject request |
 | POST | `/api/profile-requests` | User | Submit profile change |
-| GET | `/api/profile-requests` | Admin | All profile requests |
 | GET | `/api/profile-requests/user/{id}` | User | Own profile requests |
-| GET | `/api/profile-requests/pending/count` | Admin | Pending count badge |
 | PUT | `/api/profile-requests/{id}/approve` | Admin | Approve |
 | PUT | `/api/profile-requests/{id}/reject` | Admin | Reject |
 | GET | `/api/highways` | Both | All highways |
@@ -94,16 +90,16 @@
 | GET | `/api/admin/bills/recent` | Admin | Recent 20 bills |
 | GET | `/api/admin/bills/duplicates` | Admin | Unpaid bills that repeat another bill |
 | POST | `/api/admin/bills/{id}/void` | Admin | Cancel a duplicate bill |
+| POST | `/api/admin/bills/{id}/remind` | Admin | Remind the user of an unpaid bill |
 | POST | `/api/admin/seed-wallets` | Admin | Seed wallets |
 | POST | `/api/admin/populate-usage` | Admin | Seed test data |
 | POST | `/api/admin/generate-bills` | Admin | Trigger monthly bills |
 | POST | `/api/admin/generate-bill/user/{id}` | Admin | Bill for one user |
 | POST | `/api/admin/generate-bill/vehicle/{id}` | Admin | Bill for one vehicle |
 | POST | `/api/admin/generate-all-vehicle-bills` | Admin | Bulk vehicle bills |
-| GET | `/api/admin/wallets/recharge-requests` | Admin | Pending recharges |
 | POST | `/api/admin/wallets/recharge-requests/{id}/{action}` | Admin | Approve/decline recharge |
 | POST | `/api/admin/wallets/user/{id}/topup` | Admin | Manual wallet top-up |
-| GET | `/api/admin/alerts` | Admin | Open GPS alerts, latest 200 |
+| GET | `/api/admin/requests` | Admin | Everything that waits for an admin |
 | POST | `/api/admin/alerts/{id}/review` | Admin | Close an alert |
 | POST | `/api/admin/alerts/review-all` | Admin | Close all open alerts |
 | POST | `/api/admin/users/{userId}/password-link` | Admin | One-time link for setting a password |
@@ -317,19 +313,12 @@ The buyer needs an account. After approval, seller and buyer both get a notifica
 
 ---
 
-### GET `/api/vehicle-requests/pending/count`
-```json
-Success (200): { "count": 3 }
-```
-
----
-
 ### PUT `/api/vehicle-requests/{id}/approve`
 ```json
 Request (optional): { "adminNotes": "Documents verified. Approved." }
 ```
 **Success (200):** Updated VehicleRequest with `status: "APPROVED"` and `reviewedAt` set.
-**Errors:** `400 "Approval failed: <error message>"`
+**Errors:** `400` — `{ "message": "This request was already approved." }`. Rejecting and profile requests answer the same way.
 
 ---
 
@@ -365,13 +354,6 @@ Send only what should change. Values are checked like those of a new user.
 }
 ```
 **Errors (400):** `{ "message": "That email is already registered to someone else." }`
-
----
-
-### GET `/api/profile-requests/pending/count`
-```json
-Success (200): { "count": 2 }
-```
 
 ---
 
@@ -577,7 +559,8 @@ Request: { "amount": 500.0 }
   "amount": 500.0, "status": "PENDING",
   "requestDate": "2026-04-01T10:00:00",
   "processedDate": null,
-  "upiReference": "UPI1714567890123"
+  "upiReference": "UPI1714567890123",
+  "adminNotes": null
 }]
 ```
 
@@ -656,7 +639,7 @@ Lists unpaid bills whose trips are already on another bill, and cancels one. Any
 ```json
 Success (200): { "count": 3 }
 ```
-> This is the endpoint polled every **30 seconds** by `Header.jsx` for the bell badge count.
+> This is the endpoint polled every **30 seconds** by `NotificationBell.jsx` for the bell badge count.
 
 ---
 
@@ -741,17 +724,42 @@ Success (200): { "success": true, "message": "18 bills created for last month.",
 
 ---
 
-### GET `/api/admin/wallets/recharge-requests`
-**Success (200):** Array of all PENDING WalletRechargeRequest objects.
+### GET `/api/admin/requests` — Everything That Waits for an Admin
+**Success (200):** recharges, then vehicle requests, profile requests, open alerts (latest 200) and failed payments, each newest first. Empty fields are left out.
+```json
+[{ "kind": "RECHARGE", "id": 4, "since": "2026-12-31T18:20:00", "userName": "John Doe",
+   "details": { "amount": 500.0, "upiReference": "UPI1714567890123", "balance": 1842.5 } }]
+```
+
+| `kind` | `id` belongs to | `details` |
+|---|---|---|
+| `RECHARGE` | recharge request | `amount`, `upiReference`, `balance` |
+| `VEHICLE` | vehicle request | `type`, `vehicleNumber`, `vehicleType`, `newNumber`, `newType`, `reason`; `vehicles` (how many the user has) for ADD; `newOwner` and `notBilled` for SELL |
+| `PROFILE` | profile request | the ProfileUpdateRequest |
+| `ALERT` | alert | `type`, `vehicleNumber`, `description`, `occurrences`, `firstSeen` |
+| `PAYMENT` | bill | `amount`, `month`, `dueDate`, `overdue`, `balance` |
+
+A bill is listed if it is overdue or the automatic payment failed. After a reminder it is left out for 7 days.
+
+---
+
+### POST `/api/admin/bills/{billId}/remind`
+Sends the user a notification with the amount, the due date and what is missing in the wallet.
+
+**Success (200):** `{ "success": true, "message": "The user was reminded." }`
+**Errors:** `404`, or `400` if the bill is paid or cancelled, has no trips, or a reminder was sent in the last 24 hours.
 
 ---
 
 ### POST `/api/admin/wallets/recharge-requests/{id}/{action}`
-`action` = `approve` or `decline`. The user gets a notification either way.
+`action` = `approve` or `decline`. The user gets a notification either way, with the note if there is one.
+```json
+Request (optional): { "adminNotes": "Payment found." }
+```
 
 **Success (200):**
 ```json
-{ "success": true, "message": "Request approved and wallet updated." }
+{ "success": true, "message": "Request approved and wallet updated.", "balance": 2342.5 }
 // or
 { "success": true, "message": "Request declined." }
 ```
