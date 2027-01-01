@@ -1,6 +1,7 @@
 package com.highway.tolling;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.highway.tolling.demo.DemoData;
 import com.highway.tolling.model.*;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -143,6 +144,12 @@ class AccessTest extends ApiTest {
         send(session, HttpMethod.POST, "/api/wallets/user/" + id + "/recharge-request", Map.of("amount", 50))
                 .andExpect(status().isOk());
         send(session, HttpMethod.PUT, "/api/notifications/user/" + id + "/read-all", null).andExpect(status().isOk());
+    }
+
+    @Test
+    void demoLoginsOnlyExistInDemoMode() throws Exception {
+        send(null, HttpMethod.GET, "/api/auth/demo", null).andExpect(status().isNoContent());
+        assertTrue(context.getBeansOfType(DemoData.class).isEmpty());
     }
 
     @Test

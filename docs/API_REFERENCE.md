@@ -31,6 +31,7 @@
 | POST | `/api/auth/login` | Public | Login |
 | POST | `/api/auth/logout` | Public | End the session |
 | GET | `/api/auth/me` | Public | Who is logged in |
+| GET | `/api/auth/demo` | Public | The logins of demo mode. `204` outside it |
 | POST | `/api/auth/register` | Public | Create an account |
 | POST | `/api/auth/forgot-password` | Public | Email a password link |
 | POST | `/api/auth/set-password` | Public | Use a password link |

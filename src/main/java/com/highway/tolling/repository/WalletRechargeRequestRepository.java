@@ -21,7 +21,7 @@ public interface WalletRechargeRequestRepository extends JpaRepository<WalletRec
     boolean existsByUser_UserId(Long userId);
 
     /** Sets the outcome only if the request is still PENDING. Returns 0 if it was already processed. */
-    @Modifying(clearAutomatically = true)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE WalletRechargeRequest r SET r.status = :status, r.processedDate = :processedDate " +
             "WHERE r.requestId = :id AND r.status = com.highway.tolling.model.RechargeStatus.PENDING")
     int processIfPending(@Param("id") Long id, @Param("status") RechargeStatus status,

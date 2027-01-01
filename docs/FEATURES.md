@@ -298,28 +298,11 @@ Every one of these flows through an admin approval queue before any data is actu
 
 ---
 
-## Feature 13: GitHub Pages Static Deployment
+## Feature 13: Demo Mode
 
-A separate build configuration exists for showcasing the frontend as a static site.
+Anyone can try SHUTS without a database: the Spring profile `demo` uses a file database in `demo-data/` and fills it once with highways, people, trips, bills and open requests (`demo/DemoData.java`, settings in `application-demo.properties`).
 
-**File:** `frontend/vite.config.github.js`
-```javascript
-export default defineConfig({
-  base: './',                       // Relative paths — required for GitHub Pages subdirectory
-  build: {
-    outDir: '../docs/main-app'      // Output to docs/ for GitHub Pages to serve
-  }
-})
-```
-
-**Build command:**
-```bash
-npm run build -- --config vite.config.github.js
-```
-
-**SPA routing fix:** A custom `docs/404.html` redirects all unknown paths back to `index.html` via a query string trick, allowing React Router to handle client-side navigation correctly on GitHub Pages.
-
-> This feature has no impact on the local development workflow — it only affects the static showcase build.
+Its logins are public, so the backend refuses to start in demo mode when it could be reached from outside or uses another database. `GET /api/auth/demo` gives the logins to the login page; outside demo mode it is empty.
 
 ---
 

@@ -1,385 +1,117 @@
-# 📋 Complete Setup Guide
-### Smart Highway Usage-Based Tolling System
+# Setup guide
 
-> **Back to:** [README.md](../README.md) | **Related:** [Manual Setup](MANUAL_SETUP.md) · [Troubleshooting](TROUBLESHOOTING.md)
+The quick way is in the [README](../README.md): the demo needs only Java and Node.js. This guide covers MySQL, the settings, and starting each part by hand.
 
----
+## Demo or MySQL
 
-## 📌 Before You Begin
+| | Demo | MySQL |
+|---|---|---|
+| For | Trying SHUTS, showing it to others | Keeping your own data |
+| Needs | Java 17+, Node.js 18+ | The same, and MySQL 8 |
+| Data | Sample highways, people, trips and bills | Empty, or the sample data below |
+| Logins | Known to everyone, see the README | Your own |
+| Stored in | The folder `demo-data` | The MySQL database `tolling_system` |
 
-| Requirement | Version | Check Command | Get It |
-|-------------|---------|--------------|--------|
-| Java (JDK) | 17 LTS | `java -version` | https://adoptium.net/ |
-| Node.js | 18+ | `node -v` | https://nodejs.org/ |
-| npm | 8+ | `npm -v` | Included with Node.js |
-| MySQL | 8.0+ | Check Services | https://dev.mysql.com/downloads/mysql/ |
-| Maven | 3.6+ | `mvn -v` | **Handled automatically** |
-| OS | Windows 10/11 | — | For `.bat` scripts |
-| RAM | 4 GB min | — | 8 GB recommended |
+The two never mix. You can switch at any time.
 
-> ℹ️ **Maven is handled automatically.** The project includes a Maven wrapper (`mvnw.cmd`) and a `fix-maven.bat` script — no manual Maven installation required.
+## MySQL on Windows
 
----
+1. Install MySQL 8, for example with `winget install Oracle.MySQL` or from [dev.mysql.com](https://dev.mysql.com/downloads/installer/). Remember the password you choose for `root`.
+2. Start `start-project.bat` and type `2`.
+3. Enter your MySQL login. The script starts MySQL if it is not running and asks again if the login is refused.
+4. At the end it shows the login of your admin. It is also saved in the file `.env`.
 
-## ⚡ Helper Scripts — What Each One Does
-
-### `start-project.bat` ⭐ — Primary Launcher
-
-What it does, in this order. It stops with one clear message if something is missing.
-
-1. **Settings:** creates `.env` on the first run (asks for the MySQL login), adds the simulator key if it is missing, and passes everything in `.env` to the backend.
-2. **Programs:** checks Java 17 or newer and Node.js, starts MySQL if it is not running (Windows may ask for permission), asks for the MySQL login again if the one in `.env` is refused, and checks that ports 8080 and 3000 are free.
-3. **Backend:** builds it with the Maven wrapper, or with an installed Maven if the wrapper cannot be downloaded.
-4. **Website:** installs its packages if they are missing or outdated.
-5. **Start:** opens the backend (blue window) and the website (yellow window), waits until each one answers, asks whether to start the simulator too (purple window), and opens the browser.
+From then on `start-project.bat` uses MySQL without asking.
 
 | Option | Effect |
 |---|---|
-| `/sim` | Starts the simulator without asking |
-| `/nosim` | Does not start it |
-| `/quiet` | No questions, no browser, no pause at the end |
+| `/demo` | Starts the demo, even if MySQL is set up |
+| `/mysql` | Uses MySQL |
+| `/sim`, `/nosim` | With or without the vehicle simulator |
+| `/quiet` | No questions, no browser, no pause: for scripts |
 
-### `iot-simulator\run-simulator.bat`: Vehicle Simulator
+## MySQL on macOS and Linux
 
-Starts only the simulator, waits until it answers and opens http://localhost:8082. It can be started before or after the backend. If it is already running, only the dashboard is opened. Press **Stop All** in the dashboard before closing its window.
+1. Install and start MySQL 8:
+   - macOS: `brew install mysql && brew services start mysql`
+   - Ubuntu, Debian: `sudo apt install mysql-server`. There, `root` works only with `sudo`, so create a user for SHUTS:
+     ```bash
+     sudo mysql -e "CREATE USER 'shuts'@'localhost' IDENTIFIED BY 'choose-a-password'; GRANT ALL ON tolling_system.* TO 'shuts'@'localhost';"
+     ```
+2. Copy the settings with `cp .env.example .env`, then fill in `DB_USERNAME`, `DB_PASSWORD` and an `ADMIN_PASSWORD` of at least 8 characters.
+3. Run `sh start-project.sh`. Because there is a `.env` file, it uses MySQL. `--demo` starts the demo instead, and `--nosim` leaves out the simulator.
 
----
+## Sample data for MySQL
 
-### `fix-maven.bat` 🛠️ — Maven Installer & Fixer
-
-Clears the local `.m2` cache for problematic artifacts and retries the download. Downloads a portable Maven binary to `C:\maven-portable\` if Maven isn't installed at all. Specifically designed to work around common student network environments with proxy/firewall restrictions.
-
-**When to use:** If `mvn` is not found or `mvnw.cmd` fails with dependency download errors.
-
----
-
-### `install-nodejs.bat` 🚀 — Node.js Installer
-
-Silently downloads the latest LTS Node.js and configures your system PATH. After running, `node` and `npm` work immediately in new terminal windows.
-
-**When to use:** If `node -v` or `npm -v` return "command not found."
-
----
-
-### `install-maven-offline.bat` 🔌 — Offline Maven Installer
-
-Installs Maven from a bundled archive without requiring an internet connection.
-
-**When to use:** If you are on a slow or completely offline network and `fix-maven.bat` fails.
-
----
-
-## 🗝️ Credential Configuration
-
-### Option A — Automatic (Recommended)
-
-Run `start-project.bat`. On first run with no `.env` file:
-```
-[1/5] Settings
-      First start: your MySQL login is saved in the file .env on this computer.
-
-      MySQL username (Enter for root): root
-      MySQL password: ___________
-```
-Credentials are saved and reused on every future launch.
-
-### Option B — Manual
+`database/sample-data.sql` holds 25 highways, 19 users, 30 vehicles and their trips and bills. It **replaces** the tables in `tolling_system`, so only import it into a new or unneeded database. Stop SHUTS first.
 
 ```bash
-copy .env.example .env
-# Open .env in any text editor and fill in your values
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS tolling_system"
+mysql -u root -p tolling_system -e "source database/sample-data.sql"
 ```
 
-Your `.env` file:
-```env
-# Database Configuration
-DB_USERNAME=root
-DB_PASSWORD=your_mysql_password_here
+On Windows `mysql` is usually in `C:\Program Files\MySQL\MySQL Server 8.0\bin`. The next start of SHUTS brings the data up to date.
 
-# Email Configuration (Optional)
-EMAIL_USERNAME=your-email@gmail.com
-EMAIL_PASSWORD=your-app-password
-EMAIL_FROM=noreply@highwaytolling.com
-EMAIL_ENABLED=false
+The sample users have no passwords. Log in as your admin, open Users, and use **Password link** to let one of them set a password.
 
-# Admin account. Leave the password empty to have one created and printed on the first start.
-ADMIN_EMAIL=admin@highway.com
-ADMIN_PASSWORD=
+## First steps with an empty database
 
-# Shared by the backend and the IoT simulator. start-project.bat adds one if missing.
-IOT_API_KEY=
-```
+1. Log in as the admin and add a highway under Highways. SHUTS finds the real road between its two ends.
+2. Create an account on the website and ask for a vehicle under Vehicles.
+3. As the admin, approve the vehicle. The simulator takes it over within a minute.
+4. Ask for a wallet recharge as the user and approve it as the admin. Bills are created on the 1st for the month before.
 
-> ⚠️ **Rules:**
-> - No quotes around values: `DB_PASSWORD=mypass` ✅ — `DB_PASSWORD="mypass"` ❌
-> - No spaces around `=`: `DB_PASSWORD=mypass` ✅ — `DB_PASSWORD = mypass` ❌
-> - Never commit `.env` — it is in `.gitignore`
+## Starting each part by hand
 
-### Admin Account
+Three terminals, from the main folder. On Windows use `.\mvnw.cmd` and `..\mvnw.cmd`.
 
-There is no default admin password. Either set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 8 characters) in `.env`, or leave the password empty: the first start then creates `admin@highway.com` with a random password and prints it once in the backend window.
-
-### Existing Users
-
-Phone numbers no longer work as passwords. Each user needs to set one: with **Forgot password?** on the login page if email is set up, or with a link an admin creates under **Users → Password link**.
-
----
-
-## 📄 Full Configuration File Contents
-
-### `application.properties` (Main Backend)
-
-```properties
-# Application Configuration
-spring.application.name=Smart Highway Tolling System
-server.port=8080
-
-# MySQL Database Configuration
-spring.datasource.url=jdbc:mysql://localhost:3306/tolling_system?createDatabaseIfNotExist=true
-spring.datasource.username=${DB_USERNAME:root}
-spring.datasource.password=${DB_PASSWORD:}
-spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
-
-# JPA/Hibernate Configuration
-# update = auto-creates and updates schema from entity classes
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect
-spring.jpa.properties.hibernate.format_sql=true
-
-# Logging
-logging.level.com.highway.tolling=DEBUG
-logging.level.org.springframework.web=INFO
-logging.level.org.hibernate.SQL=DEBUG
-
-# Email Configuration (SMTP/Gmail)
-spring.mail.host=smtp.gmail.com
-spring.mail.port=587
-spring.mail.username=${EMAIL_USERNAME:your-email@example.com}
-spring.mail.password=${EMAIL_PASSWORD:your-app-password}
-spring.mail.properties.mail.smtp.auth=true
-spring.mail.properties.mail.smtp.starttls.enable=true
-spring.mail.properties.mail.smtp.starttls.required=true
-spring.mail.properties.mail.smtp.connectiontimeout=5000
-spring.mail.properties.mail.smtp.timeout=5000
-spring.mail.properties.mail.smtp.writetimeout=5000
-
-# Email sender
-app.email.from=${EMAIL_FROM:noreply@highwaytolling.com}
-app.email.enabled=${EMAIL_ENABLED:true}
-
-# Admin account
-admin.email=${ADMIN_EMAIL:}
-admin.password=${ADMIN_PASSWORD:}
-
-# Shared with the IoT simulator
-iot.api-key=${IOT_API_KEY:}
-```
-
-> **Notes:**
-> - `spring.jpa.show-sql=true` is currently ON — all SQL queries print to the backend terminal. Useful for debugging. Remove or set to `false` before submission for cleaner logs.
-> - `${DB_USERNAME:root}` means: use `DB_USERNAME` env var, fall back to `root` if not set.
-> - Email is disabled by default in `.env.example` (`EMAIL_ENABLED=false`). Set to `true` and provide Gmail credentials to enable bill notification emails.
-
----
-
-### `vite.config.js` (React Frontend)
-
-```javascript
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 3000,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
-      }
-    }
-  }
-})
-```
-
-> **The proxy is critical.** Without it, every `/api/*` call from the frontend would be blocked by the browser's CORS policy because it originates from Port 3000 but targets Port 8080. The Vite proxy forwards these requests server-side, bypassing CORS entirely during development.
-
----
-
-### `.env.example` (Template)
-
-```env
-# Database Configuration
-# INSTRUCTIONS: Copy this file to .env and update with your actual credentials
-DB_USERNAME=root
-DB_PASSWORD=your_password_here
-
-# Email Configuration (Optional - for future use)
-EMAIL_USERNAME=your-email@gmail.com
-EMAIL_PASSWORD=your-app-password
-EMAIL_FROM=noreply@highwaytolling.com
-EMAIL_ENABLED=false
-
-# Admin account. Leave the password empty to have one created and printed on the first start.
-ADMIN_EMAIL=admin@highway.com
-ADMIN_PASSWORD=
-
-# Shared by the backend and the IoT simulator. start-project.bat adds one if missing.
-IOT_API_KEY=
-```
-
----
-
-### `pom.xml` — Maven Dependencies
-
-```xml
-<dependencies>
-    <!-- Spring Boot Web — REST API, Tomcat server -->
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-web</artifactId>
-    </dependency>
-
-    <!-- Spring Data JPA — database ORM -->
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-data-jpa</artifactId>
-    </dependency>
-
-    <!-- MySQL JDBC Driver -->
-    <dependency>
-        <groupId>com.mysql</groupId>
-        <artifactId>mysql-connector-j</artifactId>
-        <scope>runtime</scope>
-    </dependency>
-
-    <!-- Lombok — reduces boilerplate (optional) -->
-    <dependency>
-        <groupId>org.projectlombok</groupId>
-        <artifactId>lombok</artifactId>
-        <optional>true</optional>
-    </dependency>
-
-    <!-- DevTools — hot reload during development -->
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-devtools</artifactId>
-        <scope>runtime</scope>
-        <optional>true</optional>
-    </dependency>
-
-    <!-- Spring Mail — email notifications -->
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-mail</artifactId>
-    </dependency>
-
-    <!-- Validation — @Valid @NotNull etc. on DTOs -->
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-validation</artifactId>
-    </dependency>
-
-    <!-- Test framework -->
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-test</artifactId>
-        <scope>test</scope>
-    </dependency>
-</dependencies>
-```
-
----
-
-## 🚀 Step-by-Step Launch
-
-### Step 1 — Get the Project
 ```bash
-git clone https://github.com/AlbertCySe/SHUTS.git
-# OR extract the ZIP. Then open the project folder.
-```
+# 1. Backend, with the demo
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
+# or with MySQL and the settings in .env
+./mvnw spring-boot:run
 
-### Step 2 — Install Prerequisites (First Time Only)
-```bash
-install-nodejs.bat    # If node/npm not found
-fix-maven.bat         # If mvn not found
-```
+# 2. Website
+cd frontend
+npm ci
+npm run dev
 
-### Step 3 — Set Credentials (First Time Only)
-```bash
-start-project.bat     # Will prompt for MySQL password on first run
-```
-
-### Step 4 — Launch
-```bash
-start-project.bat     # Starts everything and opens browser
-```
-
-**Expected terminal output:**
-```
-[1/5] Settings
-      OK
-[2/5] Java, Node.js and MySQL
-      OK
-[3/5] Building the backend (the first time takes a few minutes)
-      OK
-[4/5] Website packages
-      OK
-[5/5] Starting
-      Backend   http://localhost:8080   blue window
-      Website   http://localhost:3000   yellow window
-
-      Start the vehicle simulator too? Y or N (N after 20 seconds):
-```
-
-### Step 5 — (Optional) Launch the IoT Simulator Later
-```bash
+# 3. Simulator, from its own folder
 cd iot-simulator
-run-simulator.bat
-# Opens telemetry dashboard at http://localhost:8082
+../mvnw spring-boot:run -Dspring-boot.run.profiles=demo   # leave out the profile for MySQL
 ```
 
-### Step 6 — First Use
-1. Visit http://localhost:3000
-2. Create a User account (Register page)
-3. Submit a Vehicle ADD Request (Vehicles page)
-4. Switch to Admin view → approve the request
-5. Recharge the wallet (it starts at ₹0) and approve the recharge as admin
-6. GPS simulation begins — watch this month's toll grow on the dashboard
+In PowerShell, put quotes around the profile: `"-Dspring-boot.run.profiles=demo"`. Maven does not have to be installed, `mvnw` downloads it.
 
----
+## Settings
 
-## ✅ Post-Launch Verification
+They belong in `.env`, which is never committed. Environment variables with the same name win over it. Write values without quotes and without spaces around `=`.
 
-| Check | How | Expected |
-|-------|-----|---------|
-| Backend running | `curl http://localhost:8080/api/users` | `Please log in.` (401) |
-| Frontend running | Visit http://localhost:3000 | Login page loads |
-| Database connected | Backend terminal | No `Connection refused` errors |
-| Simulator running | Visit http://localhost:8082 | Telemetry dashboard loads |
-| GPS flowing | Check `location_tracking` table | New rows every few seconds |
-| Toll adding up | This month's toll in User Dashboard | Increasing while on highway |
+| Name | Meaning | Without it |
+|---|---|---|
+| `DB_USERNAME`, `DB_PASSWORD` | MySQL login | `root`, no password |
+| `DB_URL` | Address of another database | MySQL on this computer, port 3306 |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Login of the admin, set again on every start | `admin@highway.com` with a random password, shown once by the backend |
+| `IOT_API_KEY` | Key the simulator needs to send GPS data | GPS data is refused. The start scripts create one |
+| `EMAIL_ENABLED` | `true` sends bills and password links | No emails |
+| `EMAIL_USERNAME`, `EMAIL_PASSWORD`, `EMAIL_FROM` | Gmail address and app password | |
+| `ROUTING_URL` | Route server that finds the road of a new highway. Empty turns it off | `https://router.project-osrm.org` |
+| `SERVER_ADDRESS` | Who can reach the backend. Read [SECURITY.md](../SECURITY.md) before changing it | Only this computer |
+| `COOKIE_SECURE` | `true` when the site runs on HTTPS | `false` |
+| `FRONTEND_URL` | Where password links point | `http://localhost:3000` |
 
----
+On macOS and Linux, double a backslash in a value: `\\`.
 
-## 🔄 Restarting & Stopping
+**Forgot the admin password?** Write a new one after `ADMIN_PASSWORD=` in `.env` and start again.
 
-**Restart:** Close the blue and yellow windows → run `start-project.bat` again. It refuses to start a second copy.
-**Stop:** Close the blue (backend) and yellow (frontend) terminal windows.
-**Data:** All data persists in MySQL between restarts. H2 simulator data persists in `iot_simulator_db.mv.db`.
+**Users from before December 2026** logged in with their phone number. That no longer works: each of them sets a password through **Forgot password?** or a link from the admin.
 
----
+## Is it running?
 
-## ❓ Something Not Working?
+| Address | Expected |
+|---|---|
+| http://localhost:3000 | The login page |
+| http://localhost:8080/api/users | `Please log in.` |
+| http://localhost:8082 | The simulator with a list of vehicles |
 
-| Problem | Fix |
-|---------|-----|
-| Script error | See [Troubleshooting](TROUBLESHOOTING.md) |
-| Non-Windows machine | See [Manual Setup](MANUAL_SETUP.md) |
-| Want manual control | See [Manual Setup](MANUAL_SETUP.md) |
-
----
-
-*Setup Guide — Smart Highway Tolling System*
-*Maintained by Albert J — [albertcyse@gmail.com](mailto:albertcyse@gmail.com)*
+If not, see [Troubleshooting](TROUBLESHOOTING.md).

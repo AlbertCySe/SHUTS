@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Component;
  * Otherwise the first start creates one with a random password and prints it once.
  */
 @Component
+@Profile("!demo") // the demo brings its own admin
 public class AdminAccountInitializer implements ApplicationRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(AdminAccountInitializer.class);

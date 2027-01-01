@@ -34,8 +34,8 @@ public class SimulatorPersistenceService {
     private final Path file;
     private final ObjectMapper json;
 
-    public SimulatorPersistenceService(@Value("${simulator.state-file}") Path file, ObjectMapper json) {
-        this.file = file;
+    public SimulatorPersistenceService(@Value("${simulator.state-file}") String file, ObjectMapper json) {
+        this.file = Path.of(file); // Spring itself refuses a path that starts with ../
         this.json = json;
     }
 

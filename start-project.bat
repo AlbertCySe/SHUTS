@@ -1,19 +1,24 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Builds and starts SHUTS: backend (8080), website (3000) and, if wanted, the simulator (8082).
-rem   start-project.bat          asks whether to start the simulator
-rem   start-project.bat /sim     starts it without asking
-rem   start-project.bat /nosim   does not start it
-rem   /quiet                     no questions, no browser, no pause at the end
+rem Builds and starts SHUTS: backend (8080), website (3000) and the vehicle simulator (8082).
+rem   /demo     sample data and ready-made logins, no database needed
+rem   /mysql    your own MySQL database
+rem             Without either: MySQL if it was set up before, otherwise it asks
+rem   /sim      starts the simulator without asking (the demo always does)
+rem   /nosim    does not start the simulator
+rem   /quiet    no questions, no browser, no pause at the end
 
 cd /d "%~dp0"
 title SHUTS launcher
 color 0A
 
+set "MODE="
 set "SIM=ask"
 set "QUIET="
 :args
 if "%~1"=="" goto args_done
+if /i "%~1"=="/demo" set "MODE=demo"
+if /i "%~1"=="/mysql" set "MODE=mysql"
 if /i "%~1"=="/sim" set "SIM=yes"
 if /i "%~1"=="/nosim" set "SIM=no"
 if /i "%~1"=="/quiet" set "QUIET=1"
@@ -26,8 +31,31 @@ echo   SMART HIGHWAY USAGE-BASED TOLLING SYSTEM
 echo   SRM Institute of Science and Technology, Trichy - Albert J, MCA
 echo.
 
+if defined MODE goto mode_chosen
+set "MODE=mysql"
+if exist ".env" goto mode_chosen
+set "MODE=demo"
+if defined QUIET goto mode_chosen
+echo   1  Demo: sample data and ready-made logins. Needs no database.
+echo   2  Your own MySQL database
+echo.
+choice /c 12 /n /m "  Type 1 or 2: "
+if errorlevel 2 set "MODE=mysql"
+echo.
+:mode_chosen
+
 rem ---------------------------------------------------------------- 1. Settings
 echo [1/5] Settings
+if "%MODE%"=="mysql" goto mysql_settings
+rem The demo has its own settings in application-demo.properties. Nothing from outside may change them.
+set "SPRING_PROFILES_ACTIVE=demo"
+set "IOT_API_KEY="
+if "%SIM%"=="ask" set "SIM=yes"
+echo       Demo mode
+goto programs
+
+:mysql_settings
+set "SPRING_PROFILES_ACTIVE="
 if exist ".env" goto have_env
 echo       First start: your MySQL login is saved in the file .env on this computer.
 echo.
@@ -46,7 +74,12 @@ setlocal EnableDelayedExpansion
 >>".env" echo EMAIL_PASSWORD=your-app-password
 >>".env" echo EMAIL_FROM=noreply@highwaytolling.com
 >>".env" echo EMAIL_ENABLED=false
+>>".env" echo.
+>>".env" echo # Login of the admin. A change here works from the next start.
+>>".env" echo ADMIN_EMAIL=admin@highway.com
+for /f %%p in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N').Substring(0, 12)"') do >>".env" echo ADMIN_PASSWORD=%%p
 endlocal
+set "NEW_ENV=1"
 echo.
 :have_env
 
@@ -59,19 +92,24 @@ echo       Simulator key added to .env
 :have_key
 
 for /f "usebackq eol=# tokens=1* delims==" %%a in (".env") do set "%%a=%%b"
-echo       OK
+echo       MySQL. To see the demo instead: start-project.bat /demo
 
 rem ---------------------------------------------------------------- 2. Programs
-echo [2/5] Java, Node.js and MySQL
+:programs
+echo [2/5] Java and Node.js
 set "JAVA_VERSION="
 for /f "tokens=3" %%v in ('java -version 2^>^&1 ^| findstr /i /c:" version "') do set "JAVA_VERSION=%%~v"
 if not defined JAVA_VERSION (
-    set "PROBLEM=Java was not found. Install Java 17 or newer from https://adoptium.net/"
+    set "PROBLEM=Java was not found."
+    set "INSTALL=EclipseAdoptium.Temurin.17.JDK"
+    set "SITE=https://adoptium.net/"
     goto failed
 )
 for /f "tokens=1 delims=.-+" %%v in ("%JAVA_VERSION%") do set "JAVA_MAJOR=%%v"
 if %JAVA_MAJOR% LSS 17 (
-    set "PROBLEM=Java %JAVA_VERSION% is too old. Install Java 17 or newer from https://adoptium.net/"
+    set "PROBLEM=Java %JAVA_VERSION% is too old. SHUTS needs Java 17 or newer."
+    set "INSTALL=EclipseAdoptium.Temurin.17.JDK"
+    set "SITE=https://adoptium.net/"
     goto failed
 )
 
@@ -79,11 +117,22 @@ where node >nul 2>&1
 if errorlevel 1 if exist "%ProgramFiles%\nodejs\node.exe" set "PATH=%PATH%;%ProgramFiles%\nodejs"
 where node >nul 2>&1
 if errorlevel 1 (
-    set "PROBLEM=Node.js was not found. Run install-nodejs.bat as administrator, or install it from https://nodejs.org/"
+    set "PROBLEM=Node.js was not found."
+    set "INSTALL=OpenJS.NodeJS.LTS"
+    set "SITE=https://nodejs.org/"
+    goto failed
+)
+set "NODE_MAJOR=0"
+for /f "tokens=1 delims=v." %%v in ('node -v') do set "NODE_MAJOR=%%v"
+if %NODE_MAJOR% LSS 18 (
+    set "PROBLEM=Node.js %NODE_MAJOR% is too old. SHUTS needs Node.js 18 or newer."
+    set "INSTALL=OpenJS.NodeJS.LTS"
+    set "SITE=https://nodejs.org/"
     goto failed
 )
 
 rem Another database address can be set in .env as DB_URL
+if "%MODE%"=="demo" goto database_ok
 if defined DB_URL goto database_ok
 call :port_used 3306
 if not errorlevel 1 goto mysql_ok
@@ -152,10 +201,7 @@ set "LOG=%TEMP%\shuts-build.log"
 call "%~dp0mvnw.cmd" -q clean package -DskipTests >"%LOG%" 2>&1
 if not errorlevel 1 goto built
 findstr /c:"COMPILATION ERROR" "%LOG%" >nul && goto build_failed
-if not exist "C:\maven-portable\apache-maven-3.9.6\bin\mvn.cmd" goto system_maven
-call "C:\maven-portable\apache-maven-3.9.6\bin\mvn.cmd" -q clean package -DskipTests >"%LOG%" 2>&1
-if not errorlevel 1 goto built
-:system_maven
+rem The wrapper downloads Maven on first use. If that is blocked, an installed Maven may work.
 where mvn >nul 2>&1
 if errorlevel 1 goto build_failed
 call mvn -q clean package -DskipTests >"%LOG%" 2>&1
@@ -165,7 +211,7 @@ echo.
 powershell -NoProfile -Command "Get-Content -LiteralPath $env:LOG -Tail 15"
 echo.
 echo   Whole log: %LOG%
-echo   If Maven could not be downloaded, run fix-maven.bat, or without internet install-maven-offline.bat
+echo   The first build needs the internet, to download Maven and the libraries.
 set "PROBLEM=The backend could not be built. See the messages above."
 goto failed
 :built
@@ -197,7 +243,7 @@ del "target\backend-stopped.txt" >nul 2>&1
 start "SHUTS backend - port 8080" cmd /k "color 0B & java -jar target\tolling-system-1.0.0.jar & echo stopped>target\backend-stopped.txt & echo. & echo The backend has stopped. The reason is above."
 call :wait_for http://localhost:8080/api/auth/me 90 "target\backend-stopped.txt"
 if errorlevel 2 (
-    set "PROBLEM=The backend stopped. Its blue window shows why. Often the MySQL password in .env is wrong."
+    set "PROBLEM=The backend stopped. Its blue window shows why."
     goto failed
 )
 if errorlevel 1 (
@@ -227,8 +273,19 @@ if errorlevel 1 echo       The simulator did not start. The rest of SHUTS runs w
 :ready
 if not defined QUIET start "" http://localhost:3000
 echo.
-echo   SHUTS is running. To stop it, close the blue and yellow windows.
-if not defined ADMIN_PASSWORD echo   First start? The admin password is shown once in the blue window. Search it for "admin".
+echo   SHUTS is running at http://localhost:3000   To stop it, close the coloured windows.
+echo.
+if "%MODE%"=="demo" goto demo_logins
+if defined NEW_ENV echo   Admin login:  %ADMIN_EMAIL%   %ADMIN_PASSWORD%
+if defined NEW_ENV echo   It is saved in .env. Users create their own account on the website.
+if not defined NEW_ENV if defined ADMIN_PASSWORD echo   The admin login is in .env (ADMIN_EMAIL and ADMIN_PASSWORD).
+if not defined ADMIN_PASSWORD echo   No admin password yet? Write one after ADMIN_PASSWORD= in .env (8 characters or more) and start again.
+goto end
+:demo_logins
+echo   User login:   user@shuts.demo    user1234
+echo   Admin login:  admin@shuts.demo   admin1234
+echo   To start over with fresh sample data, stop SHUTS and delete the folder demo-data.
+:end
 echo.
 if not defined QUIET pause
 exit /b 0
@@ -236,6 +293,8 @@ exit /b 0
 :failed
 echo.
 echo   PROBLEM: %PROBLEM%
+if defined INSTALL echo   Install it with:  winget install %INSTALL%
+if defined INSTALL echo   or from %SITE%  Then open this again in a new window.
 echo.
 if not defined QUIET pause
 exit /b 1

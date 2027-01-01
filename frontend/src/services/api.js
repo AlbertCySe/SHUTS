@@ -4,15 +4,12 @@ export const SESSION_KEY = 'sht_user_session';
 
 /**
  * API Service for communicating with Spring Boot backend
- * Base URL: http://localhost:8080
+ * The website's own server passes /api on to the backend (see vite.config.js)
  */
 
 // Create Axios instance with base configuration
 const api = axios.create({
-    // Same host name as the page, because the login cookie belongs to that host
-    baseURL: `http://${window.location.hostname}:8080/api`,
-    withCredentials: true,
-    withXSRFToken: true,
+    baseURL: '/api',
     headers: {
         'Content-Type': 'application/json',
     },

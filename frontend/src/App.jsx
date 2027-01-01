@@ -1,9 +1,9 @@
 import { useState, lazy, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { BrowserRouter as Router, Routes, Route, Link, Navigate, Outlet } from 'react-router-dom'
+import GuestLayout from './layout/GuestLayout'
 import OldLayout from './layout/OldLayout'
 import UserLayout from './layout/UserLayout'
-import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import SetPassword from './pages/SetPassword'
@@ -72,16 +72,16 @@ function App() {
     return (
         <Router>
             <Routes>
-                <Route element={userRole === 'user' ? <UserLayout onLogout={handleLogout} />
-                    : <OldLayout userRole={userRole} pendingRequestCount={pendingRequestCount} onRequestsClick={fetchPendingCount} onLogout={handleLogout} />}>
-                    <Route path="/" element={<Start userRole={userRole} />} />
+                <Route element={userRole === 'admin' ? <OldLayout pendingRequestCount={pendingRequestCount} onRequestsClick={fetchPendingCount} onLogout={handleLogout} />
+                    : userRole === 'user' ? <UserLayout onLogout={handleLogout} /> : <GuestLayout />}>
+                    <Route path="/" element={<Start userRole={userRole} setUserRole={setUserRole} />} />
+                    <Route path="/login/:as?" element={userRole ? <Navigate to="/" replace /> : <Login setUserRole={setUserRole} />} />
+                    <Route path="/register" element={<Register />} />
+                    <Route path="/set-password" element={<SetPassword />} />
                     <Route path="/user-dashboard" element={<Navigate to="/" replace />} />
 
                     {/* Pages that still have the old look */}
-                    <Route element={userRole === 'user' ? <div className="container old-page"><Outlet /></div> : <Outlet />}>
-                        <Route path="/login" element={userRole ? <Navigate to="/" replace /> : <Login setUserRole={setUserRole} />} />
-                        <Route path="/register" element={<Register />} />
-                        <Route path="/set-password" element={<SetPassword />} />
+                    <Route element={userRole === 'admin' ? <Outlet /> : <div className="container old-page"><Outlet /></div>}>
                         <Route path="/users" element={<ProtectedRoute userRole={userRole} allowedRoles={['user', 'admin']}><Users /></ProtectedRoute>} />
                         <Route path="/vehicles" element={<ProtectedRoute userRole={userRole} allowedRoles={['user', 'admin']}><Vehicles /></ProtectedRoute>} />
                         <Route path="/admin/reports" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminReports /></ProtectedRoute>} />
@@ -104,9 +104,9 @@ function App() {
 }
 
 /** The first page depends on who is logged in */
-function Start({ userRole }) {
+function Start({ userRole, setUserRole }) {
     if (userRole === 'admin') return <Navigate to="/admin" replace />;
-    return userRole === 'user' ? <UserHome /> : <Home />;
+    return userRole === 'user' ? <UserHome /> : <Login setUserRole={setUserRole} />;
 }
 
 function NotFound() {
@@ -120,7 +120,7 @@ function NotFound() {
 
 function ProtectedRoute({ userRole, allowedRoles, children }) {
     if (!userRole) {
-        return <Navigate to="/login" replace />;
+        return <Navigate to={allowedRoles.includes('user') ? '/login' : '/login/admin'} replace />;
     }
     if (allowedRoles && !allowedRoles.includes(userRole)) {
         return <Navigate to="/" replace />;

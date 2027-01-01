@@ -1,7 +1,7 @@
 # 🐛 Troubleshooting Guide
 ### Smart Highway Usage-Based Tolling System
 
-> **Back to:** [README.md](../README.md) | **Related:** [Setup Guide](SETUP_GUIDE.md) · [Manual Setup](MANUAL_SETUP.md)
+> **Back to:** [README.md](../README.md) | **Related:** [Setup Guide](SETUP_GUIDE.md)
 
 ---
 
@@ -13,6 +13,7 @@ Find your symptom in the Quick Reference table, then jump to the detailed sectio
 
 | Symptom / Error | Section |
 |----------------|---------|
+| The login is unknown | [Logins](#which-login-do-i-use) |
 | `mvn: command not found` | [#1](#issue-1-maven-not-found) |
 | `npm` / `node` not found | [#2](#issue-2-nodejs-not-found) |
 | MySQL connection refused / Access denied | [#3](#issue-3-mysql-connection-failed) |
@@ -36,57 +37,24 @@ Find your symptom in the Quick Reference table, then jump to the detailed sectio
 
 ---
 
+## Which Login Do I Use?
+
+- **Demo:** `user@shuts.demo` / `user1234` and `admin@shuts.demo` / `admin1234`. The login page shows them too. If they are refused, someone changed them: stop SHUTS and delete the folder `demo-data`.
+- **MySQL:** the admin login is in `.env` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`). To change a forgotten password, write a new one there and start again. Users create their own account.
+
+The login page shows no demo logins? Then SHUTS runs with MySQL. Use `start-project.bat /demo` or `sh start-project.sh --demo`.
+
+---
+
 ## Issue 1: Maven Not Found
 
-**Symptom:**
-```
-'mvn' is not recognized as an internal or external command
-bash: mvn: command not found
-```
-
-**Fix A — Automated (Windows):**
-```bash
-fix-maven.bat
-```
-Downloads, installs Maven, and adds it to your current session PATH.
-
-**Fix B — Manual:**
-```bash
-# 1. Download: https://maven.apache.org/download.cgi
-#    Choose: Binary zip archive (e.g. apache-maven-3.9.x-bin.zip)
-# 2. Extract to: C:\Program Files\Apache\maven\
-# 3. Add C:\...\maven\bin to System PATH → restart terminal
-mvn -v   # Verify
-```
-
-**Fix C — Use Maven Wrapper (no install needed):**
-```bash
-# Windows:
-mvnw.cmd spring-boot:run
-
-# macOS / Linux:
-./mvnw spring-boot:run
-```
+Maven does not have to be installed. Use the wrapper in the main folder, which downloads it: `.\mvnw.cmd` on Windows, `./mvnw` on macOS and Linux. The first time needs the internet.
 
 ---
 
 ## Issue 2: Node.js Not Found
 
-**Symptom:**
-```
-'node' is not recognized as an internal or external command
-'npm' is not recognized as an internal or external command
-```
-
-**Fix:**
-```bash
-# Windows automated:
-install-nodejs.bat
-
-# Manual: https://nodejs.org/ → LTS → install → restart terminal
-node -v    # v18.x.x or higher
-npm -v
-```
+Install it with `winget install OpenJS.NodeJS.LTS` on Windows, or from https://nodejs.org/. Then open a **new** terminal window, because open ones do not see it. `node -v` must show 18 or higher.
 
 ---
 
@@ -192,35 +160,17 @@ npm install
 **Fix C — Node.js version too old:**
 ```bash
 node -v   # Must be 18.x.x or higher
-# If lower: run install-nodejs.bat or download from nodejs.org
+# If lower: winget install OpenJS.NodeJS.LTS, or download from nodejs.org
 ```
 
 ---
 
 ## Issue 7: CORS Errors
 
-**Symptom (browser console):**
-```
-Access to XMLHttpRequest at 'http://localhost:8080/api/...' from origin
-'http://localhost:3000' has been blocked by CORS policy
-```
+The website passes `/api` on to the backend, so the browser should never call port 8080 itself.
 
-**Fix A — Backend not running:**
-Most common cause. The frontend can't reach the backend.
-```bash
-curl http://localhost:8080/api/users
-# "Please log in." means it is running. If this fails — start the backend first
-```
-
-**Fix B — Wrong proxy config in vite.config.js:**
-```javascript
-// Verify this is present:
-proxy: {
-  '/api': { target: 'http://localhost:8080', changeOrigin: true }
-}
-```
-
-**Root cause (already fixed in code):** `CorsConfig.java` explicitly permits `*` origins and all HTTP methods on `/api/**`. If you ever see CORS errors, the backend is most likely not running.
+- **The pages say the server does not answer:** the backend is not running. http://localhost:8080/api/users must answer `Please log in.`
+- **"blocked by CORS policy" or a 403 on every change:** the website is not open at `http://localhost:3000`. The backend accepts changes only from there (`CorsConfig.java`).
 
 ---
 
@@ -392,17 +342,9 @@ cd frontend && npm install && npm run dev
 
 ## Issue 17: SPA Routing 404s on Deployment
 
-**Symptom:** Direct links (e.g. `/admin` or `/dashboard`) return a 404 when deployed to GitHub Pages or a static server.
+**Symptom:** Links such as `/admin` return a 404 when the built website is on a static web server.
 
-**Root cause:** GitHub Pages treats URL paths as actual directory paths. If no `.html` file exists at `/admin/`, it returns a 404.
-
-**Fix (already implemented):** A custom `docs/404.html` file exists in the repository containing a JavaScript redirect. It reads the URL path, converts it to a query string, bounces back to `index.html`, and lets React Router re-parse the route client-side.
-
-**For the GitHub Pages build:** Run:
-```bash
-npm run build -- --config vite.config.github.js
-```
-This uses `vite.config.github.js` which sets `base: './'` for relative asset paths and outputs to `docs/main-app/`.
+**Fix:** Let the web server answer every unknown path with `index.html`, and pass `/api` on to the backend. GitHub Pages cannot do that, and has no backend.
 
 ---
 
@@ -443,15 +385,11 @@ curl http://localhost:8082/api/simulation/status  # Simulator
 mysql -u root -p -e "SHOW DATABASES;"         # MySQL
 ```
 
-### Enable Full SQL Logging (Temporary)
+### Show Every SQL Statement (Temporary)
 
-Add to `application.properties` while debugging, remove before submission:
-```properties
-spring.jpa.show-sql=true
-spring.jpa.properties.hibernate.format_sql=true
-logging.level.org.hibernate.SQL=DEBUG
-```
-> Note: `spring.jpa.show-sql=true` is already set in the current `application.properties`. Set `logging.level.org.hibernate.SQL=DEBUG` for even more detail.
+Set the variable `LOGGING_LEVEL_ORG_HIBERNATE_SQL=DEBUG` before starting the backend, for example in PowerShell with `$env:LOGGING_LEVEL_ORG_HIBERNATE_SQL = "DEBUG"`.
+
+---
 
 ### Useful Diagnostic SQL Queries
 

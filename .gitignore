@@ -35,9 +35,8 @@ frontend/build/
 frontend/.vite/
 frontend/*.local
 
-# ── Frontend — IoT Simulator ─────────────────────────────
-iot-simulator/frontend/node_modules/
-iot-simulator/frontend/dist/
+# ── Demo mode: its database, created on the first start ──
+demo-data/
 
 # ── IoT Simulator Runtime Data ───────────────────────────
 # Database files and backups are explicitly allowed to be tracked

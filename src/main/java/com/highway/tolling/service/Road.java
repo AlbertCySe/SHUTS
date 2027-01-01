@@ -83,6 +83,21 @@ public final class Road {
         return lines.get(0).km[lines.get(0).km.length - 1];
     }
 
+    /** The place after this many kilometres of a line. Beyond its end, the end. */
+    public double[] pointAt(int line, double km) {
+        Line road = lines.get(line);
+        for (int i = 1; i < road.km.length; i++) {
+            if (road.km[i] >= km) {
+                double[] a = road.points.get(i - 1);
+                double[] b = road.points.get(i);
+                double length = road.km[i] - road.km[i - 1];
+                double part = length == 0 ? 0 : Math.max(0, (km - road.km[i - 1]) / length);
+                return new double[] { a[0] + part * (b[0] - a[0]), a[1] + part * (b[1] - a[1]) };
+            }
+        }
+        return road.points.get(road.points.size() - 1);
+    }
+
     public List<List<double[]>> lines() {
         return lines.stream().map(line -> line.points).toList();
     }

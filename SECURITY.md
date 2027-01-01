@@ -8,9 +8,11 @@ Security fixes and updates are handled on the default `main` branch until formal
 
 ## Deployment Guidance
 
-*   **Admin Account:** There is no default password. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, or use the random password printed on the first start.
+*   **Demo Mode:** Its logins are public, on purpose. It therefore uses a database of its own and refuses to start with MySQL or on an address that others can reach. Never use it for real data.
+*   **Admin Account:** Outside the demo there is no default password. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, or use the random password printed on the first start.
 *   **Simulator Key:** `IOT_API_KEY` lets the simulator send GPS data for every vehicle. Keep it as private as a password.
 *   **Simulator Controls:** The simulator has no login, so it only accepts connections from the same computer. Do not expose port 8082.
+*   **Only This Computer:** The backend listens on `127.0.0.1`. Keep that when a reverse proxy runs on the same machine. Change `SERVER_ADDRESS` only behind HTTPS and a firewall.
 *   **Use HTTPS:** Serve the frontend and backend through a trusted reverse proxy (like Nginx, Traefik, or Cloudflare Tunnel) with HTTPS enabled when exposing the app beyond `localhost`.
 *   **Internal-Only Ports:** Keep MySQL (3306), the Main Backend (8080), and the IoT Simulator (8082) internal-only. Only expose the frontend or your reverse proxy to the outside world.
 *   **Protect Secrets:** Strictly protect your `.env` file. It contains your `DB_PASSWORD` and email credentials. 

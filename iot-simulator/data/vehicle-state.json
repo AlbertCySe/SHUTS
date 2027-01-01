@@ -1,121 +1,156 @@
 [ {
-  "waypointIndex" : 201,
-  "progress" : 0.7156683881731627,
-  "vehicleId" : 3
+  "vehicleId" : 3,
+  "highwayId" : 4,
+  "direction" : 0,
+  "km" : 233.31957389752407
 }, {
-  "waypointIndex" : 26,
-  "progress" : 0.34316922477313994,
-  "vehicleId" : 4
+  "vehicleId" : 4,
+  "highwayId" : 5,
+  "direction" : 0,
+  "km" : 30.616130156954874
 }, {
-  "waypointIndex" : 202,
-  "progress" : 0.22125401345690154,
-  "vehicleId" : 5
+  "vehicleId" : 5,
+  "highwayId" : 6,
+  "direction" : 0,
+  "km" : 100.28449202972328
 }, {
-  "waypointIndex" : 160,
-  "progress" : 0.6038025871272288,
-  "vehicleId" : 6
+  "vehicleId" : 6,
+  "highwayId" : 7,
+  "direction" : 0,
+  "km" : 12.884980189200572
 }, {
-  "waypointIndex" : 144,
-  "progress" : 0.9843234284023523,
-  "vehicleId" : 7
+  "vehicleId" : 7,
+  "highwayId" : 8,
+  "direction" : 0,
+  "km" : 58.82175964739159
 }, {
-  "waypointIndex" : 148,
-  "progress" : 0.6940845634000717,
-  "vehicleId" : 8
+  "vehicleId" : 8,
+  "highwayId" : 9,
+  "direction" : 0,
+  "km" : 20.54997346448277
 }, {
-  "waypointIndex" : 23,
-  "progress" : 0.4394915793897876,
-  "vehicleId" : 9
+  "vehicleId" : 9,
+  "highwayId" : 10,
+  "direction" : 0,
+  "km" : 166.34934678697118
 }, {
-  "waypointIndex" : 152,
-  "progress" : 0.6282970645393665,
-  "vehicleId" : 10
+  "vehicleId" : 10,
+  "highwayId" : 11,
+  "direction" : 0,
+  "km" : 179.26187129895888
 }, {
-  "waypointIndex" : 0,
-  "progress" : 0.2924155399574695,
-  "vehicleId" : 11
+  "vehicleId" : 11,
+  "highwayId" : 12,
+  "direction" : 0,
+  "km" : 99.09134774195543
 }, {
-  "waypointIndex" : 106,
-  "progress" : 0.24260835975988065,
-  "vehicleId" : 12
+  "vehicleId" : 12,
+  "highwayId" : 13,
+  "direction" : 0,
+  "km" : 30.8816700980686
 }, {
-  "waypointIndex" : 8,
-  "progress" : 0.1365859576155766,
-  "vehicleId" : 13
+  "vehicleId" : 13,
+  "highwayId" : 14,
+  "direction" : 0,
+  "km" : 184.7584552740999
 }, {
-  "waypointIndex" : 142,
-  "progress" : 0.37105041278493456,
-  "vehicleId" : 14
+  "vehicleId" : 14,
+  "highwayId" : 15,
+  "direction" : 0,
+  "km" : 40.36874158351889
 }, {
-  "waypointIndex" : 12,
-  "progress" : 0.0,
-  "vehicleId" : 15
+  "vehicleId" : 15,
+  "highwayId" : 16,
+  "direction" : 0,
+  "km" : 31.908294754132438
 }, {
-  "waypointIndex" : 17,
-  "progress" : 0.0,
-  "vehicleId" : 16
+  "vehicleId" : 16,
+  "highwayId" : 17,
+  "direction" : 0,
+  "km" : 13.869133607178307
 }, {
-  "waypointIndex" : 144,
-  "progress" : 0.6732022939085783,
-  "vehicleId" : 17
+  "vehicleId" : 17,
+  "highwayId" : 18,
+  "direction" : 0,
+  "km" : 205.1470573456647
 }, {
-  "waypointIndex" : 159,
-  "progress" : 0.2948487155144113,
-  "vehicleId" : 18
+  "vehicleId" : 18,
+  "highwayId" : 19,
+  "direction" : 0,
+  "km" : 55.865185321569435
 }, {
-  "waypointIndex" : 139,
-  "progress" : 0.8019767596904501,
-  "vehicleId" : 19
+  "vehicleId" : 19,
+  "highwayId" : 20,
+  "direction" : 0,
+  "km" : 13.132131146545923
 }, {
-  "waypointIndex" : 211,
-  "progress" : 0.8078808596817896,
-  "vehicleId" : 20
+  "vehicleId" : 20,
+  "highwayId" : 21,
+  "direction" : 0,
+  "km" : 79.27425659788396
 }, {
-  "waypointIndex" : 2,
-  "progress" : 0.28927063087530075,
-  "vehicleId" : 21
+  "vehicleId" : 21,
+  "highwayId" : 22,
+  "direction" : 0,
+  "km" : 47.730847090675745
 }, {
-  "waypointIndex" : 116,
-  "progress" : 0.480684096752689,
-  "vehicleId" : 22
+  "vehicleId" : 22,
+  "highwayId" : 23,
+  "direction" : 0,
+  "km" : 53.30226438550102
 }, {
-  "waypointIndex" : 122,
-  "progress" : 0.6048149690446374,
-  "vehicleId" : 23
+  "vehicleId" : 23,
+  "highwayId" : 24,
+  "direction" : 0,
+  "km" : 30.878306977273926
 }, {
-  "waypointIndex" : 122,
-  "progress" : 0.6807453106421741,
-  "vehicleId" : 24
+  "vehicleId" : 24,
+  "highwayId" : 25,
+  "direction" : 0,
+  "km" : 15.646237206177366
 }, {
-  "waypointIndex" : 130,
-  "progress" : 0.3941003223676285,
-  "vehicleId" : 25
+  "vehicleId" : 25,
+  "highwayId" : 1,
+  "direction" : 1,
+  "km" : 8.409436162024743
 }, {
-  "waypointIndex" : 164,
-  "progress" : 0.07139495408795082,
-  "vehicleId" : 26
+  "vehicleId" : 26,
+  "highwayId" : 2,
+  "direction" : 1,
+  "km" : 109.4395469586945
 }, {
-  "waypointIndex" : 17,
-  "progress" : 0.0,
-  "vehicleId" : 27
+  "vehicleId" : 27,
+  "highwayId" : 3,
+  "direction" : 1,
+  "km" : 91.42131115314302
 }, {
-  "waypointIndex" : 158,
-  "progress" : 0.7866281565080827,
-  "vehicleId" : 28
+  "vehicleId" : 28,
+  "highwayId" : 4,
+  "direction" : 1,
+  "km" : 52.915253705711535
 }, {
-  "waypointIndex" : 91,
-  "progress" : 0.18235867450713986,
-  "vehicleId" : 29
+  "vehicleId" : 29,
+  "highwayId" : 5,
+  "direction" : 1,
+  "km" : 28.440222340239153
 }, {
-  "waypointIndex" : 184,
-  "progress" : 0.249007267475123,
-  "vehicleId" : 30
+  "vehicleId" : 30,
+  "highwayId" : 6,
+  "direction" : 1,
+  "km" : 220.90275179377178
 }, {
-  "waypointIndex" : 21,
-  "progress" : 0.0,
-  "vehicleId" : 31
+  "vehicleId" : 31,
+  "highwayId" : 7,
+  "direction" : 1,
+  "km" : 73.64583628023992
 }, {
-  "waypointIndex" : 0,
-  "progress" : 0.0,
-  "vehicleId" : 32
+  "vehicleId" : 32,
+  "highwayId" : 8,
+  "direction" : 1,
+  "km" : 159.36963652241303
+}, {
+  "vehicleId" : 33,
+  "highwayId" : 9,
+  "direction" : 1,
+  "km" : 69.61159364426246
 } ]

@@ -24,8 +24,10 @@ A separate application that behaves like GPS devices in vehicles. It drives ever
 
 ## 🚀 Quick Start
 
-1. Start the main backend. Its `.env` must contain `IOT_API_KEY`; `start-project.bat` adds one.
-2. Run `run-simulator.bat`, or `../mvnw spring-boot:run` in this folder.
+The start scripts in the main folder start the simulator too. By hand:
+
+1. Start the main backend.
+2. Run `run-simulator.bat`, or `../mvnw spring-boot:run` in this folder. With the demo on macOS and Linux, add `-Dspring-boot.run.profiles=demo`.
 3. Open http://localhost:8082
 
 The order does not matter: without the backend, the simulator waits and tries again every 5 seconds. The dashboard shows what is wrong.
@@ -84,13 +86,14 @@ src/main/java/com/highway/iot/
 │   ├── SimulatorPersistenceService.java ← positions for the next start
 │   └── SimulatorSettingsService.java
 ├── controller/                    ← API for the dashboard and the main website
-├── entity/, repository/           ← H2 tables simulated_vehicles and vehicle_history
-└── BackupH2.java                  ← exports the H2 database, run by hand
+└── entity/, repository/           ← H2 tables simulated_vehicles and vehicle_history
 src/main/resources/static/         ← dashboard (HTML, JS, CSS)
 data/
 ├── iot_simulator_db.mv.db         ← H2 database: vehicle details, status, trip events
 └── vehicle-state.json             ← highway, direction and kilometre of each vehicle
 ```
+
+In demo mode these files are in `demo-data/` in the main folder instead.
 
 To look into the database, stop the simulator and open `jdbc:h2:file:./data/iot_simulator_db` with user `sa` and password `password`.
 

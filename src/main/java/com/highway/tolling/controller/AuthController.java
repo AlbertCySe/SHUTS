@@ -1,5 +1,6 @@
 package com.highway.tolling.controller;
 
+import com.highway.tolling.demo.DemoData;
 import com.highway.tolling.dto.UserForms;
 import com.highway.tolling.model.User;
 import com.highway.tolling.security.AuthenticatedUser;
@@ -15,7 +16,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Authentication Controller
@@ -28,8 +31,11 @@ public class AuthController {
     private final UserService userService;
     private final PasswordService passwordService;
     private final LoginSession loginSession;
+    private final boolean demo;
 
-    public AuthController(UserService userService, PasswordService passwordService, LoginSession loginSession) {
+    public AuthController(UserService userService, PasswordService passwordService, LoginSession loginSession,
+            Optional<DemoData> demo) {
+        this.demo = demo.isPresent();
         this.userService = userService;
         this.passwordService = passwordService;
         this.loginSession = loginSession;
@@ -56,6 +62,12 @@ public class AuthController {
                     .orElse(ResponseEntity.noContent().build());
         }
         return ResponseEntity.noContent().build();
+    }
+
+    /** GET /api/auth/demo — the public logins of demo mode, or 204 outside it */
+    @GetMapping("/demo")
+    public ResponseEntity<List<DemoData.Account>> demoLogins() {
+        return demo ? ResponseEntity.ok(List.of(DemoData.USER, DemoData.ADMIN)) : ResponseEntity.noContent().build();
     }
 
     /** POST /api/auth/register */

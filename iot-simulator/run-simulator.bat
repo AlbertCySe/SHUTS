@@ -28,6 +28,9 @@ echo       The simulator is already running.
 goto ready
 :not_running
 
+rem The demo has its own key and files. Ask the backend, in case this was started by hand.
+if not defined SPRING_PROFILES_ACTIVE curl -s --max-time 5 http://localhost:8080/api/auth/demo | findstr /c:"shuts.demo" >nul && set "SPRING_PROFILES_ACTIVE=demo"
+
 set "JAVA_VERSION="
 for /f "tokens=3" %%v in ('java -version 2^>^&1 ^| findstr /i /c:" version "') do set "JAVA_VERSION=%%~v"
 if not defined JAVA_VERSION (
@@ -40,10 +43,11 @@ if %JAVA_MAJOR% LSS 17 (
     goto failed
 )
 
+if "%SPRING_PROFILES_ACTIVE%"=="demo" goto have_key
 if defined IOT_API_KEY goto have_key
 findstr /r /b /c:"IOT_API_KEY=[0-9A-Za-z]" "..\.env" >nul 2>&1
 if not errorlevel 1 goto have_key
-set "PROBLEM=The key IOT_API_KEY is missing in .env. Run start-project.bat once, it adds the key."
+set "PROBLEM=SHUTS is not running. Start it first with start-project.bat in the main folder."
 goto failed
 :have_key
 
@@ -54,12 +58,10 @@ rem The wrapper downloads Maven on first use. Without internet, use an installed
 set "MVN=%~dp0..\mvnw.cmd"
 call "%MVN%" -v >nul 2>&1
 if not errorlevel 1 goto have_maven
-set "MVN=C:\maven-portable\apache-maven-3.9.6\bin\mvn.cmd"
-if exist "%MVN%" goto have_maven
 set "MVN=mvn"
 where mvn >nul 2>&1
 if not errorlevel 1 goto have_maven
-set "PROBLEM=Maven could not be downloaded. Run fix-maven.bat in the main folder."
+set "PROBLEM=Maven could not be downloaded. Check the internet connection."
 goto failed
 :have_maven
 

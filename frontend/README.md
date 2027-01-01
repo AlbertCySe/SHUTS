@@ -57,7 +57,6 @@ The application will be available at: **http://localhost:3000**
 | `npm run dev` | Start Vite dev server on port 3000 with HMR |
 | `npm run build` | Compile optimized production build to `dist/` |
 | `npm run preview` | Preview the production build locally |
-| `npm run build -- --config vite.config.github.js` | Build for GitHub Pages static deployment |
 
 ---
 
@@ -97,12 +96,11 @@ frontend/
 │   │   └── usePagination.js       ← Client-side pagination logic
 │   │
 │   ├── pages/
-│   │   ├── Home.jsx               ← Public landing page
-│   │   ├── Login.jsx              ← Login form for users and admins
+│   │   ├── Login.jsx              ← First page for guests: login for users and admins
 │   │   ├── Register.jsx           ← New user registration
 │   │   ├── SetPassword.jsx        ← Use a password link, or ask for one
 │   │   ├── Users.jsx              ← User profile + update request history
-│   │   ├── UserDashboard.jsx      ← User home hub — summary cards + vehicles
+│   │   ├── UserHome.jsx           ← User home: wallet, bill, live and latest trips
 │   │   ├── Vehicles.jsx           ← Vehicle list with IoT status indicator
 │   │   ├── WalletBills.jsx        ← Wallet + billing management
 │   │   ├── TollHistory.jsx        ← Usage analytics and spending breakdown
@@ -117,7 +115,6 @@ frontend/
 │   │
 │   ├── components/
 │   │   ├── Header.jsx             ← Top nav bar
-│   │   ├── NotificationBell.jsx   ← Real-time alert bell (30s polling)
 │   │   ├── Paginator.jsx          ← Reusable pagination controls
 │   │   ├── LoadingFallback.jsx    ← Suspense spinner
 │   │   │
@@ -173,7 +170,7 @@ frontend/
 | `/login` | `Login` (via `LoginWrapper`) | Public — guests only | ❌ |
 | `/register` | `Register` | Public — guests only | ❌ |
 | `/users` | `Users` | User, Admin | ❌ |
-| `/user-dashboard` | `UserDashboard` | User only | ✅ |
+| `/user-dashboard` | redirect to `/` | Everyone | – |
 | `/vehicles` | `Vehicles` | User, Admin | ✅ |
 | `/wallet-bills` | `WalletBills` | User only | ✅ |
 | `/toll-history` | `TollHistory` | User only | ✅ |
@@ -212,38 +209,19 @@ Redirect based on role:
 
 ---
 
-#### `Home.jsx` — `/`
-**Access:** Everyone | **Lazy:** No
-
-A static landing page introducing the Smart Highway Tolling System. Displays road safety announcements, a features grid, and quick links to login or register.
-
-- **API Calls:** None
-- **State:** None
-- **Child Components:** None
-
----
-
-#### `Login.jsx` — `/login`
+#### `Login.jsx` — `/` (guests), `/login`, `/login/admin`
 **Access:** Guests only | **Lazy:** No
 
-One form for users and admins (email + password).
+The first page for guests: a login with the choice User or Admin, an example of a trip, and how the toll works. Both logins use the same endpoint; the admin login refuses accounts that are not admins.
 
 - **API Calls:** `POST /auth/login` (via `auth.js`)
-- **State managed:**
-
-| Variable | Type | Purpose |
-|----------|------|---------|
-| `loading` | Boolean | Disables button during submission |
-| `error` | String | Displays login failure reason |
-| `email` | String | Email input |
-| `password` | String | Password input |
 
 ---
 
 #### `Register.jsx` — `/register`
 **Access:** Guests only | **Lazy:** No
 
-Account creation form. Collects name, email, phone number and password. Redirects to `/login` on success.
+Account creation form. Collects name, email, phone number and password. Shows a button to the login on success.
 
 - **API Calls:** `POST /auth/register`
 - **State:** `formData {name, email, phoneNumber, password}`, `formLoading`, `successMessage`, `formError`
@@ -268,22 +246,12 @@ The "My Profile" page. Shows the logged-in user's profile details and a history 
 
 ---
 
-#### `UserDashboard.jsx` — `/user-dashboard`
+#### `UserHome.jsx` — `/` (users)
 **Access:** User only | **Lazy:** Yes
 
-The main user home screen. Shows 4 summary metric cards and a table of registered vehicles with live IoT simulation status indicators.
+Wallet balance, bill to pay, vehicles driving now and the latest trips.
 
-- **API Calls:**
-  - `GET /users/{userId}` — user data
-  - `GET /users/{userId}/vehicles` — vehicle list
-  - `GET /highway-usage/summary/{vehicleId}` — per-vehicle usage stats
-  - `GET /wallets/user/{userId}` — wallet balance
-  - `GET /bills/user/{userId}` — billing history
-  - `GET http://localhost:8082/api/simulation/status` — polls IoT simulator **every 5 seconds**
-- **State:** `userData` (aggregated metrics), `myVehicles`, `activeSimIds`, `apiStatus`
-- **Child Components:**
-  - `<DashboardSummaryCards />` — renders the 4 metric cards (balance, active vehicles, toll this month, last highway)
-  - `<DashboardMyVehicles />` — vehicle list with active simulation highlighting
+- **API Calls:** the hooks in `services/queries.js`
 
 ---
 
@@ -470,7 +438,7 @@ Top navigation bar rendered on every page. Shows the project title, an "ADMIN" w
 
 ---
 
-#### `NotificationBell.jsx`
+#### `layout/NotificationBell.jsx`
 A clickable bell icon in the header with a red unread-count badge. Opens a floating dropdown showing the notification list.
 
 **Polling strategy (bandwidth-optimized):**
@@ -601,7 +569,7 @@ The single source of truth for all backend communication. Every page and compone
 **Configuration:**
 ```javascript
 const api = axios.create({
-    baseURL: 'http://localhost:8080/api',
+    baseURL: '/api',
     headers: { 'Content-Type': 'application/json' },
     timeout: 10000,   // 10 seconds — prevents infinite hangs if backend is down
 });
@@ -705,7 +673,7 @@ color: #333;           /* Base text */
 Authenticated routes check the session role before rendering. Admin routes redirect regular users; unauthenticated users are sent to `/login`. The `LoginWrapper` prevents already-logged-in users from accessing `/login`.
 
 ### 2. Live IoT Connection Indicator
-Both `UserDashboard.jsx` and `Vehicles.jsx` poll the IoT Simulator (`http://localhost:8082/api/simulation/status`) every **5 seconds**. A pulsing green dot appears when the simulator is active — giving users and admins instant visual confirmation of system health.
+`Vehicles.jsx` polls the IoT Simulator (`http://localhost:8082/api/simulation/status`) every **5 seconds**. A pulsing green dot appears when the simulator is active — giving users and admins instant visual confirmation of system health.
 
 ### 3. Real-Time Notification Bell
 `NotificationBell.jsx` polls the backend every 30 seconds for unread alert counts. Full notifications are only fetched when the user clicks the bell — minimizing unnecessary network requests. Notifications include admin approval/rejection reasons verbatim.
@@ -745,7 +713,7 @@ This is a summary of what changed since the old `README.md` was written.
 |------|-------|-------------|
 | `Login.jsx` | `/login` | Real authenticated login with user/admin tabs |
 | `Register.jsx` | `/register` | New user account creation |
-| `UserDashboard.jsx` | `/user-dashboard` | User home hub with IoT status + summary cards |
+| `UserHome.jsx` | `/` | User home: wallet, bill, live and latest trips |
 | `TollHistory.jsx` | `/toll-history` | Usage analytics and highway breakdown |
 | `AdminHighways.jsx` | `/admin/highways` | GPS highway zone management |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing trigger panel |
@@ -798,7 +766,7 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'http://127.0.0.1:8080',
         changeOrigin: true,
       }
     }

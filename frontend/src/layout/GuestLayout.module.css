@@ -1,0 +1,41 @@
+.frame {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 4px 16px;
+    box-sizing: border-box;
+    color: var(--ink-soft);
+    font-size: 14px;
+    line-height: 18px;
+}
+
+.logo {
+    color: var(--ink);
+    font-size: 22px;
+    line-height: 48px;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.main { flex: 1; }
+
+.footer {
+    padding: 24px 16px;
+    color: var(--ink-soft);
+    font-size: 14px;
+    line-height: 19px;
+    text-align: center;
+}
+
+@media (min-width: 800px) {
+    .header { padding: 12px 24px; font-size: 16px; }
+}

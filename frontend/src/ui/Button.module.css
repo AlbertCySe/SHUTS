@@ -15,6 +15,9 @@
     cursor: pointer;
 }
 
+/* While it works */
+.button:disabled { opacity: 0.7; cursor: default; }
+
 .main { background: var(--green); color: var(--on-green); }
 .main:hover { background: var(--green-dark); }
 .quiet { background: transparent; border-color: var(--green); color: var(--green); }

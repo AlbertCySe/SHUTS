@@ -1,161 +1,58 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { postRequest } from '../services/api';
-import './LoginStyles.css'; // Inheriting login form layout
+import Button from '../ui/Button';
+import Field from '../ui/Field';
+import styles from './Guest.module.css';
 
-function Register() {
-    const navigate = useNavigate();
-    
-    // Form state
-    const [formData, setFormData] = useState({
-        name: '',
-        email: '',
-        phoneNumber: '',
-        password: ''
+export default function Register() {
+    const [form, setForm] = useState({ name: '', email: '', phoneNumber: '', password: '' });
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState('');
+    const [welcome, setWelcome] = useState('');
+
+    const field = (name) => ({
+        name, required: true, disabled: busy, value: form[name],
+        onChange: (e) => setForm({ ...form, [name]: e.target.value }),
     });
-    const [formLoading, setFormLoading] = useState(false);
-    const [successMessage, setSuccessMessage] = useState('');
-    const [formError, setFormError] = useState('');
 
-    // Handle form input changes
-    const handleInputChange = (e) => {
-        const { name, value } = e.target;
-        setFormData({
-            ...formData,
-            [name]: value
-        });
-    };
-
-    // Handle form submission
-    const handleSubmit = async (e) => {
+    const submit = async (e) => {
         e.preventDefault();
-
-        // Clear previous messages
-        setSuccessMessage('');
-        setFormError('');
-
-        // Basic validation
-        if (!formData.name || !formData.email || !formData.phoneNumber || !formData.password) {
-            setFormError('All fields are required');
-            return;
-        }
-
+        setProblem('');
+        setBusy(true);
         try {
-            setFormLoading(true);
-
-            // Send POST request to create user
-            const newUser = await postRequest('/auth/register', formData);
-
-            // Show success message
-            setSuccessMessage(`Welcome ${newUser.name}! You can log in now.`);
-
-            // Redirect to login after 3 seconds
-            setTimeout(() => {
-                navigate('/login');
-            }, 3000);
-
+            const user = await postRequest('/auth/register', form);
+            setWelcome(`Welcome ${user.name}! Your account is ready.`);
         } catch (err) {
-            setFormError(err.response?.data?.message || 'Failed to register. Please try again.');
-            console.error('Error creating user:', err);
+            setProblem(err.response?.data?.message || 'The account could not be created because the server does not answer. Try again in a moment.');
         } finally {
-            setFormLoading(false);
+            setBusy(false);
         }
     };
 
     return (
-        <div className="page login-page">
-            <div className="login-container">
-                <div className="login-card">
-                    <h2 className="login-title">👤 Create Account</h2>
-
-                    {/* Success Message */}
-                    {successMessage && (
-                        <div className="success-message" style={{ marginBottom: '15px' }}>
-                            <p>✅ {successMessage}</p>
-                        </div>
-                    )}
-
-                    {/* Form Error Message */}
-                    {formError && (
-                        <div className="error-message login-error">
-                            <p>⚠️ {formError}</p>
-                        </div>
-                    )}
-
-                    <form className="login-form" onSubmit={handleSubmit}>
-                        <div className="form-group">
-                            <label>Full Name *</label>
-                            <input
-                                type="text"
-                                name="name"
-                                value={formData.name}
-                                onChange={handleInputChange}
-                                placeholder="Enter full name"
-                                disabled={formLoading}
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label>Email Address *</label>
-                            <input
-                                type="email"
-                                name="email"
-                                value={formData.email}
-                                onChange={handleInputChange}
-                                placeholder="Enter your email"
-                                disabled={formLoading}
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label>Phone Number *</label>
-                            <input
-                                type="tel"
-                                name="phoneNumber"
-                                value={formData.phoneNumber}
-                                onChange={handleInputChange}
-                                placeholder="Enter your mobile number"
-                                disabled={formLoading}
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label>Password *</label>
-                            <input
-                                type="password"
-                                name="password"
-                                value={formData.password}
-                                onChange={handleInputChange}
-                                placeholder="At least 8 characters"
-                                autoComplete="new-password"
-                                disabled={formLoading}
-                            />
-                        </div>
-
-                        <button
-                            type="submit"
-                            className="btn btn-primary btn-login"
-                            disabled={formLoading}
-                            style={{ marginTop: '10px' }}
-                        >
-                            {formLoading ? 'Registering...' : 'Complete Registration →'}
-                        </button>
-                    </form>
-
-                    <div className="login-footer">
-                        <p>Already have an account?</p>
-                        <button
-                            className="btn-link"
-                            onClick={() => navigate('/login')}
-                            type="button"
-                        >
-                            Go to Auth Portal
-                        </button>
-                    </div>
-                </div>
-            </div>
+        <div className={styles.single}>
+            <section className={styles.card}>
+                <h1>Create an account</h1>
+                {welcome ? (
+                    <>
+                        <p role="status" className={styles.success}>{welcome}</p>
+                        <div className={styles.form}><Button to="/login">Log in</Button></div>
+                    </>
+                ) : (
+                    <>
+                        {problem && <p role="alert" className={styles.problem}>{problem}</p>}
+                        <form className={styles.form} onSubmit={submit}>
+                            <Field label="Full name" autoComplete="name" {...field('name')} />
+                            <Field label="Email" type="email" autoComplete="email" {...field('email')} />
+                            <Field label="Mobile number" type="tel" autoComplete="tel" {...field('phoneNumber')} />
+                            <Field label="Password" type="password" autoComplete="new-password" hint="At least 8 characters" {...field('password')} />
+                            <Button type="submit" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</Button>
+                        </form>
+                        <div className={styles.links}><Link to="/login">I already have an account</Link></div>
+                    </>
+                )}
+            </section>
         </div>
     );
 }
-
-export default Register;

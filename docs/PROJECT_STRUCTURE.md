@@ -40,7 +40,9 @@ The project is two fully independent Spring Boot applications that communicate o
 SHUTS/                                ← PROJECT ROOT
 │
 ├── src/main/java/com/highway/tolling/ ← Core Java Backend
-│   ├── config/                        ← CORS configuration
+│   ├── config/                        ← CORS configuration, upgrade of old databases
+│   ├── demo/                          ← Sample data and logins of demo mode
+│   ├── security/                      ← Logins and permissions
 │   ├── dto/                           ← Request/Response data shapes
 │   ├── model/                         ← JPA database entities (17 files)
 │   ├── repository/                    ← Spring Data JPA interfaces (12 files)
@@ -49,7 +51,9 @@ SHUTS/                                ← PROJECT ROOT
 │   └── controller/                    ← REST API endpoints (14 files)
 │
 ├── src/main/resources/
-│   └── application.properties         ← Backend configuration
+│   ├── application.properties         ← Backend configuration
+│   ├── application-demo.properties    ← What demo mode changes
+│   └── roads.json                     ← Roads and prices of the 25 sample highways
 │
 ├── frontend/                          ← React Web Application
 │   └── src/
@@ -65,10 +69,10 @@ SHUTS/                                ← PROJECT ROOT
 │
 ├── .env                               ← Credentials (never committed)
 ├── .env.example                       ← Credential template
-├── start-project.bat                  ← One-click launcher
-├── fix-maven.bat                      ← Maven fixer
-├── install-maven-offline.bat          ← Offline Maven installer
-└── install-nodejs.bat                 ← Node.js installer
+├── database/sample-data.sql           ← Sample data for MySQL
+├── start-project.bat                  ← Starts everything on Windows
+├── start-project.sh                   ← Starts everything on macOS and Linux
+└── mvnw, mvnw.cmd                     ← Maven wrapper: downloads Maven by itself
 ```
 
 ---
@@ -87,6 +91,11 @@ SHUTS/                                ← PROJECT ROOT
 - **Purpose:** Allows the React frontend (port 3000) and the IoT Simulator dashboard (port 8082) to call the backend APIs without the browser blocking them with CORS errors. Without this, every API call from the frontend would be blocked by the browser's same-origin policy.
 - **Key method:** `corsConfigurer()` — permits all origins, all methods, all headers on the `/api/**` path.
 - **If deleted:** Every API call from the frontend returns a CORS error in the browser. The application becomes completely unusable from a browser.
+
+---
+
+### `demo/DemoData.java`
+- **Purpose:** Only in demo mode. Fills the empty demo database through the normal services and holds the public logins. Refuses to run with MySQL or on an address others can reach.
 
 ---
 
@@ -779,9 +788,6 @@ Services contain all business logic. Controllers call services; services use rep
 **`com/highway/iot/IoTApplication.java`**
 - Starts the Standalone Simulator on port 8082 with scheduling enabled.
 
-**`com/highway/iot/BackupH2.java`**
-- Exports the H2 database to an SQL file. Run by hand while the simulator is stopped.
-
 ---
 
 ### H2 Database Entities
@@ -884,9 +890,9 @@ Services contain all business logic. Controllers call services; services use rep
 
 | Route | Page Component | Who Can Access |
 |-------|---------------|---------------|
-| `/login` | `Login.jsx` | Public |
+| `/login`, `/login/admin` | `Login.jsx` | Public |
 | `/register` | `Register.jsx` | Public |
-| `/` | `UserHome.jsx` for users, `Home.jsx` for guests, redirect to `/admin` for admins | Everyone |
+| `/` | `UserHome.jsx` for users, `Login.jsx` for guests, redirect to `/admin` for admins | Everyone |
 | `/vehicles` | `Vehicles.jsx` | Users |
 | `/toll-history` | `TollHistory.jsx` | Users |
 | `/wallet-bills` | `WalletBills.jsx` | Users |
@@ -925,9 +931,8 @@ Services contain all business logic. Controllers call services; services use rep
 
 | Page | Route | What the User Sees |
 |------|-------|-------------------|
-| `Login.jsx` | `/login` | Email + phone + role login form |
+| `Login.jsx` | `/` (guests), `/login`, `/login/admin` | Login for users and admins, and what SHUTS does |
 | `Register.jsx` | `/register` | New user registration form |
-| `Home.jsx` | `/` (guests) | Public start page |
 | `UserHome.jsx` | `/` (users) | Wallet balance, bill to pay, vehicles driving now, latest trips |
 | `Vehicles.jsx` | `/vehicles` | User's vehicles + lifecycle request submission |
 | `TollHistory.jsx` | `/toll-history` | Paginated table of all highway trip records |
@@ -1024,12 +1029,7 @@ Template showing which variables are needed — no actual values.
 
 ### `frontend/vite.config.js`
 - Sets dev server port to 3000.
-- Proxies all `/api/*` requests to `http://localhost:8080` — eliminates CORS during development.
-
-### `frontend/vite.config.github.js`
-- Separate build config for GitHub Pages deployment.
-- Sets `base: './'` for relative asset paths and `outDir: '../docs/main-app'` so the built files land in the repository's `docs/` folder.
-- Used with: `npm run build -- --config vite.config.github.js`
+- Passes all `/api/*` requests on to the backend at `http://127.0.0.1:8080`, so the browser only talks to port 3000.
 
 ### `frontend/package.json`
 - **Runtime dependencies:** `react`, `react-dom`, `react-router-dom`, `axios`

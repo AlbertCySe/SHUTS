@@ -83,16 +83,9 @@
 /* ---- Trips ---- */
 
 .driving {
-    padding: 16px 0 14px;
-    background: var(--asphalt);
-    color: #fff;
+    display: grid;
+    gap: 2px;
 }
-
-.driving + .driving { margin-top: 2px; }
-.driving .row { padding: 0 16px; }
-.driving p { color: var(--asphalt-ink-soft); }
-.driving .row:first-child { margin-bottom: 10px; }
-.driving .row:last-child { margin-top: 10px; }
 
 .latest {
     display: flex;
@@ -145,8 +138,7 @@
     .sign { margin: 0; }
     .sign .balance { font-size: min(56px, calc(100cqw / (var(--characters) * 0.56))); line-height: 64px; }
     .bill { padding: 20px 8px; }
-    .driving { border-radius: 16px; overflow: hidden; }
-    .driving + .driving { margin-top: 12px; }
+    .driving { gap: 12px; }
     .driving + .latest { padding-top: 24px; }
     .latest { padding: 4px 8px 0; }
 }

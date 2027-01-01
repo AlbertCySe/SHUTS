@@ -5,6 +5,7 @@ import { getSession } from '../services/auth';
 import { useBills, useLatestTrips, useMonthSoFar, useVehicles, useWallet } from '../services/queries';
 import Button from '../ui/Button';
 import { day, km, monthName, relativeDay, rupees } from '../ui/format';
+import RoadBand from '../ui/RoadBand';
 import RoadStrip from '../ui/RoadStrip';
 import styles from './UserHome.module.css';
 
@@ -50,7 +51,7 @@ export default function UserHome() {
                 {wallet.data && unpaid && <BillToPay unpaid={unpaid} balance={wallet.data.balance} />}
             </div>
             <div className={styles.trips}>
-                {driving.map((trip) => <DrivingNow key={trip.id} trip={trip} />)}
+                {driving.length > 0 && <div className={styles.driving}>{driving.map((trip) => <DrivingNow key={trip.id} trip={trip} />)}</div>}
                 <section aria-labelledby="latest" className={styles.latest}>
                     <div className={styles.row}>
                         <h2 id="latest">Latest trips</h2>
@@ -122,20 +123,8 @@ function severalNote(unpaid, overdue) {
 
 function DrivingNow({ trip }) {
     return (
-        <section aria-label={`${trip.vehicleNumber} is driving now`} className={styles.driving}>
-            <div className={styles.row}>
-                <div>
-                    <h2>Driving now: {trip.vehicleNumber}</h2>
-                    <p>{trip.highwayName}</p>
-                </div>
-                <strong>{rupees(trip.amount)}</strong>
-            </div>
-            <RoadStrip trip={trip} live />
-            <div className={styles.row}>
-                <p>{km(trip.distanceKm)} so far{trip.toKm != null && `, now at km ${Math.round(trip.toKm)}`}</p>
-                <p>{rupees(trip.ratePerKm)} per km</p>
-            </div>
-        </section>
+        <RoadBand trip={trip} title={`Driving now: ${trip.vehicleNumber}`} aria-label={`${trip.vehicleNumber} is driving now`}
+            note={`${km(trip.distanceKm)} so far${trip.toKm == null ? '' : `, now at km ${Math.round(trip.toKm)}`}`} />
     );
 }
 
