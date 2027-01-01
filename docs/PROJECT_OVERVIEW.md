@@ -197,11 +197,6 @@ Tolls are not taken while driving. A day after the monthly bill is created, it i
 - [x] Demo mode with sample data and logins
 - [x] Strict data governance — all changes require admin approval
 
-### 🚧 In Progress
-- [ ] New design for the remaining user pages and the admin pages
-- [ ] PDF export for monthly bills
-- [ ] Code cleanup for academic submission
-
 ### 📋 Future Enhancements
 - [ ] WebSocket real-time notifications
 - [ ] Mobile application (React Native or PWA)

@@ -1,0 +1,24 @@
+# Puts the preview of the website on render.com: sample data, no backend, no database.
+# See "Live preview" in docs/SETUP_GUIDE.md
+services:
+  - type: web
+    name: shuts
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci --include=dev && npm run build:preview
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22.23.1"
+    routes:
+      # Addresses like /admin/billing are pages of the app, not files
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff

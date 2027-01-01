@@ -106,6 +106,14 @@ On macOS and Linux, double a backslash in a value: `\\`.
 
 **Users from before December 2026** logged in with their phone number. That no longer works: each of them sets a password through **Forgot password?** or a link from the admin.
 
+## Live preview
+
+The website can be shown on the internet without a backend. It then answers every request from recorded sample data, and nothing can be changed. The demo itself must not go online, because its logins are public.
+
+- **On your computer:** in `frontend`, run `npm run build:preview` and then `npm run preview`.
+- **On [render.com](https://render.com):** choose New, then Blueprint, and pick this repository. Render reads `render.yaml`. Every push to the chosen branch updates the site.
+- **New sample data:** start the demo with the simulator, wait some minutes and run `node scripts/record-preview.mjs` in `frontend`. It only records from a backend in demo mode.
+
 ## Is it running?
 
 | Address | Expected |

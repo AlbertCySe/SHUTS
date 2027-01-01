@@ -78,16 +78,16 @@
 .person button:hover { text-decoration-thickness: 2px; }
 
 @media (min-width: 800px) {
-    .frame { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 100vh; }
+    .frame { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: calc(100vh - var(--above, 0px)); }
 
     .side {
         position: sticky;
-        top: 0;
+        top: var(--above, 0px); /* the notice of the preview */
         flex-flow: column;
         align-items: stretch;
         justify-content: flex-start;
         gap: 22px;
-        height: 100vh;
+        height: calc(100vh - var(--above, 0px));
         box-sizing: border-box;
         padding: 20px 12px;
         overflow-y: auto;

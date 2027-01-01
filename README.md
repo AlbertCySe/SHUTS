@@ -6,6 +6,15 @@ MCA final-year project by Albert J, SRM Institute of Science and Technology, Tri
 
 ![Home page of a user: wallet balance, the bill to pay, and the latest trips on the road](docs/images/home.png)
 
+## What it looks like
+
+| | |
+|---|---|
+| ![All trips of a month with the part of the road that was driven](docs/images/trips.png) | ![One vehicle on the map of its highway, with its trips](docs/images/vehicle.png) |
+| **Trips:** every trip on its highway, with distance, price per kilometre and toll | **One vehicle:** where it is now, its trips and its alerts |
+| ![Requests that wait for the admin](docs/images/requests.png) | ![Bills of a month with the wallet balance of each person](docs/images/billing.png) |
+| **Requests:** everything an admin has to decide, in one list | **Billing:** the bills of a month, and whether the wallet covers them |
+
 ## Run it
 
 You need **Java 17 or newer (JDK)** and **Node.js 18 or newer**. No database: the demo brings its own.
@@ -43,7 +52,7 @@ The login page also shows these, with a button that logs you in. They exist only
 2. **See a vehicle drive:** the simulator at http://localhost:8082 moves the sample vehicles on real roads. After 200 m on a highway, a trip appears on the user's home page and grows.
 3. **As the admin:** decide what waits on the first page: a wallet recharge, a vehicle, a profile change, an alert and a failed payment.
 4. **Create bills:** Billing → Create bills. Two users still have trips from last month without a bill.
-5. **Cause an alert:** in the simulator, let a vehicle jump or lose its signal, then open Alerts as the admin.
+5. **Cause an alert:** in the simulator, let a vehicle jump or lose its signal, then look at the first page of the admin.
 
 To start over with fresh data, stop SHUTS and delete the folder `demo-data`.
 

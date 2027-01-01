@@ -61,6 +61,7 @@ SHUTS/                                ← PROJECT ROOT
 │       ├── pages/                     ← 14 full-page views
 │       ├── layout/                    ← Frames around the pages
 │       ├── ui/                        ← Parts and colours the pages share
+│       ├── preview/                   ← Sample data for the live preview without a backend
 │       └── components/                ← Loading spinner
 │
 ├── iot-simulator/                     ← Standalone IoT Simulator
@@ -71,6 +72,7 @@ SHUTS/                                ← PROJECT ROOT
 ├── .env.example                       ← Credential template
 ├── database/sample-data.sql           ← Sample data for MySQL
 ├── start-project.bat                  ← Starts everything on Windows
+├── render.yaml                        ← Puts the live preview on render.com
 ├── start-project.sh                   ← Starts everything on macOS and Linux
 └── mvnw, mvnw.cmd                     ← Maven wrapper: downloads Maven by itself
 ```

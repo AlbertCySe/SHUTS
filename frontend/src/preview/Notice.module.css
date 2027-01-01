@@ -1,0 +1,18 @@
+.notice {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 16px;
+    padding: 9px 16px 7px;
+    background: var(--notice);
+    font-size: 15px;
+    line-height: 22px;
+}
+
+.notice a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+
+/* It stays visible on wide screens, and the admin menu starts below it */
+@media (min-width: 800px) {
+    :root { --above: 38px; }
+    .notice { position: sticky; top: 0; z-index: 20; height: var(--above); box-sizing: border-box; }
+}

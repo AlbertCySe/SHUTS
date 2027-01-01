@@ -487,15 +487,6 @@ This is a summary of what changed since the old `README.md` was written.
 
 ---
 
-## 🚧 Work in Progress
-
-| Feature | Current State | What's Missing |
-|---------|--------------|----------------|
-| Payment Gateway UI | ✅ Logic complete — users request recharges, admins approve | No visual UPI QR code or credit card interface — user types an amount and simulates the request |
-| PDF Bill Export | ✅ CSV export works | "Download PDF Statement" button not yet implemented — planned for final polish |
-
----
-
 ## 🔗 Backend Connection
 
 The frontend depends entirely on the Spring Boot backend being available at `http://localhost:8080`.
