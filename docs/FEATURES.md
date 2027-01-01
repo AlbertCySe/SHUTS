@@ -41,7 +41,7 @@ Every 5 s       route and kilometre of each vehicle are saved for the next start
 
 Each highway has the shape of its real road, stored in `highway_paths` as one line of points per driving direction. A vehicle is on a highway when it is within **50 m** of a line. If several highways are that close, it stays on the one it is on, otherwise the nearest wins.
 
-**Where the shape comes from**, when an admin adds a highway or moves its ends:
+**Where the shape comes from**, when an admin adds a highway:
 1. `roads.json`, which has the 25 sample highways and needs no internet
 2. the OSRM route server (`ROUTING_URL`), which only receives the two end points
 3. otherwise a straight line is used, and Admin → Highways shows **Find road** to try again
@@ -107,6 +107,7 @@ It remembers one `vehicle_state` row per vehicle, so a ping does not load the hi
 | Standing still | moves under 0.05 km are not counted until they add up |
 | Impossible jump | faster than 200 km/h: not charged, raises an alert |
 | Silence | after 30 minutes the trip ends where the vehicle was last seen |
+| Highway that does not charge | treated as if it were not there; trips end when an admin stops charging |
 | Inactive or scrapped vehicle | location stored, not charged, raises an alert |
 
 Late or repeated pings are stored but not charged. The stretch between the last ping on a highway and the first one off it is not charged, because where the vehicle left is unknown.
@@ -129,7 +130,7 @@ Late or repeated pings are stored but not charged. The stretch between the last 
 **Toll formula:**
 ```
 distance_km = distance along the road between two places on it
-rate = highway.rateFor(vehicleType)   // CAR/BIKE/TRUCK (BUS uses TRUCK rate), stored when the trip begins
+rate = highway.rateFor(vehicleType)   // one price for each type, stored when the trip begins
 toll = distance_km × rate              // charged with the monthly bill, not while driving
 ```
 
@@ -309,17 +310,7 @@ Every one of these flows through an admin approval queue before any data is actu
 
 **Backend:** Spring Data JPA `Pageable` interface. Repository methods return `Page<T>` with content, total count, and page metadata.
 
-**Frontend hook:** `hooks/usePagination.js`
-```javascript
-// Returns: { currentPage, totalPages, paginatedData, goToPage }
-// Used by: AdminHighways
-```
-
-**Frontend component:** `components/Paginator.jsx`
-```jsx
-// Props: currentPage, totalPages, onPageChange
-// Renders: prev/next buttons + page number buttons
-```
+**Frontend:** `ui/PickTable` shows long lists in steps of 50, and `ui/Filters` and the search field of `layout/AdminPage` narrow them down.
 
 **Why it matters:** Without paging, `GET /api/vehicles` could return thousands of records in one response, causing the browser to hang and the network request to timeout. With `?page=0&size=20`, each request returns exactly 20 records regardless of total count.
 

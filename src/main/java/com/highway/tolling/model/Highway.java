@@ -4,12 +4,15 @@ import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * Highway Entity
- * Represents a national highway with toll rate details
+ * Represents a national highway with toll rate details.
+ * Only changed columns are saved: looking up a road takes a while, and must not undo a new price made meanwhile.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "highways")
 public class Highway {
 
@@ -40,6 +43,15 @@ public class Highway {
 
     @Column(nullable = false)
     private Double ratePerKmForTruck;
+
+    /** Empty in highways from before January 2027, which charged buses like trucks. */
+    @Column
+    private Double ratePerKmForBus;
+
+    /** While this is set, nobody pays for driving here. */
+    @Column
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime chargingStoppedAt;
 
     /** When the shape of the road was stored in HighwayPath. Empty means a straight line between both ends is used. */
     @Column
@@ -140,6 +152,23 @@ public class Highway {
         this.ratePerKmForTruck = ratePerKmForTruck;
     }
 
+    /** The truck rate if buses have no price of their own yet */
+    public Double getRatePerKmForBus() {
+        return ratePerKmForBus == null ? ratePerKmForTruck : ratePerKmForBus;
+    }
+
+    public void setRatePerKmForBus(Double ratePerKmForBus) {
+        this.ratePerKmForBus = ratePerKmForBus;
+    }
+
+    public LocalDateTime getChargingStoppedAt() {
+        return chargingStoppedAt;
+    }
+
+    public void setChargingStoppedAt(LocalDateTime chargingStoppedAt) {
+        this.chargingStoppedAt = chargingStoppedAt;
+    }
+
     public LocalDateTime getRoadUpdatedAt() {
         return roadUpdatedAt;
     }
@@ -166,15 +195,16 @@ public class Highway {
                 ", ratePerKmForCar=" + ratePerKmForCar +
                 ", ratePerKmForBike=" + ratePerKmForBike +
                 ", ratePerKmForTruck=" + ratePerKmForTruck +
+                ", ratePerKmForBus=" + getRatePerKmForBus() +
                 '}';
     }
 
-    /** Buses pay the truck rate. */
     public BigDecimal rateFor(VehicleType type) {
         return BigDecimal.valueOf(switch (type) {
             case CAR -> ratePerKmForCar;
             case BIKE -> ratePerKmForBike;
-            case TRUCK, BUS -> ratePerKmForTruck;
+            case TRUCK -> ratePerKmForTruck;
+            case BUS -> getRatePerKmForBus();
         });
     }
 }

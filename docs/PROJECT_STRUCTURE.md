@@ -58,7 +58,6 @@ SHUTS/                                ← PROJECT ROOT
 ├── frontend/                          ← React Web Application
 │   └── src/
 │       ├── services/                  ← API client + auth session
-│       ├── hooks/                     ← Custom React hooks
 │       ├── pages/                     ← 14 full-page views
 │       ├── components/                ← 15+ reusable UI pieces
 │       └── styles/                    ← 9 global CSS files
@@ -220,10 +219,11 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `startLongitude` | Double | GPS boundary start point |
 | `endLatitude` | Double | GPS boundary end point |
 | `endLongitude` | Double | GPS boundary end point |
-| `ratePerKmCar` | Double | Toll rate per km for CAR (₹) |
-| `ratePerKmBike` | Double | Toll rate per km for BIKE (₹) |
-| `ratePerKmBus` | Double | Toll rate per km for BUS (₹) |
-| `ratePerKmTruck` | Double | Toll rate per km for TRUCK (₹) |
+| `ratePerKmForCar` | Double | Toll rate per km for CAR (₹) |
+| `ratePerKmForBike` | Double | Toll rate per km for BIKE (₹) |
+| `ratePerKmForBus` | Double | Toll rate per km for BUS (₹) |
+| `ratePerKmForTruck` | Double | Toll rate per km for TRUCK (₹) |
+| `chargingStoppedAt` | LocalDateTime | Since when nobody is charged there; empty while it charges |
 
 - **Used by:** `HighwayDetectionService`, `HighwayStateProcessor`, `HighwayUsageService`, `HighwayController`
 
@@ -418,9 +418,15 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `HighwayService.java`
-- **Purpose:** CRUD for highway toll zone definitions.
-- **Methods:** `getAllHighways()`, `getHighwayById()`, `createHighway()`, `updateHighway()`, `deleteHighway()`
-- **Used by:** `HighwayController`, `IoTIdentificationService`, `HighwayStateProcessor`
+- **Purpose:** Adding and deleting highways, their prices, their roads, and whether they charge.
+- **Methods:** `getAllHighways()`, `getChargingHighways()`, `addHighway()`, `changePrices()`, `setCharging()`, `findRoad()`, `deleteHighway()`
+- **Used by:** `HighwayController`, `AdminHighwayService`, `HighwayStateProcessor`
+
+---
+
+### `AdminHighwayService.java`
+- **Purpose:** All highways for the admin Highways page, each with the kilometres and tolls of this month and the vehicles on it now. Stopping to charge also ends the trips there.
+- **Used by:** `AdminHighwayController` (`GET /api/admin/highways`, and `POST /api/admin/highways/{id}/start` and `/stop`)
 
 ---
 
@@ -442,7 +448,7 @@ Services contain all business logic. Controllers call services; services use rep
 
 ### `Road.java` and `RoadFinder.java`
 - `Road` is the shape of a highway: distance of a point to it, and distance along it between two points.
-- `RoadFinder` gets that shape from `resources/roads.json` or the OSRM route server. Used by `HighwayService` when a highway is added or moved.
+- `RoadFinder` gets that shape from `resources/roads.json` or the OSRM route server. Used by `HighwayService` when a highway is added.
 
 ---
 
@@ -662,7 +668,7 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `controller/HighwayController.java`
-- **Purpose:** CRUD for highway toll zone definitions.
+- **Purpose:** Highways, their prices and roads. What the admin page lists, and starting and stopping to charge, is in `AdminHighwayController`.
 - **Endpoints:**
 
 | Method | Path | Description |
@@ -670,8 +676,8 @@ Services contain all business logic. Controllers call services; services use rep
 | `GET` | `/api/highways` | All highways |
 | `GET` | `/api/highways/{id}` | Single highway |
 | `POST` | `/api/highways` | Create highway |
-| `PUT` | `/api/highways/{id}` | Update highway |
-| `DELETE` | `/api/highways/{id}` | Delete highway |
+| `PUT` | `/api/highways/{id}/prices` | Change the prices |
+| `DELETE` | `/api/highways/{id}` | Delete an unused highway that does not charge |
 
 ---
 
@@ -927,12 +933,6 @@ Services contain all business logic. Controllers call services; services use rep
 
 ---
 
-### `hooks/usePagination.js`
-- Generic pagination hook. Given a full data array and page size, returns `currentPage`, `totalPages`, `paginatedData`, `goToPage()`.
-- **Used by:** `AdminHighways`
-
----
-
 ### Pages
 
 | Page | Route | What the User Sees |
@@ -948,7 +948,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `AdminVehicles.jsx` | `/admin/vehicles` | All vehicles and what they are doing now; add one, pause or resume one |
 | `Users.jsx` | `/admin/users` | All users with wallet and vehicles; add money, password links, edit, block |
 | `Profile.jsx` | `/profile` | Own details, a new password, earlier changes, log out |
-| `AdminHighways.jsx` | `/admin/highways` | All highways + add/edit forms |
+| `AdminHighways.jsx` | `/admin/highways` | All highways with the tolls of this month; change prices, start or stop charging, add one, delete an unused one |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing triggers + recent bills |
 | `AdminVehicle.jsx` | `/admin/vehicles/:vehicleId` | One vehicle on the map of its highway, its trips, kilometres by highway and alerts |
 | `SetPassword.jsx` | `/set-password` | Use a password link, or ask for one by email |
@@ -960,8 +960,6 @@ Services contain all business logic. Controllers call services; services use rep
 **`layout/`** — The frames around the pages: `AdminLayout`, `UserLayout` and `GuestLayout`. `AdminPage` is the title, search and filters of an admin page.
 
 **`ui/`** — Parts used by several pages, such as `Button`, `Field`, `Dialog`, `Filters`, `PickTable` and `Facts`.
-
-**`Paginator.jsx`** — Reusable prev/next/page-number pagination control. Props: `currentPage`, `totalPages`, `onPageChange`.
 
 **`LoadingFallback.jsx`** — Spinner shown while lazy-loaded pages are loading.
 

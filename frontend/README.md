@@ -20,7 +20,7 @@
 | [Application Architecture](#-application-architecture--routing) | All 17 routes explained |
 | [Pages Reference](#-pages-reference) | Every page — UI, API calls, state |
 | [Components Reference](#-components-reference) | Every reusable component |
-| [Services & Hooks](#-services--hooks) | api.js, auth.js, usePagination |
+| [Services & Hooks](#-services--hooks) | api.js, auth.js |
 | [CSS Architecture](#-css-architecture) | 9-module styling system |
 | [Key Features](#-key-features) | What makes this frontend special |
 | [Changes from Previous Version](#-changes-from-previous-version) | What was added, removed, replaced |
@@ -93,9 +93,6 @@ frontend/
 │   │   ├── auth.js                ← Login, logout, who is logged in
 │   │   └── useSend.js             ← Sends a change once, also after a double click
 │   │
-│   ├── hooks/
-│   │   └── usePagination.js       ← Client-side pagination logic
-│   │
 │   ├── pages/
 │   │   ├── Login.jsx              ← First page for guests: login for users and admins
 │   │   ├── Register.jsx           ← New user registration
@@ -109,12 +106,11 @@ frontend/
 │   │   ├── Requests.jsx           ← First page for admins: everything that waits
 │   │   ├── Users.jsx              ← All users: money, password links, edit, block
 │   │   ├── AdminVehicles.jsx      ← All vehicles: what they do now, add, pause, resume
-│   │   ├── AdminHighways.jsx      ← Highway GPS zone + rate management
+│   │   ├── AdminHighways.jsx      ← All highways: prices, charging, add, delete
 │   │   ├── AdminVehicle.jsx       ← One vehicle: map, trips, alerts
 │   │   └── AdminBilling.jsx       ← Manual billing trigger panel
 │   │
 │   ├── components/
-│   │   ├── Paginator.jsx          ← Reusable pagination controls
 │   │   ├── LoadingFallback.jsx    ← Suspense spinner
 │   │   │
 │   │   └── wallet/
@@ -317,12 +313,12 @@ All vehicles in one list, with filters and a search by number or owner. Next to 
 #### `AdminHighways.jsx` — `/admin/highways`
 **Access:** Admin only | **Lazy:** Yes
 
-Full CRUD for highway toll zone definitions. Admins define start/end GPS coordinates and set per-vehicle-type toll rates.
+All highways in one list with the kilometres and tolls of this month. Next to it the picked highway: the vehicles on it now, its four prices, and buttons to start or stop charging and to find its road. A highway without trips that does not charge can be deleted.
 
-- **API Calls:** `GET /highways`, `POST /highways`, `PUT /highways/{id}`, `DELETE /highways/{id}`
-- **State:** `highways` (paginated via `usePagination`), `showModal`, `modalMode`, `formData`
-- **Rate fields:** CAR (₹/km), BIKE (₹/km), TRUCK (₹/km) — buses share the truck rate
-- **Child Components:** `<Paginator />`
+- **Data** (`services/queries.js`): `useAllHighways`, asked again every 10 seconds
+- **Words, prices and points:** `services/adminHighways.js`
+- **Parts** (`ui/`): `RoadVehicles` in `RoadStrip`, `PickTable`, `Field`, `Facts`
+- **Adding** a highway and finding its road wait up to 45 seconds, because the backend asks a route server.
 
 ---
 
@@ -384,22 +380,6 @@ A clickable bell icon in the header with a red unread-count badge. Opens a float
 
 **State:** `notifications`, `unreadCount`, `open`, `dropdownPos`
 **Event listener:** `mousedown` on document — closes dropdown when clicking outside
-
----
-
-#### `Paginator.jsx`
-Reusable pagination control bar. Renders `‹ 1 2 ... 5 ›` with ellipses for large page counts.
-
-**Props:**
-
-| Prop | Type | Purpose |
-|------|------|---------|
-| `page` | Number | Currently active page |
-| `totalPages` | Number | Total page count |
-| `rangeLabel` | String | e.g. `"Showing 11–20 of 45"` |
-| `onPageChange` | Function | Callback when user changes page |
-
-**How it connects to `usePagination`:** The hook handles the data slicing; this component handles only the UI rendering. The parent page passes the hook's output directly as props to this component.
 
 ---
 
@@ -470,31 +450,6 @@ The server keeps the session and identifies it with an `HttpOnly` cookie. `sessi
 ```
 ---
 
-### `hooks/usePagination.js` — Pagination Logic
-
-A custom React hook that handles all the math for chopping a large data array into smaller pages.
-
-**Parameters:**
-
-| Parameter | Type | Default | Purpose |
-|-----------|------|---------|---------|
-| `items` | Array | `[]` | The full data array to paginate |
-| `perPage` | Number | `10` | Items to show per page |
-
-**Returns:**
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `page` | Number | Currently active page (1-indexed, safe) |
-| `setPage` | Function | Change the active page |
-| `totalPages` | Number | Total number of pages |
-| `paged` | Array | Sliced array for the current page only |
-| `rangeLabel` | String | e.g. `"Showing 11–20 of 50"` or `"No records"` |
-
-**Used by:** `AdminHighways.jsx` and any page using `<Paginator />`
-
----
-
 ## 🎨 CSS Architecture
 
 The frontend uses a **8-module CSS system** organized for maintainability. `index.css` acts as the master importer — all 8 files load from there.
@@ -537,9 +492,6 @@ Standard users cannot directly edit vehicles or profile data. The UI enforces th
 ### 5. CSV Export for Bills
 `Bills.jsx` has a "Download" button that generates a downloadable CSV of the user's billing history directly in the browser — no backend call needed.
 
-### 6. Client-Side Pagination
-The `usePagination` hook + `Paginator` component pair provides consistent, accessible pagination across all list views. Works on client-side data (no backend pagination calls required for most views).
-
 ---
 
 ## 🔄 Changes from Previous Version
@@ -562,7 +514,7 @@ This is a summary of what changed since the old `README.md` was written.
 | `Register.jsx` | `/register` | New user account creation |
 | `UserHome.jsx` | `/` | User home: wallet, bill, live and latest trips |
 | `Trips.jsx` | `/trips` | Trips of a month, by vehicle and highway |
-| `AdminHighways.jsx` | `/admin/highways` | GPS highway zone management |
+| `AdminHighways.jsx` | `/admin/highways` | Highways: prices, charging, add, delete |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing trigger panel |
 | `Users.jsx` | `/admin/users` | All users with wallet and vehicles |
 | `AdminVehicle.jsx` | `/admin/vehicles/:vehicleId` | One vehicle: map, trips, alerts |

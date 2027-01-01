@@ -388,21 +388,32 @@ class DetectionTest extends ApiTest {
     // ---- Roads ----
 
     @Test
+    void placesCountFromTheStartInBothDirections() {
+        // 111 km north, and back beside it
+        Road road = new Road(List.of(List.of(new double[] { 10, 78 }, new double[] { 11, 78 }),
+                List.of(new double[] { 11, 78.001 }, new double[] { 10, 78.001 })));
+        assertThat(road.kmFromStart(10.25, 78).orElseThrow()).isCloseTo(27.8, within(0.1));
+        assertThat(road.kmFromStart(10.25, 78.001).orElseThrow()).isCloseTo(27.8, within(0.1));
+        assertThat(road.kmFromStart(10.25, 78.5)).isEmpty();
+    }
+
+    @Test
     void addingAHighwayFindsItsRoadOrSaysItIsAStraightLine() throws Exception {
         postJson("/api/highways", """
                 {"highwayName":"Mumbai-Pune","startLatitude":19.076,"startLongitude":72.8777,"endLatitude":18.5204,
-                 "endLongitude":73.8567,"ratePerKmForCar":3,"ratePerKmForBike":1.5,"ratePerKmForTruck":8,"roadLengthKm":1}""")
+                 "endLongitude":73.8567,"ratePerKmForCar":3,"ratePerKmForBike":1.5,"ratePerKmForTruck":8,
+                 "ratePerKmForBus":7,"roadLengthKm":1}""")
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.roadLengthKm").value(org.hamcrest.Matchers.closeTo(144.7, 1)));
         Highway known = highways.findAll().get(0);
         mvc.perform(get("/api/highways/{id}/road", known.getHighwayId())).andExpect(jsonPath("$.lines.length()").value(2));
 
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/highways/{id}", known.getHighwayId())
-                .contentType(MediaType.APPLICATION_JSON).content("""
-                {"highwayName":"Moved","startLatitude":10,"startLongitude":78,"endLatitude":11,"endLongitude":78,
-                 "ratePerKmForCar":3,"ratePerKmForBike":1.5,"ratePerKmForTruck":8}"""))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.roadUpdatedAt").isEmpty());
-        mvc.perform(get("/api/highways/{id}/road", known.getHighwayId())).andExpect(jsonPath("$.lines[0].length()").value(2));
-        mvc.perform(post("/api/highways/{id}/road", known.getHighwayId())).andExpect(status().isBadGateway());
+        postJson("/api/highways", """
+                {"highwayName":"Unknown road","startLatitude":10,"startLongitude":78,"endLatitude":11,"endLongitude":78,
+                 "ratePerKmForCar":3,"ratePerKmForBike":1.5,"ratePerKmForTruck":8,"ratePerKmForBus":7}""")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.roadUpdatedAt").isEmpty());
+        Highway unknown = highways.findByHighwayName("Unknown road").orElseThrow();
+        mvc.perform(get("/api/highways/{id}/road", unknown.getHighwayId())).andExpect(jsonPath("$.lines[0].length()").value(2));
+        mvc.perform(post("/api/highways/{id}/road", unknown.getHighwayId())).andExpect(status().isBadGateway());
     }
 
     @Test

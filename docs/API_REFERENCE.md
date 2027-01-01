@@ -56,8 +56,8 @@
 | GET | `/api/highways/{id}` | Both | Get highway |
 | GET | `/api/highways/search?name=` | Both | Search by name |
 | POST | `/api/highways` | Admin | Create highway |
-| PUT | `/api/highways/{id}` | Admin | Update highway |
-| DELETE | `/api/highways/{id}` | Admin | Delete highway |
+| PUT | `/api/highways/{id}/prices` | Admin | Change the prices |
+| DELETE | `/api/highways/{id}` | Admin | Delete an unused highway that does not charge |
 | GET | `/api/highways/{id}/road` | Both | Shape used for detection |
 | POST | `/api/highways/{id}/road` | Admin | Look up the real road again |
 | GET | `/api/highway-usage` | Admin | All usage records |
@@ -82,6 +82,9 @@
 | GET | `/api/admin/vehicles/{id}` | Admin | One vehicle with its trips and kilometres by highway |
 | POST | `/api/admin/vehicles/{id}/pause` | Admin | Pause a vehicle: its trips are not charged |
 | POST | `/api/admin/vehicles/{id}/resume` | Admin | Use a paused vehicle again |
+| GET | `/api/admin/highways` | Admin | All highways with prices, kilometres and tolls of this month, and the vehicles there now |
+| POST | `/api/admin/highways/{id}/start` | Admin | Start charging on a highway |
+| POST | `/api/admin/highways/{id}/stop` | Admin | Stop charging on a highway |
 | GET | `/api/admin/bills/recent` | Admin | Recent 20 bills |
 | GET | `/api/admin/bills/duplicates` | Admin | Unpaid bills that repeat another bill |
 | POST | `/api/admin/bills/{id}/void` | Admin | Cancel a duplicate bill |
@@ -389,10 +392,11 @@ Request (optional): { "adminNotes": "Identity verified." }
   "endLatitude": 11.6643, "endLongitude": 78.1460,
   "ratePerKmForCar": 2.5,
   "ratePerKmForBike": 1.5,
-  "ratePerKmForTruck": 4.0
+  "ratePerKmForTruck": 4.0,
+  "ratePerKmForBus": 3.5
 }
 ```
-> **Note:** No `ratePerKmForBus` field — buses use the truck rate.
+All four prices are needed: 0.01 to 1000, with up to 2 decimals. The name must be new and the two points at least 1 km apart, otherwise `400` with a `message`.
 
 **Success (201):**
 ```json
@@ -400,11 +404,34 @@ Request (optional): { "adminNotes": "Identity verified." }
   "highwayId": 1, "highwayName": "NH-44 Bangalore-Salem",
   "startLatitude": 12.9716, "startLongitude": 77.5946,
   "endLatitude": 11.6643, "endLongitude": 78.1460,
-  "ratePerKmForCar": 2.5, "ratePerKmForBike": 1.5, "ratePerKmForTruck": 4.0,
+  "ratePerKmForCar": 2.5, "ratePerKmForBike": 1.5, "ratePerKmForTruck": 4.0, "ratePerKmForBus": 3.5,
+  "chargingStoppedAt": "2027-01-01T21:00:00",
   "roadUpdatedAt": "2026-12-30T21:00:00", "roadLengthKm": 203.4
 }
 ```
-Adding or moving a highway also looks up its real road. If none is found, `roadUpdatedAt` and `roadLengthKm` are `null` and a straight line is used until `POST /api/highways/{id}/road` succeeds (`502` if it does not).
+`chargingStoppedAt` is `null` while a highway charges. A new one does not charge until `POST /api/admin/highways/{id}/start`.
+
+Adding a highway also looks up its real road. If none is found, `roadUpdatedAt` and `roadLengthKm` are `null` and a straight line is used until `POST /api/highways/{id}/road` succeeds (`502` if it does not).
+
+### PUT `/api/highways/{id}/prices`
+The four `ratePerKmFor…` fields as above. Trips that have begun keep their price.
+
+### DELETE `/api/highways/{id}`
+**Success:** `204`. `400` with a `message` if it has trips or still charges.
+
+### POST `/api/admin/highways/{id}/stop` and `/start`
+Stopping ends the trips in progress there; what was driven so far is charged. Until charging is started again, pings on this road count as not on a highway.
+
+### GET `/api/admin/highways`
+```json
+[{
+  "highwayId": 1, "highwayName": "Chennai-Bangalore Highway", "lengthKm": 327.1, "roadKnown": true, "charging": true,
+  "ratePerKmForCar": 2.3, "ratePerKmForBike": 1.1, "ratePerKmForTruck": 6.5, "ratePerKmForBus": 6.5,
+  "kmThisMonth": 7.0, "tollsThisMonth": 34.36, "used": true,
+  "vehicles": [{ "vehicleId": 1, "vehicleType": "CAR", "km": 112.7, "back": false }]
+}]
+```
+`km` counts from the start of the road; `back` means the vehicle drives towards the start.
 
 ### GET `/api/highways/{id}/road`
 `{ "lengthKm": 203.4, "lines": [ [[12.9716, 77.5946], ...], ... ] }`, usually one line per driving direction.

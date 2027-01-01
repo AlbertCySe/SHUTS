@@ -55,11 +55,12 @@ export const getRequest = async (endpoint) => {
  * Generic POST request
  * @param {string} endpoint - API endpoint (e.g., '/users')
  * @param {object} data - Data to send in request body
+ * @param {object} [options] - Settings of axios, such as a longer `timeout`
  * @returns {Promise} Response data or error
  */
-export const postRequest = async (endpoint, data) => {
+export const postRequest = async (endpoint, data, options) => {
     try {
-        const response = await api.post(endpoint, data);
+        const response = await api.post(endpoint, data, options);
         return response.data;
     } catch (error) {
         console.error('POST request failed:', error.message);

@@ -59,7 +59,7 @@ public class HighwayStateProcessor {
     @Transactional(propagation = Propagation.MANDATORY)
     public void process(Vehicle vehicle, LocationTracking ping) {
         VehicleState state = states.findById(vehicle.getVehicleId()).orElseGet(() -> new VehicleState(vehicle.getVehicleId()));
-        List<Highway> highways = highwayService.getAllHighways();
+        List<Highway> highways = highwayService.getChargingHighways();
 
         if (state.getLastPingAt() != null) {
             if (!ping.getTimestamp().isAfter(state.getLastPingAt())) {
@@ -95,6 +95,9 @@ public class HighwayStateProcessor {
         Highway current = highways.stream()
                 .filter(h -> h.getHighwayId().equals(state.getHighwayId())).findFirst().orElse(null);
 
+        if (current == null && state.getHighwayId() != null) {
+            leave(state); // an admin stopped charging on it
+        }
         if (current != null && Duration.between(state.getLastPingAt(), ping.getTimestamp()).compareTo(MAX_SILENCE) > 0) {
             if (state.getTripId() != null) {
                 reportSilence(state, current);
@@ -174,6 +177,17 @@ public class HighwayStateProcessor {
                 String.format("No GPS data since %s while on %s, near %.4f, %.4f. The trip was ended there.",
                         AlertService.format(state.getLastPingAt()), highway == null ? "a highway" : highway.getHighwayName(),
                         state.getLastLatitude(), state.getLastLongitude()));
+    }
+
+    /** Charging stopped on this highway. What was driven up to now is still charged. */
+    @Transactional
+    public void endTripOn(Long highwayId, Long vehicleId) {
+        vehicles.findWithLockByVehicleId(vehicleId);
+        VehicleState state = states.findById(vehicleId).orElseThrow();
+        if (highwayId.equals(state.getHighwayId())) { // it may have left in the meantime
+            leave(state);
+            states.save(state);
+        }
     }
 
     /** Ends the trip of a vehicle that went silent. Pings recorded meanwhile and sent later start a new trip there. */

@@ -92,6 +92,18 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
     @Query("SELECT u.vehicleId, SUM(u.distanceTraveled) FROM HighwayUsage u WHERE u.entryTimestamp >= :start GROUP BY u.vehicleId")
     List<Object[]> sumOfEachVehicleSince(@Param("start") LocalDateTime start);
 
+    /** Trips that began since then by highway and price, as [highway ID, price per kilometre, kilometres] */
+    @Query("SELECT u.highwayId, u.ratePerKm, SUM(u.distanceTraveled) FROM HighwayUsage u WHERE u.entryTimestamp >= :start "
+            + "GROUP BY u.highwayId, u.ratePerKm")
+    List<Object[]> sumOfEachHighwaySince(@Param("start") LocalDateTime start);
+
+    @Query("SELECT DISTINCT u.highwayId FROM HighwayUsage u")
+    Set<Long> findUsedHighways();
+
+    /** Trips in progress */
+    @Query("SELECT u FROM HighwayUsage u WHERE u.exitTimestamp IS NULL AND u.distanceTraveled > 0")
+    List<HighwayUsage> findOpen();
+
     @Query("SELECT u FROM HighwayUsage u WHERE u.distanceTraveled > 0 AND (u.vehicleId, u.entryTimestamp) IN "
             + "(SELECT v.vehicleId, MAX(v.entryTimestamp) FROM HighwayUsage v WHERE v.distanceTraveled > 0 GROUP BY v.vehicleId)")
     List<HighwayUsage> findLatestOfEachVehicle();

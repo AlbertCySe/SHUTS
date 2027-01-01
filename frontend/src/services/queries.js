@@ -70,6 +70,9 @@ export const useUsers = () => useAdminData('users', '/admin/users');
 /** All vehicles with owner, place, alerts and requests. They move, so it is refreshed more often. */
 export const useAllVehicles = () => useAdminData('vehicles', '/admin/vehicles', { refetchInterval: 10_000 });
 
+/** All highways with prices, what was driven and earned this month, and the vehicles on them now */
+export const useAllHighways = () => useAdminData('highways', '/admin/highways', { refetchInterval: 10_000 });
+
 export const isUnknown = (error) => [400, 404].includes(error?.response?.status);
 
 /** One vehicle with its newest `trips` trips and the kilometres on each highway */

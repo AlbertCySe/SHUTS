@@ -79,6 +79,23 @@ public final class Road {
         return Optional.ofNullable(best);
     }
 
+    /** How far a place on the road is from its start, whatever the direction of the vehicle there. Empty if it is not on it. */
+    public Optional<Double> kmFromStart(double lat, double lon) {
+        Double km = null;
+        double offset = Double.POSITIVE_INFINITY;
+        for (Line line : lines) {
+            double length = line.km[line.km.length - 1];
+            for (Match match : line.match(lat, lon, NEAR_METERS)) {
+                if (match.offsetMeters < offset) {
+                    offset = match.offsetMeters;
+                    // The other lines run back to the start, and are a little longer or shorter than the first
+                    km = line == lines.get(0) ? match.km : (1 - match.km / length) * lengthKm();
+                }
+            }
+        }
+        return Optional.ofNullable(km);
+    }
+
     public double lengthKm() {
         return lines.get(0).km[lines.get(0).km.length - 1];
     }

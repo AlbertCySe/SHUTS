@@ -1,297 +1,162 @@
-import { useState, useEffect } from 'react';
-import { getRequest, postRequest, putRequest, deleteRequest } from '../services/api';
-import LoadingFallback from '../components/LoadingFallback';
-import { usePagination } from '../hooks/usePagination';
-import Paginator from '../components/Paginator';
-import './AdminUsersStyles.css';
+import { useEffect, useRef, useState } from 'react';
+import AdminPage, { Picked, WIDE } from '../layout/AdminPage';
+import styles from '../layout/AdminDetails.module.css';
+import FormEnd from '../layout/FormEnd';
+import usePicked from '../layout/usePicked';
+import useTask from '../layout/useTask';
+import { byName, describe, matches, PRICE_MISTAKE, PRICES, readPoint, readPrices } from '../services/adminHighways';
+import { deleteRequest, postRequest, putRequest } from '../services/api';
+import { useAllHighways } from '../services/queries';
+import Button from '../ui/Button';
+import Dialog from '../ui/Dialog';
+import Facts from '../ui/Facts';
+import Failed from '../ui/Failed';
+import Field from '../ui/Field';
+import { monthName, thisMonth } from '../ui/format';
+import PickTable from '../ui/PickTable';
+import { RoadVehicles } from '../ui/RoadStrip';
+import useMedia from '../ui/useMedia';
+import useSettled from '../ui/useSettled';
+import VehicleIcon from '../ui/VehicleIcon';
+import own from './AdminHighways.module.css';
 
-function AdminHighways() {
-    const [highways, setHighways] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+/** Room for the column with the status, and for the one with the distance */
+const TABLET = '(min-width: 600px)';
+const ROOMY = '(min-width: 1200px), (min-width: 800px) and (max-width: 1059.98px)';
 
-    // Modal State
-    const [showModal, setShowModal] = useState(false);
-    const [modalMode, setModalMode] = useState('add');
-    const [formData, setFormData] = useState({
-        highwayId: null,
-        highwayName: '',
-        startLatitude: '',
-        startLongitude: '',
-        endLatitude: '',
-        endLongitude: '',
-        ratePerKmForCar: '',
-        ratePerKmForBike: '',
-        ratePerKmForTruck: ''
+/** The backend asks a route server for the road, in both directions. That can take longer than other requests. */
+const SLOW = { timeout: 45_000 };
+
+/** All highways: what is driven and earned there, prices, starting and stopping to charge, adding and deleting one */
+export default function AdminHighways() {
+    const highways = useAllHighways();
+    const wide = useMedia(WIDE);
+    const tablet = useMedia(TABLET);
+    const roomy = useMedia(ROOMY);
+    const [find, setFind] = useState('');
+    const { task, done, problem, ended, busy, clear, start, close, send } = useTask();
+
+    const all = (highways.data ?? []).map(describe).sort(byName);
+    const list = all.filter((highway) => matches(highway, find));
+    const [open, setPicked] = usePicked(list, wide);
+    const adding = task?.type === 'add';
+
+    const pick = (key) => { if (!busy) { clear(); setPicked(key); } };
+    const add = (form) => send({
+        type: 'add', key: 'add',
+        send: () => postRequest('/highways', form, SLOW),
+        said: ({ highwayName, roadUpdatedAt }) => `${highwayName} is added.${roadUpdatedAt ? '' : ' Its road was not found yet.'}`,
+        then: ({ highwayId }) => { setFind(''); setPicked(String(highwayId)); },
+        lost: 'The server did not answer. Check whether the highway is in the list before you try again.',
     });
-    const [actionLoading, setActionLoading] = useState(false);
 
-    useEffect(() => {
-        fetchHighways();
-    }, []);
-
-    const fetchHighways = async () => {
-        try {
-            setLoading(true);
-            const data = await getRequest('/highways');
-            setHighways(Array.isArray(data) ? data : []);
-        } catch (err) {
-            setError('Failed to load highways from server.');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleAddClick = () => {
-        setModalMode('add');
-        setFormData({
-            highwayId: null,
-            highwayName: '',
-            startLatitude: '',
-            startLongitude: '',
-            endLatitude: '',
-            endLongitude: '',
-            ratePerKmForCar: '',
-            ratePerKmForBike: '',
-            ratePerKmForTruck: ''
-        });
-        setShowModal(true);
-    };
-
-    const handleEditClick = (highway) => {
-        setModalMode('edit');
-        setFormData({ ...highway });
-        setShowModal(true);
-    };
-
-    const handleModalSubmit = async (e) => {
-        e.preventDefault();
-        setActionLoading(true);
-        try {
-            const payload = {
-                highwayName: formData.highwayName,
-                startLatitude: parseFloat(formData.startLatitude),
-                startLongitude: parseFloat(formData.startLongitude),
-                endLatitude: parseFloat(formData.endLatitude),
-                endLongitude: parseFloat(formData.endLongitude),
-                ratePerKmForCar: parseFloat(formData.ratePerKmForCar),
-                ratePerKmForBike: parseFloat(formData.ratePerKmForBike),
-                ratePerKmForTruck: parseFloat(formData.ratePerKmForTruck)
-            };
-
-            if (modalMode === 'add') {
-                await postRequest('/highways', payload);
-            } else {
-                await putRequest(`/highways/${formData.highwayId}`, payload);
-            }
-            setShowModal(false);
-            fetchHighways();
-        } catch (err) {
-            alert(`Failed to ${modalMode} highway. Please verify coordinates and try again.`);
-        } finally {
-            setActionLoading(false);
-        }
-    };
-
-    const handleFindRoad = async (id) => {
-        setActionLoading(true);
-        try {
-            const result = await postRequest(`/highways/${id}/road`);
-            alert(result.message);
-            fetchHighways();
-        } catch (err) {
-            alert(err.response?.data?.message || 'Could not look up the road. Please try again.');
-        } finally {
-            setActionLoading(false);
-        }
-    };
-
-    const handleDelete = async (id, name) => {
-        if (!window.confirm(`Are you sure you want to delete highway "${name}"? This action cannot be undone.`)) {
-            return;
-        }
-
-        try {
-            await deleteRequest(`/highways/${id}`);
-            setHighways(highways.filter(h => h.highwayId !== id));
-        } catch (err) {
-            alert(err.response?.data?.message || 'Failed to delete highway. Please try again.');
-        }
-    };
-
-    const { page, setPage, totalPages, paged: pagedHighways, rangeLabel } = usePagination(highways, 10);
-
-    if (loading) return <LoadingFallback />;
-
+    const shownKey = adding ? 'add' : open?.key;
+    const problemHere = problem && problem.key === shownKey ? problem.text : '';
+    const month = monthName(thisMonth());
+    const columns = ['Highway', roomy && { name: `Driven in ${month}`, end: true }, { name: `Tolls in ${month}`, end: true }, tablet && 'Status'];
+    const title = adding ? 'Add a highway' : open?.name;
+    const details = adding ? <AddForm busy={busy} problem={problemHere} onCancel={close} onSend={add} /> : open && (
+        <HighwayDetails key={open.key} highway={open} deleting={task?.type === 'delete' && task.key === open.key} ended={ended}
+            busy={busy} done={wide ? '' : done} problem={problemHere} showFacts={!roomy}
+            onSend={(wish) => send({ key: open.key, ...wish })} onClose={close}
+            onDelete={() => start({ type: 'delete', key: open.key })} onDeleted={() => setPicked(null)} />
+    );
     return (
-        <div className="page admin-users-page" style={{ maxWidth: '1400px' }}>
-            <h2>🛣️ Highway Management</h2>
-            
-            {error && (
-                <div className="error-message" style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <p>⚠️ {error}</p>
-                    <button className="btn btn-secondary btn-sm" onClick={fetchHighways}>Retry</button>
-                </div>
-            )}
-
-            <div className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                    <h3 style={{ margin: 0 }}>National Highways ({highways.length})</h3>
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                        <button className="admin-btn-add" onClick={handleAddClick}>➕ Add Highway</button>
-                        <button className="admin-btn-refresh" onClick={fetchHighways}>🔄 Refresh</button>
-                    </div>
-                </div>
-
-                <div className="table-responsive">
-                    <table className="custom-data-table">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>Highway Name</th>
-                                <th>Start Params (Lat, Lng)</th>
-                                <th>End Params (Lat, Lng)</th>
-                                <th>Road</th>
-                                <th>CAR Toll</th>
-                                <th>BIKE Toll</th>
-                                <th>TRUCK Toll</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {highways.length === 0 ? (
-                                <tr>
-                                    <td colSpan="9" style={{ textAlign: 'center', padding: '30px', color: '#7f8c8d' }}>
-                                        No highways mapped. Start configuring toll zones.
-                                    </td>
-                                </tr>
-                            ) : (
-                                pagedHighways.map((highway, i) => (
-                                    <tr key={highway.highwayId}>
-                                        <td><span className="admin-id-pill">#{(page - 1) * 10 + i + 1}</span></td>
-                                        <td style={{ fontWeight: '600' }}>{highway.highwayName}</td>
-                                        <td style={{ color: '#7f8c8d', fontSize: '13px' }}>
-                                            {highway.startLatitude.toFixed(4)}, {highway.startLongitude.toFixed(4)}
-                                        </td>
-                                        <td style={{ color: '#7f8c8d', fontSize: '13px' }}>
-                                            {highway.endLatitude.toFixed(4)}, {highway.endLongitude.toFixed(4)}
-                                        </td>
-                                        <td style={{ fontSize: '13px' }}>
-                                            {highway.roadUpdatedAt ? `${highway.roadLengthKm} km` : (
-                                                <button
-                                                    className="admin-btn-sm admin-btn-edit"
-                                                    disabled={actionLoading}
-                                                    onClick={() => handleFindRoad(highway.highwayId)}
-                                                    title="The real road is not known, so only vehicles on the straight line between both ends are charged"
-                                                >
-                                                    ⚠️ Find road
-                                                </button>
-                                            )}
-                                        </td>
-                                        <td style={{ fontWeight: '500', color: '#27ae60' }}>₹{highway.ratePerKmForCar}/km</td>
-                                        <td style={{ fontWeight: '500', color: '#f39c12' }}>₹{highway.ratePerKmForBike}/km</td>
-                                        <td style={{ fontWeight: '500', color: '#c0392b' }}>₹{highway.ratePerKmForTruck}/km</td>
-                                        <td>
-                                            <div className="admin-action-group">
-                                                <button 
-                                                    className="admin-btn-sm admin-btn-edit" 
-                                                    onClick={() => handleEditClick(highway)}
-                                                    title="Edit Highway"
-                                                >
-                                                    ✏️ Edit
-                                                </button>
-                                                <button 
-                                                    className="admin-btn-sm admin-btn-delete" 
-                                                    onClick={() => handleDelete(highway.highwayId, highway.highwayName)}
-                                                    title="Delete Highway"
-                                                >
-                                                    🗑️ Delete
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-                <Paginator page={page} totalPages={totalPages} rangeLabel={rangeLabel} onPageChange={setPage} />
+        <AdminPage title={highways.data ? `${all.length} ${all.length === 1 ? 'highway' : 'highways'}` : 'Highways'} done={done}
+            problem={problem && !problemHere ? problem.text : ''}
+            search={{ label: 'Name of a highway', value: find, onChange: (text) => { clear(); setFind(text); } }}
+            action={<Button disabled={busy} onClick={() => start({ type: 'add' })}>Add highway</Button>}>
+            <div>
+                <Failed queries={[highways]} />
+                {highways.isPending && <p className={styles.none}>Loading the highways…</p>}
+                {list.length > 0 && (
+                    <PickTable columns={columns.filter(Boolean)} picked={adding ? null : open?.key} onPick={pick}
+                        rows={list.map(({ key, name, length, km, tolls, state, charging, problem: wrong }) => ({
+                            key, title: name, note: tablet ? length : state, problem: !tablet && wrong,
+                            cells: [
+                                roomy && km, tolls,
+                                tablet && <span className={wrong ? styles.red : charging ? styles.green : styles.soft}>{state}</span>,
+                            ].filter(Boolean),
+                        }))} />
+                )}
+                {highways.data && list.length === 0 && <p className={styles.none}>{all.length ? 'No highway matches.' : 'There are no highways yet.'}</p>}
             </div>
+            {details && (wide
+                ? <Picked label={adding ? 'Add a highway' : 'Selected highway'}><h2 className={styles.title}>{title}</h2>{details}</Picked>
+                : (
+                    <Dialog key={shownKey} title={title} focusTitle={!adding}
+                        onClose={() => { if (!busy) { if (task) close(); else pick(null); } }}>{details}</Dialog>
+                ))}
+        </AdminPage>
+    );
+}
 
-            {/* ── Highway Add/Edit Modal (Overlay) ── */}
-            {showModal && (
-                <div style={{
-                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-                    backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 1000,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    padding: '20px'
-                }}>
-                    <div className="card" style={{ width: '600px', maxWidth: '100%', margin: 0, maxHeight: '90vh', overflowY: 'auto' }}>
-                        <h3 style={{ marginTop: 0 }}>{modalMode === 'add' ? '➕ Add New Highway' : '✏️ Edit Highway Configuration'}</h3>
-                        
-                        <form onSubmit={handleModalSubmit} className="form" style={{ marginTop: '20px' }}>
-                            <div className="form-group" style={{ marginBottom: '16px' }}>
-                                <label style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold' }}>Highway Name & Number: *</label>
-                                <input 
-                                    type="text" 
-                                    value={formData.highwayName} 
-                                    onChange={e => setFormData({...formData, highwayName: e.target.value.toUpperCase()})} 
-                                    style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #ddd', textTransform: 'uppercase' }}
-                                    placeholder="e.g. NH-44 CHENNAI-BANGALORE"
-                                    required
-                                    disabled={actionLoading}
-                                />
-                            </div>
+function HighwayDetails({ highway, deleting, ended, busy, done, problem, showFacts, onSend, onClose, onDelete, onDeleted }) {
+    const { highwayId, name, charging, roadKnown, lengthKm, length, state, now, vehicles, facts, prices, canDelete } = highway;
+    const [wrong, setWrong] = useState('');
+    const line = useRef(null);
+    const justChanged = ended === 'charging';
 
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '15px' }}>
-                                <div className="form-group">
-                                    <label style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold' }}>Start Latitude: *</label>
-                                    <input type="number" step="0.000000001" value={formData.startLatitude} onChange={e => setFormData({...formData, startLatitude: e.target.value})} style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #ddd' }} required disabled={actionLoading} />
-                                </div>
-                                <div className="form-group">
-                                    <label style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold' }}>Start Longitude: *</label>
-                                    <input type="number" step="0.000000001" value={formData.startLongitude} onChange={e => setFormData({...formData, startLongitude: e.target.value})} style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #ddd' }} required disabled={actionLoading} />
-                                </div>
-                            </div>
+    // The button that had the focus is gone
+    useEffect(() => { if (justChanged) line.current.focus(); }, [charging, justChanged]);
 
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '20px' }}>
-                                <div className="form-group">
-                                    <label style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold' }}>End Latitude: *</label>
-                                    <input type="number" step="0.000000001" value={formData.endLatitude} onChange={e => setFormData({...formData, endLatitude: e.target.value})} style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #ddd' }} required disabled={actionLoading} />
-                                </div>
-                                <div className="form-group">
-                                    <label style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold' }}>End Longitude: *</label>
-                                    <input type="number" step="0.000000001" value={formData.endLongitude} onChange={e => setFormData({...formData, endLongitude: e.target.value})} style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #ddd' }} required disabled={actionLoading} />
-                                </div>
-                            </div>
-
-                            <div style={{ borderTop: '1px solid #eee', margin: '20px 0', paddingTop: '15px' }}>
-                                <h4 style={{ margin: '0 0 15px 0', color: '#34495e' }}>Toll Pricing per Kilometer (₹)</h4>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '15px', marginBottom: '24px' }}>
-                                    <div className="form-group">
-                                        <label style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold', color: '#27ae60' }}>CAR Rate: *</label>
-                                        <input type="number" step="0.01" min="0" value={formData.ratePerKmForCar} onChange={e => setFormData({...formData, ratePerKmForCar: e.target.value})} style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #ddd' }} required disabled={actionLoading} />
-                                    </div>
-                                    <div className="form-group">
-                                        <label style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold', color: '#f39c12' }}>BIKE Rate: *</label>
-                                        <input type="number" step="0.01" min="0" value={formData.ratePerKmForBike} onChange={e => setFormData({...formData, ratePerKmForBike: e.target.value})} style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #ddd' }} required disabled={actionLoading} />
-                                    </div>
-                                    <div className="form-group">
-                                        <label style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold', color: '#c0392b' }}>TRUCK Rate: *</label>
-                                        <input type="number" step="0.01" min="0" value={formData.ratePerKmForTruck} onChange={e => setFormData({...formData, ratePerKmForTruck: e.target.value})} style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #ddd' }} required disabled={actionLoading} />
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div style={{ display: 'flex', gap: '12px' }}>
-                                <button type="submit" className="btn btn-primary" style={{ flex: 1, padding: '12px' }} disabled={actionLoading}>
-                                    {actionLoading ? 'Saving Highway Info...' : '💾 Save Highway'}
-                                </button>
-                                <button type="button" className="btn btn-secondary" style={{ flex: 1, padding: '12px' }} onClick={() => setShowModal(false)} disabled={actionLoading}>
-                                    ✕ Cancel
-                                </button>
-                            </div>
-                        </form>
+    const save = (event) => {
+        event.preventDefault();
+        const typed = readPrices(new FormData(event.target));
+        const same = typed && PRICES.every(([, , field]) => typed[field] === prices[field]);
+        const mistake = !typed ? PRICE_MISTAKE : same ? 'You have not changed any price yet.' : '';
+        setWrong(mistake);
+        if (!mistake && !busy) {
+            onSend({ type: 'prices', send: () => putRequest(`/highways/${highwayId}/prices`, typed), said: () => `New prices saved for ${name}.` });
+        }
+    };
+    const charge = () => {
+        setWrong('');
+        onSend({
+            type: 'charging', send: () => postRequest(`/admin/highways/${highwayId}/${charging ? 'stop' : 'start'}`, {}),
+            said: () => (charging ? `${name} no longer charges tolls.` : `${name} charges tolls from now on.`),
+        });
+    };
+    const findRoad = () => onSend({
+        type: 'road', send: () => postRequest(`/highways/${highwayId}/road`, {}, SLOW), said: ({ message }) => `${name}: ${message}`,
+    });
+    return (
+        <div className={styles.details}>
+            <p ref={line} tabIndex={-1} className={`${styles.status} ${styles.strong} ${charging ? styles.green : styles.soft}`}>{charging ? 'Charging' : state}</p>
+            {done && <p role="status" className={styles.done}>{done}</p>}
+            <div className={own.road}>
+                <RoadVehicles vehicles={vehicles} roadKm={lengthKm} label={`${length}. ${now}`} />
+                <div className={own.below}>
+                    <p>{now}</p>
+                    <button type="button" className={own.find} disabled={busy} onClick={findRoad}>{roadKnown ? 'Find road again' : 'Find road'}</button>
+                </div>
+                {!roadKnown && (
+                    <p className={styles.problem}>The real road is not known. Only vehicles on the straight line between both ends can be charged.</p>
+                )}
+            </div>
+            {showFacts && <Facts facts={facts} />}
+            <form onSubmit={save} onChange={() => setWrong('')} className={styles.form}>
+                <PriceFields key={Object.values(prices).join()} prices={prices} />
+                <p className={styles.text}>
+                    {charging ? 'New prices count for trips that start after you save.' : 'Nobody is charged on it until you press Start charging.'}
+                </p>
+                {(wrong || problem) && <p role="alert" className={styles.problem}>{wrong || problem}</p>}
+                {!deleting && (
+                    <div className={styles.buttons}>
+                        <Button type="submit" disabled={busy}>Save prices</Button>
+                        <ChargeButton key={String(charging)} charging={charging} busy={busy} onPress={charge} />
+                        {canDelete && <Button kind="danger" autoFocus={ended === 'delete'} disabled={busy} onClick={onDelete}>Delete</Button>}
+                    </div>
+                )}
+            </form>
+            {deleting && (
+                <div className={`${styles.form} ${styles.part}`}>
+                    <p className={styles.text}>Delete {name}? This cannot be undone.</p>
+                    <div className={styles.actions}>
+                        <Button kind="danger" disabled={busy} onClick={() => onSend({
+                            type: 'delete', send: () => deleteRequest(`/highways/${highwayId}`), said: () => `${name} is deleted.`, then: onDeleted,
+                        })}>Delete highway</Button>
+                        <Button kind="quiet" autoFocus disabled={busy} onClick={onClose}>Keep it</Button>
                     </div>
                 </div>
             )}
@@ -299,4 +164,58 @@ function AdminHighways() {
     );
 }
 
-export default AdminHighways;
+/** A new button after each change, so the second half of a double click does not undo it */
+function ChargeButton({ charging, busy, onPress }) {
+    const settled = useSettled();
+    return (
+        <Button kind={charging ? 'danger' : 'quiet'} disabled={busy} onClick={() => { if (settled()) onPress(); }}>
+            {charging ? 'Stop charging' : 'Start charging'}
+        </Button>
+    );
+}
+
+function PriceFields({ prices = {} }) {
+    return (
+        <fieldset className={own.group}>
+            <legend>Price per km, in ₹</legend>
+            <div className={own.pair}>
+                {PRICES.map(([type, label, field]) => (
+                    <Field key={field} name={field} defaultValue={prices[field]} required inputMode="decimal" autoComplete="off" maxLength={8}
+                        label={<span className={own.type}><span aria-hidden="true"><VehicleIcon type={type} ground="var(--panel)" /></span>{label}</span>} />
+                ))}
+            </div>
+        </fieldset>
+    );
+}
+
+/** `onSend` gets what the backend needs */
+function AddForm({ busy, problem, onCancel, onSend }) {
+    const [wrong, setWrong] = useState('');
+    const submit = (event) => {
+        event.preventDefault();
+        const form = new FormData(event.target);
+        const [from, to, prices] = [readPoint(form.get('start')), readPoint(form.get('end')), readPrices(form)];
+        const mistake = !from || !to ? 'Enter both points as two numbers with a comma, like 10.7905, 78.7047.' : !prices ? PRICE_MISTAKE : '';
+        setWrong(mistake);
+        if (mistake || busy) return;
+        onSend({
+            highwayName: form.get('name').trim(), ...prices,
+            startLatitude: from[0], startLongitude: from[1], endLatitude: to[0], endLongitude: to[1],
+        });
+    };
+    return (
+        <form onSubmit={submit} onChange={() => setWrong('')} className={styles.form}>
+            <Field label="Name" name="name" placeholder="Trichy-Madurai Highway" required maxLength={100} autoComplete="off" autoFocus />
+            <div className={own.group}>
+                <div className={own.pair}>
+                    <Field label="Start point" name="start" placeholder="10.7905, 78.7047" required autoComplete="off" />
+                    <Field label="End point" name="end" placeholder="9.9252, 78.1198" required autoComplete="off" />
+                </div>
+                <p className={own.hint}>Right-click a place in Google Maps to copy its point. SHUTS finds the road between them.</p>
+            </div>
+            <PriceFields />
+            <p className={styles.text}>Nobody is charged on it until you press Start charging.</p>
+            <FormEnd busy={busy} problem={wrong || problem} label={busy ? 'Finding the road…' : 'Add highway'} onCancel={onCancel} />
+        </form>
+    );
+}

@@ -1,8 +1,10 @@
 package com.highway.tolling.controller;
 
 import java.util.Map;
+import com.highway.tolling.dto.HighwayForms;
 import com.highway.tolling.model.Highway;
 import com.highway.tolling.service.HighwayService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,17 +29,12 @@ public class HighwayController {
     }
 
     /**
-     * Create a new highway
+     * Add a highway (admin). Charging must be started afterwards.
      * POST /api/highways
      */
     @PostMapping
-    public ResponseEntity<Highway> createHighway(@RequestBody Highway highway) {
-        try {
-            Highway createdHighway = highwayService.createHighway(highway);
-            return new ResponseEntity<>(createdHighway, HttpStatus.CREATED);
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
-        }
+    public ResponseEntity<Highway> addHighway(@Valid @RequestBody HighwayForms.NewHighway form) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(highwayService.addHighway(form));
     }
 
     /**
@@ -73,33 +70,22 @@ public class HighwayController {
     }
 
     /**
-     * Update highway information
-     * PUT /api/highways/{highwayId}
+     * Change the prices per kilometre (admin). Only trips that begin afterwards use them.
+     * PUT /api/highways/{highwayId}/prices
      */
-    @PutMapping("/{highwayId}")
-    public ResponseEntity<Highway> updateHighway(@PathVariable Long highwayId, @RequestBody Highway highway) {
-        try {
-            Highway updatedHighway = highwayService.updateHighway(highwayId, highway);
-            return new ResponseEntity<>(updatedHighway, HttpStatus.OK);
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(null, HttpStatus.NOT_FOUND);
-        }
+    @PutMapping("/{highwayId}/prices")
+    public Highway changePrices(@PathVariable Long highwayId, @Valid @RequestBody HighwayForms.Prices prices) {
+        return highwayService.changePrices(highwayId, prices);
     }
 
     /**
-     * Delete a highway
+     * Delete a highway that has no trips and does not charge (admin)
      * DELETE /api/highways/{highwayId}
      */
     @DeleteMapping("/{highwayId}")
-    public ResponseEntity<?> deleteHighway(@PathVariable Long highwayId) {
-        try {
-            highwayService.deleteHighway(highwayId);
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-        } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        }
+    public ResponseEntity<Void> deleteHighway(@PathVariable Long highwayId) {
+        highwayService.deleteHighway(highwayId);
+        return ResponseEntity.noContent().build();
     }
 
     /**
@@ -120,14 +106,20 @@ public class HighwayController {
      */
     @PostMapping("/{highwayId}/road")
     public ResponseEntity<Map<String, Object>> findRoad(@PathVariable Long highwayId) {
-        try {
-            return highwayService.findRoad(highwayId)
-                    .map(highway -> ResponseEntity.ok(Map.<String, Object>of("success", true,
-                            "message", "Road found: " + highway.getRoadLengthKm() + " km.")))
-                    .orElse(ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("success", false, "message",
-                            "No road was found between the two ends. Check the coordinates and the internet connection.")));
-        } catch (NoSuchElementException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", e.getMessage()));
-        }
+        return highwayService.findRoad(highwayId)
+                .map(highway -> ResponseEntity.ok(Map.<String, Object>of("success", true,
+                        "message", "Road found: " + highway.getRoadLengthKm() + " km.")))
+                .orElse(ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("success", false, "message",
+                        "No road was found between the two ends. Check the internet connection and try again.")));
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<Map<String, Object>> notFound(NoSuchElementException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> refused(IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
     }
 }

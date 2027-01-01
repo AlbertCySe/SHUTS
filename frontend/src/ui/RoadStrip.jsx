@@ -54,6 +54,25 @@ export function RoadPlace({ type, km, roadKm }) {
     );
 }
 
+/** A whole road with the vehicles on it now: { vehicleId, vehicleType, km, back }, where `back` means towards kilometre 0 */
+export function RoadVehicles({ vehicles, roadKm, label }) {
+    return (
+        <div role="img" aria-label={label} className={styles.strip}>
+            <div className={styles.stones}>
+                <Stone km={0} />
+                {vehicles.map(({ vehicleId, vehicleType, km, back }) => (
+                    <span key={vehicleId} className={back ? `${styles.vehicle} ${styles.back}` : styles.vehicle}
+                        style={{ '--at': `calc(13px + (100% - 26px) * ${Math.min(1, Math.max(0, km / roadKm)).toFixed(4)})` }}>
+                        <VehicleIcon type={vehicleType} ground="var(--panel)" />
+                    </span>
+                ))}
+                <Stone km={Math.round(roadKm)} />
+            </div>
+            <div className={styles.track} />
+        </div>
+    );
+}
+
 /** A kilometre stone as on Indian national highways: yellow on top */
 function Stone({ km }) {
     return <span className={styles.stone}>{km}</span>;

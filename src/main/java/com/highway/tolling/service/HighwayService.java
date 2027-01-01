@@ -1,5 +1,6 @@
 package com.highway.tolling.service;
 
+import com.highway.tolling.dto.HighwayForms;
 import java.time.LocalDateTime;
 import com.highway.tolling.model.HighwayPath;
 import com.highway.tolling.repository.HighwayPathRepository;
@@ -8,6 +9,7 @@ import com.highway.tolling.model.Highway;
 import com.highway.tolling.repository.HighwayRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -19,6 +21,8 @@ import java.util.Optional;
  */
 @Service
 public class HighwayService {
+
+    private static final double MIN_LENGTH_KM = 1;
 
     private final HighwayRepository highwayRepository;
     private final HighwayUsageRepository usageRepository;
@@ -36,21 +40,74 @@ public class HighwayService {
         this.highwayRepository = highwayRepository;
     }
 
-    /**
-     * Create a new highway
-     * 
-     * @param highway the highway to create
-     * @return the created highway
-     */
-    public Highway createHighway(Highway highway) {
-        // Check if highway already exists
-        if (highwayRepository.existsByHighwayName(highway.getHighwayName())) {
-            throw new RuntimeException("Highway with name " + highway.getHighwayName() + " already exists");
+    /** An admin adds a highway. Nobody pays there until charging is started. */
+    public Highway addHighway(HighwayForms.NewHighway form) {
+        String name = form.highwayName().trim();
+        if (highwayRepository.existsByHighwayNameIgnoreCase(name)) {
+            throw new IllegalArgumentException("There is already a highway with this name.");
         }
-        highway.setHighwayId(null); // always a new row, whatever the request says
+        checkPoint(form.startLatitude(), form.startLongitude());
+        checkPoint(form.endLatitude(), form.endLongitude());
+        if (DistanceCalculatorService.haversineKm(form.startLatitude(), form.startLongitude(),
+                form.endLatitude(), form.endLongitude()) < MIN_LENGTH_KM) {
+            throw new IllegalArgumentException("The two points must be at least 1 km apart.");
+        }
+        Highway highway = new Highway();
+        highway.setHighwayName(name);
+        highway.setStartLatitude(form.startLatitude());
+        highway.setStartLongitude(form.startLongitude());
+        highway.setEndLatitude(form.endLatitude());
+        highway.setEndLongitude(form.endLongitude());
+        setPrices(highway, form.prices());
+        highway.setChargingStoppedAt(LocalDateTime.now());
+        return createHighway(highway);
+    }
+
+    private static void checkPoint(Double latitude, Double longitude) {
+        if (latitude == null || longitude == null || !(Math.abs(latitude) <= 90) || !(Math.abs(longitude) <= 180)) {
+            throw new IllegalArgumentException("Enter both points as latitude and longitude, like 10.7905, 78.7047.");
+        }
+    }
+
+    private static void setPrices(Highway highway, HighwayForms.Prices prices) {
+        highway.setRatePerKmForCar(prices.ratePerKmForCar().doubleValue());
+        highway.setRatePerKmForBike(prices.ratePerKmForBike().doubleValue());
+        highway.setRatePerKmForTruck(prices.ratePerKmForTruck().doubleValue());
+        highway.setRatePerKmForBus(prices.ratePerKmForBus().doubleValue());
+    }
+
+    /** Saves a highway and looks up its road */
+    public Highway createHighway(Highway highway) {
         highway = highwayRepository.save(highway);
         findRoad(highway);
         return highway;
+    }
+
+    /** Trips that have begun keep their price. */
+    @Transactional
+    public Highway changePrices(Long highwayId, HighwayForms.Prices prices) {
+        Highway highway = find(highwayId);
+        setPrices(highway, prices);
+        return highwayRepository.save(highway);
+    }
+
+    /** Trips in progress are not ended here, see AdminHighwayService. */
+    @Transactional
+    public void setCharging(Long highwayId, boolean charging) {
+        Highway highway = find(highwayId);
+        if (charging != (highway.getChargingStoppedAt() == null)) {
+            highway.setChargingStoppedAt(charging ? null : LocalDateTime.now());
+            highwayRepository.save(highway);
+        }
+    }
+
+    private Highway find(Long highwayId) {
+        return highwayRepository.findById(highwayId)
+                .orElseThrow(() -> new NoSuchElementException("This highway does not exist any more."));
+    }
+
+    public List<Highway> getChargingHighways() {
+        return highwayRepository.findByChargingStoppedAtIsNull();
     }
 
     /**
@@ -83,48 +140,12 @@ public class HighwayService {
     }
 
     /**
-     * Update highway information
-     * 
-     * @param highwayId      the highway ID
-     * @param updatedHighway the updated highway data
-     * @return the updated highway
-     */
-    public Highway updateHighway(Long highwayId, Highway updatedHighway) {
-        Highway highway = highwayRepository.findById(highwayId)
-                .orElseThrow(() -> new RuntimeException("Highway not found with id: " + highwayId));
-
-        boolean moved = !highway.getStartLatitude().equals(updatedHighway.getStartLatitude())
-                || !highway.getStartLongitude().equals(updatedHighway.getStartLongitude())
-                || !highway.getEndLatitude().equals(updatedHighway.getEndLatitude())
-                || !highway.getEndLongitude().equals(updatedHighway.getEndLongitude());
-
-        highway.setHighwayName(updatedHighway.getHighwayName());
-        highway.setStartLatitude(updatedHighway.getStartLatitude());
-        highway.setStartLongitude(updatedHighway.getStartLongitude());
-        highway.setEndLatitude(updatedHighway.getEndLatitude());
-        highway.setEndLongitude(updatedHighway.getEndLongitude());
-        highway.setRatePerKmForCar(updatedHighway.getRatePerKmForCar());
-        highway.setRatePerKmForBike(updatedHighway.getRatePerKmForBike());
-        highway.setRatePerKmForTruck(updatedHighway.getRatePerKmForTruck());
-
-        if (moved) {
-            highway.setRoad(null, null); // the old road no longer fits
-        }
-        highway = highwayRepository.save(highway);
-        if (highway.getRoadUpdatedAt() == null) {
-            findRoad(highway);
-        }
-        return highway;
-    }
-
-    /**
      * Look up the real road again, for example after the route server was unreachable
      *
      * @return the highway, or empty if no road was found
      */
     public Optional<Highway> findRoad(Long highwayId) {
-        Highway highway = highwayRepository.findById(highwayId)
-                .orElseThrow(() -> new NoSuchElementException("Highway not found."));
+        Highway highway = find(highwayId);
         return findRoad(highway) ? Optional.of(highway) : Optional.empty();
     }
 
@@ -158,21 +179,17 @@ public class HighwayService {
         return highwayRepository.findById(highwayId).map(detection::roadOf);
     }
 
-    /**
-     * Delete a highway
-     * 
-     * @param highwayId the highway ID to delete
-     */
+    /** Only possible while nobody can start a trip there, and if nobody ever did */
+    @Transactional
     public void deleteHighway(Long highwayId) {
-        if (!highwayRepository.existsById(highwayId)) {
-            throw new RuntimeException("Highway not found with id: " + highwayId);
-        }
+        Highway highway = find(highwayId);
         if (usageRepository.existsByHighwayId(highwayId)) {
-            throw new IllegalStateException("This highway has recorded trips, so it cannot be deleted.");
+            throw new IllegalArgumentException("This highway has recorded trips, so it cannot be deleted.");
         }
-        highwayRepository.deleteById(highwayId);
-        if (pathRepository.existsById(highwayId)) {
-            pathRepository.deleteById(highwayId);
+        if (highway.getChargingStoppedAt() == null) {
+            throw new IllegalArgumentException("Stop charging on this highway before you delete it.");
         }
+        pathRepository.findById(highwayId).ifPresent(pathRepository::delete);
+        highwayRepository.delete(highway);
     }
 }

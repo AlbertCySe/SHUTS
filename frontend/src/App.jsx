@@ -72,14 +72,14 @@ function App() {
                     <Route path="/admin/users" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><Users /></ProtectedRoute>} />
                     <Route path="/admin/vehicles" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminVehicles /></ProtectedRoute>} />
                     <Route path="/admin/vehicles/:vehicleId" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminVehicle /></ProtectedRoute>} />
+                    <Route path="/admin/highways" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminHighways /></ProtectedRoute>} />
                     <Route path="/admin/reports" element={<Navigate to="/admin/vehicles" replace />} />
                     <Route path="/admin/wallets" element={<Navigate to="/admin/users" replace />} />
                     <Route path="/admin/alerts" element={<Navigate to="/admin" replace />} />
                     <Route path="/admin/profile-requests" element={<Navigate to="/admin" replace />} />
 
-                    {/* Pages that still have the old look */}
+                    {/* The page that still has the old look */}
                     <Route element={<div className="container old-page"><Outlet /></div>}>
-                        <Route path="/admin/highways" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminHighways /></ProtectedRoute>} />
                         <Route path="/admin/billing" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminBilling /></ProtectedRoute>} />
                         <Route path="*" element={<NotFound />} />
                     </Route>

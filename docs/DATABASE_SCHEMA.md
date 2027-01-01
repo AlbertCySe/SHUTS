@@ -120,11 +120,11 @@ vehicles ──1:1──► vehicle_state
 | `end_longitude` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | End of the highway |
 | `rate_per_km_for_car` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Toll rate ₹/km for CAR type |
 | `rate_per_km_for_bike` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Toll rate ₹/km for BIKE type |
-| `rate_per_km_for_truck` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Toll rate ₹/km for TRUCK **and BUS** types |
+| `rate_per_km_for_truck` | `Double` | `DOUBLE PRECISION` | ✅ | ❌ | Toll rate ₹/km for TRUCK type |
+| `rate_per_km_for_bus` | `Double` | `DOUBLE` | ❌ | ❌ | Toll rate ₹/km for BUS type. Empty in highways from before January 2027: then buses pay the truck rate |
+| `charging_stopped_at` | `LocalDateTime` | `DATETIME(6)` | ❌ | ❌ | Since when nobody is charged there; empty means the highway charges |
 | `road_updated_at` | `LocalDateTime` | `DATETIME(6)` | ❌ | ❌ | When the real road was stored; empty means a straight line is used |
 | `road_length_km` | `Double` | `DOUBLE` | ❌ | ❌ | Length of that road |
-
-> ⚠️ **Important:** There is **no separate `rate_per_km_for_bus` column**. The `HighwayUsageAggregationService` uses the `rate_per_km_for_truck` value when calculating tolls for BUS type vehicles. This is a deliberate design decision — buses and trucks are treated at the same commercial rate tier.
 
 ### `highway_paths`
 Shape of the road: `highway_id` (key) and `points`, one encoded line per driving direction. Written by `RoadFinder`; `Road` reads it.
@@ -370,7 +370,6 @@ INSERT or UPDATE → data_anomalies (one open alert per vehicle and type)
 | What Was Wrong | Correction |
 |---------------|-----------|
 | `users` had a `role` column | No role column exists — admin is hardcoded in `AuthController` |
-| `highways` had `rate_per_km_for_bus` | No bus column — buses use `rate_per_km_for_truck` |
 | `highway_usage` used `entry_time`/`exit_time` | Actual columns: `entry_timestamp`/`exit_timestamp` |
 | `highway_usage` used `distance_travelled` | Actual column: `distance_traveled` |
 | `bills` missing `auto_deduct_attempted` | Column exists — prevents double-deduction by scheduler |
