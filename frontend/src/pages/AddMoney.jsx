@@ -1,8 +1,9 @@
 import { useId, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { postRequest, problemOf } from '../services/api';
 import { getSession } from '../services/auth';
+import useSend from '../services/useSend';
 import Button from '../ui/Button';
 import { rupees } from '../ui/format';
 import SampleQr from '../ui/SampleQr';
@@ -30,7 +31,7 @@ export default function AddMoney() {
     const value = Number(text);
     const problem = problemWith(text, value);
 
-    const request = useMutation({
+    const request = useSend({
         mutationFn: () => postRequest(`/wallets/user/${userId}/recharge-request`, { amount: value }),
         onSettled: () => queryClient.invalidateQueries({ queryKey: ['user', userId] }),
     });

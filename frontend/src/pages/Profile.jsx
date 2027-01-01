@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import useLogOut from '../layout/useLogOut';
 import { postRequest, problemOf } from '../services/api';
 import { getSession } from '../services/auth';
 import { changeNames, changesOf, DETAILS } from '../services/profile';
 import { useProfile, useProfileRequests } from '../services/queries';
+import useSend from '../services/useSend';
 import Button from '../ui/Button';
 import Dialog, { DialogButtons } from '../ui/Dialog';
 import Failed from '../ui/Failed';
@@ -23,7 +24,7 @@ export default function Profile({ onLogout }) {
     const [form, setForm] = useState(null); // 'dialog' on phones, 'card' on wide screens, where it replaces the details
     const [returned, setReturned] = useState(false);
 
-    const request = useMutation({
+    const request = useSend({
         mutationFn: (changes) => postRequest('/profile-requests', { userId: String(userId), ...changes }),
         // Also after a failure: the request may have arrived although the answer got lost
         onSettled: () => queryClient.invalidateQueries({ queryKey: ['user', userId] }),
@@ -133,7 +134,7 @@ function DetailsForm({ user, busy, problem, onCancel, onSend }) {
 }
 
 function Password({ userId }) {
-    const link = useMutation({ mutationFn: () => postRequest(`/users/${userId}/password-link`, {}) });
+    const link = useSend({ mutationFn: () => postRequest(`/users/${userId}/password-link`, {}) });
     return (
         <section aria-labelledby="password" className={styles.password}>
             <div>

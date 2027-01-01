@@ -5,7 +5,6 @@ import com.highway.tolling.model.HighwayUsage;
 import com.highway.tolling.repository.HighwayUsageRepository;
 import com.highway.tolling.service.HighwayUsageAggregationService;
 import com.highway.tolling.service.TripService;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -58,14 +57,7 @@ public class HighwayUsageController {
     @GetMapping("/summary/{vehicleId}")
     @PreAuthorize("@access.ownsVehicle(#vehicleId)")
     public ResponseEntity<?> getUsageSummary(@PathVariable Long vehicleId) {
-        try {
-            HighwayUsageAggregationService.VehicleUsageSummary summary = aggregationService
-                    .getVehicleUsageSummary(vehicleId);
-            return ResponseEntity.ok(summary);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Error retrieving usage summary: " + e.getMessage());
-        }
+        return ResponseEntity.ok(aggregationService.getVehicleUsageSummary(vehicleId));
     }
 
     /**

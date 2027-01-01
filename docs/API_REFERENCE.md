@@ -40,13 +40,10 @@
 | GET | `/api/users/{id}` | Both | Get user |
 | PUT | `/api/users/{id}` | Admin | Change name, email and phone number |
 | GET | `/api/users/{id}/vehicles` | User | User's vehicles |
-| POST | `/api/users/{id}/vehicles` | Admin | Add vehicle (admin bypass) |
+| POST | `/api/users/{id}/vehicles` | Admin | Add a vehicle without a request |
 | POST | `/api/users/{id}/password-link` | User | Email a link for a new password |
 | GET | `/api/vehicles` | Both | All vehicles (optional paging) |
 | GET | `/api/vehicles/{id}` | Both | Get vehicle |
-| PUT | `/api/vehicles/{id}` | Admin | Update vehicle |
-| PATCH | `/api/vehicles/{id}/toggle-status` | Admin | Toggle ACTIVE/INACTIVE |
-| DELETE | `/api/vehicles/{id}` | Admin | Delete vehicle |
 | POST | `/api/vehicle-requests` | User | Submit lifecycle request |
 | GET | `/api/vehicle-requests/user/{id}` | User | Own requests |
 | PUT | `/api/vehicle-requests/{id}/approve` | Admin | Approve request |
@@ -84,7 +81,9 @@
 | PUT | `/api/notifications/{id}/read` | User | Mark one read |
 | PUT | `/api/notifications/user/{id}/read-all` | User | Mark all read |
 | GET | `/api/admin/stats` | Admin | System statistics |
-| GET | `/api/admin/vehicles` | Admin | Enriched vehicle list |
+| GET | `/api/admin/vehicles` | Admin | All vehicles with owner, place, distance, alerts and open request |
+| POST | `/api/admin/vehicles/{id}/pause` | Admin | Pause a vehicle: its trips are not charged |
+| POST | `/api/admin/vehicles/{id}/resume` | Admin | Use a paused vehicle again |
 | GET | `/api/admin/bills/recent` | Admin | Recent 20 bills |
 | GET | `/api/admin/bills/duplicates` | Admin | Unpaid bills that repeat another bill |
 | POST | `/api/admin/bills/{id}/void` | Admin | Cancel a duplicate bill |
@@ -253,10 +252,10 @@ For the user themselves, from the Profile page. Unlike `/api/auth/forgot-passwor
 
 ---
 
-### POST `/api/users/{userId}/vehicles` — Add Vehicle (Admin Bypass)
-Adds a vehicle directly without going through the approval queue. Admin use only.
+### POST `/api/users/{userId}/vehicles` — Add a Vehicle (Admin)
+Adds a vehicle without a request. The owner gets a notification. Spaces and dashes in the number are removed.
 ```json
-Request:  { "vehicleNumber": "TN01AB1234", "vehicleType": "CAR" }
+Request:  { "vehicleNumber": "TN01 AB 1234", "vehicleType": "CAR" }
 ```
 **Success (201):**
 ```json
@@ -265,6 +264,7 @@ Request:  { "vehicleNumber": "TN01AB1234", "vehicleType": "CAR" }
   "status": "ACTIVE", "registeredAt": "2026-04-01T10:00:00", "ownerId": 1
 }
 ```
+**Errors:** `400` — wrong or already registered number, or unknown type. `404` — no such user. `409` — the same number was added at the same moment.
 
 ---
 
@@ -280,11 +280,6 @@ Without params → array. With `?page=0&size=20` → Spring Page object:
   "last": false, "first": true, "size": 20, "number": 0
 }
 ```
-
----
-
-### PATCH `/api/vehicles/{id}/toggle-status` — Toggle ACTIVE/INACTIVE
-**Success (200):** Vehicle object with status toggled (`ACTIVE` ↔ `INACTIVE`).
 
 ---
 
@@ -693,15 +688,25 @@ Success (200): { "marked": 5 }
 
 ---
 
-### GET `/api/admin/vehicles` — Enriched Vehicle List
+### GET `/api/admin/vehicles` — All Vehicles
+Vehicles that wait for approval are in the list too, with `vehicleId` and `status` `null`. `place` is where the vehicle is, or was last, on a highway; it can be `null`.
 ```json
 [{
-  "vehicleId": 1, "vehicleNumber": "TN01AB1234",
-  "vehicleType": "CAR", "status": "ACTIVE",
-  "registeredAt": "2026-01-01T00:00:00",
-  "ownerName": "John Doe", "ownerEmail": "john@example.com"
+  "vehicleId": 1, "vehicleNumber": "TN01AB1234", "vehicleType": "CAR", "status": "ACTIVE",
+  "ownerName": "John Doe", "ownerEmail": "john@example.com",
+  "driving": true, "lastSeen": "2027-01-01T10:00:00", "kmThisMonth": 128.0,
+  "place": { "highwayName": "Chennai-Bangalore Highway", "km": 110.2, "roadKm": 327.1 },
+  "alerts": [{ "id": 3, "type": "SUDDEN_DISCONNECTION", "description": "..." }],
+  "request": { "id": 5, "type": "SELL", "since": "2027-01-01T09:00:00", "newOwner": "Jane Doe" }
 }]
 ```
+
+---
+
+### POST `/api/admin/vehicles/{id}/pause` and `/resume`
+A paused vehicle is not charged. If it drives on a highway, an `INACTIVE_VEHICLE` alert is raised; resuming closes it. The owner gets a notification. Calling it again changes nothing.
+
+**Errors:** `404` — no such vehicle. `400` — the vehicle is scrapped.
 
 ---
 

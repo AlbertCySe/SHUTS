@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /** All users with their wallet, vehicles and unpaid bills, for the admin's Users page. */
 @Service
@@ -86,16 +85,10 @@ public class AdminUserService {
         for (VehicleRequest request : waiting) {
             if (request.getRequestType() == VehicleRequest.RequestType.ADD) {
                 all.add(new AdminUser.OwnVehicle(null, request.getRequestedVehicleNumber(),
-                        type(request.getRequestedVehicleType()), null, false, false,
+                        VehicleType.find(request.getRequestedVehicleType()).orElse(null), null, false, false,
                         VehicleRequest.RequestType.ADD));
             }
         }
         return all;
-    }
-
-    /** Requests hold the type as text, and old ones were not checked. */
-    private static VehicleType type(String text) {
-        return Stream.of(VehicleType.values()).filter(type -> text != null && type.name().equalsIgnoreCase(text.trim()))
-                .findFirst().orElse(null);
     }
 }

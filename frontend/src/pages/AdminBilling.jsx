@@ -40,7 +40,7 @@ function AdminBilling() {
             // Try fetching vehicles
             try {
                 const vehicleData = await getRequest('/admin/vehicles');
-                setVehicles(Array.isArray(vehicleData) ? vehicleData : []);
+                setVehicles(vehicleData.filter(v => v.vehicleId)); // without new ones that wait for approval
             } catch (e) {
                 console.error('Failed to fetch vehicles:', e);
             }

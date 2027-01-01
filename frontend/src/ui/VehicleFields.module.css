@@ -1,0 +1,23 @@
+.number { text-transform: uppercase; }
+
+.types {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.types button {
+    min-height: 48px;
+    padding: 3px 0 0;
+    border: 2px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.types button:hover { border-color: var(--ink); }
+.types button[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--panel); }

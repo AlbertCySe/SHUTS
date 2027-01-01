@@ -263,7 +263,7 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `highwayId` | Long (nullable) | Which highway, if on one |
 | `distanceFromPrevious` | Double | Haversine distance from the last GPS ping |
 
-- **Used by:** `IoTIdentificationService`, `LocationTrackingService`, `HighwayStateProcessor`, `AdminVehicleTrackingModal.jsx`
+- **Used by:** `IoTIdentificationService`, `LocationTrackingService`, `HighwayStateProcessor`
 
 ---
 
@@ -405,9 +405,15 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `VehicleService.java`
-- **Purpose:** Standard CRUD for vehicles. Note: lifecycle changes (add/sell/scrap) go through `VehicleRequestService`, not here.
-- **Methods:** `getVehiclesByUserId()`, `getVehicleById()`, `getAllVehicles()`, `createVehicle()`, `updateVehicle()`
-- **Used by:** `VehicleController`, `AdminController`, `MonthlyBillingScheduler`, `VehicleRequestService`
+- **Purpose:** Adding, pausing and resuming vehicles, and the rules for a vehicle number. Requests of owners (add, sell, correct, scrap) go through `VehicleRequestService`. Vehicles are never deleted, because their trips belong to them.
+- **Methods:** `getAllVehicles()`, `getVehicleById()`, `addVehicle()`, `setPaused()`, `clean()`, `checkNumber()`
+- **Used by:** `VehicleController`, `UserController`, `AdminVehicleController`, `VehicleRequestService`
+
+---
+
+### `AdminVehicleService.java`
+- **Purpose:** All vehicles for the admin Vehicles page, each with its owner, place, distance this month, open alerts and open request.
+- **Used by:** `AdminVehicleController` (`GET /api/admin/vehicles`, and `POST /api/admin/vehicles/{id}/pause` and `/resume`)
 
 ---
 
@@ -524,8 +530,8 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `AdminService.java`
-- **Purpose:** Admin-specific data aggregation. Provides system-wide statistics, joined vehicle+user data, negative wallet detection, and test data seeding.
-- **Methods:** `getAllVehicles()`, `getSystemStats()` (returns `AdminStats` inner class), `getRecentBills()`, `populateSampleUsage()`
+- **Purpose:** Admin-specific data aggregation. Provides system-wide statistics, negative wallet detection, and test data seeding.
+- **Methods:** `getSystemStats()` (returns `AdminStats` inner class), `getRecentBills()`, `populateSampleUsage()`
 - **Used by:** `AdminController`
 
 ---
@@ -626,7 +632,7 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `controller/VehicleController.java`
-- **Purpose:** Vehicle CRUD. Note: destructive lifecycle changes (add/sell/scrap) go through `VehicleRequestController` for admin approval — not here.
+- **Purpose:** Reading vehicles. Owners change them through `VehicleRequestController`, admins through `UserController` (add) and `AdminVehicleController` (pause, resume).
 - **Endpoints:**
 
 | Method | Path | Description |
@@ -634,9 +640,6 @@ Services contain all business logic. Controllers call services; services use rep
 | `GET` | `/api/vehicles` | All vehicles (paginated) |
 | `GET` | `/api/vehicles/{id}` | Single vehicle |
 | `GET` | `/api/vehicles/user/{userId}` | Vehicles by user |
-| `POST` | `/api/vehicles` | Create vehicle (admin bypass) |
-| `PUT` | `/api/vehicles/{id}` | Update vehicle |
-| `PATCH` | `/api/vehicles/{id}/toggle-status` | Toggle ACTIVE/INACTIVE |
 
 ---
 
@@ -763,7 +766,6 @@ Services contain all business logic. Controllers call services; services use rep
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/admin/vehicles` | All vehicles with user info joined |
 | `GET` | `/api/admin/stats` | System-wide statistics |
 | `POST` | `/api/admin/seed-wallets` | Create wallets for all users |
 | `POST` | `/api/admin/populate-usage` | Seed test highway usage data |
@@ -917,7 +919,7 @@ Services contain all business logic. Controllers call services; services use rep
 
 ### `services/api.js`
 - Axios instance with `baseURL: http://localhost:8080/api` and 10-second timeout.
-- **Exported functions:** `getRequest(endpoint)`, `postRequest(endpoint, data)`, `putRequest(endpoint, data)`, `patchRequest(endpoint)`, `deleteRequest(endpoint)`
+- **Exported functions:** `getRequest(endpoint)`, `postRequest(endpoint, data)`, `putRequest(endpoint, data)`, `deleteRequest(endpoint)`
 - **Used by:** Every page and component that calls the backend.
 
 ---
@@ -928,9 +930,15 @@ Services contain all business logic. Controllers call services; services use rep
 
 ---
 
+### `services/useSend.js`
+- Like `useMutation` of TanStack Query, but a fast double click sends only once. Use it for everything that changes data.
+- **Used by:** every rebuilt page that changes something, and `layout/useTask.js`.
+
+---
+
 ### `hooks/usePagination.js`
 - Generic pagination hook. Given a full data array and page size, returns `currentPage`, `totalPages`, `paginatedData`, `goToPage()`.
-- **Used by:** `AdminVehiclesTable`, `AdminHighways`
+- **Used by:** `AdminHighways`
 
 ---
 
@@ -946,7 +954,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `Bills.jsx` | `/bills` | Wallet balance, bills to pay, earlier bills with download, wallet activity |
 | `AddMoney.jsx` | `/bills/add-money` | Request to add money, as a played UPI payment |
 | `Requests.jsx` | `/admin` | Everything that waits: recharges, vehicle and profile requests, alerts, failed payments |
-| `AdminVehicles.jsx` | `/admin/vehicles` | All vehicles |
+| `AdminVehicles.jsx` | `/admin/vehicles` | All vehicles and what they are doing now; add one, pause or resume one |
 | `Users.jsx` | `/admin/users` | All users with wallet and vehicles; add money, password links, edit, block |
 | `Profile.jsx` | `/profile` | Own details, a new password, earlier changes, log out |
 | `AdminHighways.jsx` | `/admin/highways` | All highways + add/edit forms |
@@ -965,13 +973,6 @@ Services contain all business logic. Controllers call services; services use rep
 **`Paginator.jsx`** — Reusable prev/next/page-number pagination control. Props: `currentPage`, `totalPages`, `onPageChange`.
 
 **`LoadingFallback.jsx`** — Spinner shown while lazy-loaded pages are loading.
-
-**`admin/AdminVehiclesTable.jsx`** — Paginated all-vehicles table with Edit, Toggle Status, and Track buttons.
-
-**`admin/AdminVehicleModal.jsx`** — Modal for admin to directly create or edit a vehicle (bypasses approval queue).
-
-**`admin/AdminVehicleTrackingModal.jsx`** — Admin version of the vehicle tracking modal.
-
 
 ---
 

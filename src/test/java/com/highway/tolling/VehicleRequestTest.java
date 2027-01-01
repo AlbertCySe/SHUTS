@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
@@ -17,6 +18,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -123,6 +125,8 @@ class VehicleRequestTest extends ApiTest {
 
     @Test
     void olderDemoDatabaseAcceptsTheNewKindOfRequest() throws Exception {
+        String database = jdbc.execute((ConnectionCallback<String>) c -> c.getMetaData().getDatabaseProductName());
+        assumeTrue("H2".equals(database), "only demo databases list the values in a check");
         jdbc.execute("ALTER TABLE vehicle_requests ADD CONSTRAINT old_list "
                 + "CHECK (request_type IN ('ADD', 'DEACTIVATE', 'SELL', 'SCRAP', 'MODIFY'))");
         upgrade.run(null);

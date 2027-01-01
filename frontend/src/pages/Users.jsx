@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import AdminPage, { Picked, WIDE } from '../layout/AdminPage';
+import styles from '../layout/AdminDetails.module.css';
+import FormEnd from '../layout/FormEnd';
 import usePicked from '../layout/usePicked';
-import { postRequest, problemOf, putRequest } from '../services/api';
+import useTask from '../layout/useTask';
+import { postRequest, putRequest } from '../services/api';
 import { useUsers } from '../services/queries';
 import { describe, STATES } from '../services/users';
 import Button from '../ui/Button';
@@ -16,7 +18,7 @@ import PickTable from '../ui/PickTable';
 import useMedia from '../ui/useMedia';
 import useSettled from '../ui/useSettled';
 import VehicleIcon from '../ui/VehicleIcon';
-import styles from './Users.module.css';
+import own from './Users.module.css';
 
 /** Room for the column with the status, and for the one with the number of vehicles */
 const TABLET = '(min-width: 600px)';
@@ -26,16 +28,14 @@ const newLink = (userId) => postRequest(`/admin/users/${userId}/password-link`, 
 
 /** All users: their wallet and vehicles, adding money, a link for a password, changing and blocking an account */
 export default function Users() {
-    const queryClient = useQueryClient();
     const users = useUsers();
     const wide = useMedia(WIDE);
     const tablet = useMedia(TABLET);
     const roomy = useMedia(ROOMY);
     const [state, setState] = useState('');
     const [find, setFind] = useState('');
-    const [done, setDone] = useState('');
-    const [task, setTask] = useState(null); // { type: 'add' }, or { type: 'money' | 'edit' | 'link', key } for the user with this key
-    const [ended, setEnded] = useState(''); // what was just closed or done: its button had the focus
+    // The forms: add, money, edit and link (with the link itself)
+    const { task, done, problem, ended, busy, clear, start, close, send, setTask, setDone } = useTask();
 
     const all = (users.data ?? []).map(describe);
     const list = all.filter((user) => (!state || user.state === state) && finds(user.text, find));
@@ -43,27 +43,7 @@ export default function Users() {
     const adding = task?.type === 'add';
     const current = open && task?.key === open.key ? task : null; // a form never moves on to another user
 
-    const close = () => { setEnded(task?.type ?? ''); setTask(null); };
-    const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin'] });
-    const change = useMutation({
-        mutationFn: ({ send }) => send(),
-        onSuccess: async (answer, { type, key, said }) => {
-            setEnded(type); // before the list is refreshed, because a blocked user is shown anew
-            await refresh();
-            setDone(said?.(answer) ?? '');
-            setTask(type === 'link' ? { type, key, link: answer } : null);
-            if (type === 'block') setState(''); // in a filtered list, the user would disappear
-            if (type === 'add') show(answer);
-        },
-        onError: refresh, // the change may have arrived although the answer got lost
-    });
-    const busy = change.isPending;
-
-    const clear = () => { setDone(''); setTask(null); setEnded(''); if (!busy) change.reset(); };
-    const start = (next) => { clear(); setTask(next); };
     const pick = (key) => { if (!busy) { clear(); setPicked(key); } };
-    const send = (wish) => { if (!busy) { setDone(''); change.mutate(wish); } };
-
     const add = (form) => send({
         type: 'add', key: 'add',
         send: async () => {
@@ -72,6 +52,7 @@ export default function Users() {
             return { user, link: await newLink(user.userId).catch(() => null) };
         },
         said: ({ user, link }) => `${user.name} is added.${link ? '' : ' The password link could not be created, please try it again.'}`,
+        then: show,
     });
     /** The new user, with the link */
     const show = ({ user, link }) => {
@@ -82,20 +63,20 @@ export default function Users() {
         if (link) setTask({ type: 'link', key, link });
     };
 
-    const problem = change.isError ? problemText(change.error, change.variables.type) : '';
-    const problemAt = change.isError && change.variables.key;
+    const problemAt = (key) => (problem?.key === key ? problem.text : '');
     const columns = ['Name', roomy && { name: 'Vehicles', end: true }, { name: 'Wallet', end: true }, tablet && 'Status'];
     const title = adding ? 'Add a user' : current?.type === 'edit' ? `Edit ${open.name}` : open?.name;
-    const details = adding ? <UserForm key="add" busy={busy} problem={problemAt === 'add' ? problem : ''} onCancel={close} onSend={add} />
+    const details = adding ? <UserForm key="add" busy={busy} problem={problemAt('add')} onCancel={close} onSend={add} />
         : open && (
             <UserDetails key={`${open.key} ${open.blocked}`} user={open} task={current} ended={ended} busy={busy} done={wide ? '' : done}
-                problem={problemAt === open.key ? problem : ''} onStart={(type) => start({ type, key: open.key })} onClose={close}
-                onSend={(wish) => send({ key: open.key, ...wish })} onCopied={() => { close(); setDone('Link copied.'); }} />
+                problem={problemAt(open.key)} onStart={(type) => start({ type, key: open.key })} onClose={close}
+                onSend={(wish) => send({ key: open.key, ...wish })}
+                onBlocked={() => setState('')} onLink={(link) => setTask({ type: 'link', key: open.key, link })} onCopied={() => { close(); setDone('Link copied.'); }} />
         );
     const leave = () => { if (!busy) { if (current) close(); else if (adding) setTask(null); else pick(null); } };
     return (
         <AdminPage title={users.data ? `${all.length} ${all.length === 1 ? 'user' : 'users'}` : 'Users'} done={done}
-            problem={problemAt && problemAt !== (adding ? 'add' : open?.key) ? problem : ''}
+            problem={problem && problem.key !== (adding ? 'add' : open?.key) ? problem.text : ''}
             search={{ label: 'Name or vehicle number', value: find, onChange: (text) => { clear(); setFind(text); } }}
             action={<Button disabled={busy} onClick={() => start({ type: 'add' })}>Add user</Button>}
             filters={(
@@ -123,11 +104,7 @@ export default function Users() {
     );
 }
 
-/** If the answer about money got lost, trying again at once could add it twice */
-const problemText = (error, type) => (type === 'money' && !error.response?.data?.message
-    ? 'The server did not answer. Check the wallet balance before you try again.' : problemOf(error));
-
-function UserDetails({ user, task, ended, busy, done, problem, onStart, onClose, onSend, onCopied }) {
+function UserDetails({ user, task, ended, busy, done, problem, onStart, onClose, onSend, onCopied, onBlocked, onLink }) {
     const { userId, name, status, state, blocked, facts, vehicles } = user;
     const line = useRef(null);
     const justChanged = useRef(ended === 'block');
@@ -142,14 +119,14 @@ function UserDetails({ user, task, ended, busy, done, problem, onStart, onClose,
         );
     }
     const block = (way, said) => onSend({
-        type: 'block', send: () => postRequest(`/admin/users/${userId}/${way}`, {}), said: () => said,
+        type: 'block', send: () => postRequest(`/admin/users/${userId}/${way}`, {}), said: () => said, then: onBlocked,
     });
     return (
         <div className={styles.details}>
             <p ref={line} tabIndex={-1} className={`${styles.status} ${state ? styles.red : styles.soft}`}>{status}</p>
             {done && <p role="status" className={styles.done}>{done}</p>}
             <Facts facts={facts} />
-            <div className={styles.vehicles}>
+            <div className={own.vehicles}>
                 <h3>Vehicles</h3>
                 {vehicles.length === 0 && <p className={styles.soft}>No vehicles yet</p>}
                 <ul>
@@ -163,13 +140,15 @@ function UserDetails({ user, task, ended, busy, done, problem, onStart, onClose,
                 <MoneyForm busy={busy} problem={problem} onCancel={onClose} onSend={(amount) => onSend({
                     type: 'money', send: () => postRequest(`/admin/wallets/user/${userId}/topup`, { amount }),
                     said: () => `${rupees(Number(amount))} added to the wallet of ${name}.`,
+                    // Trying again at once could add it twice
+                    lost: 'The server did not answer. Check the wallet balance before you try again.',
                 })} />
             )}
             {task?.type === 'link' && <PasswordLink name={name} link={task.link} onCopied={onCopied} onClose={onClose} />}
             {!task && problem && <p role="alert" className={styles.problem}>{problem}</p>}
             {!task && (
                 <Actions blocked={blocked} ended={ended} busy={busy} onStart={onStart}
-                    onLink={() => onSend({ type: 'link', send: () => newLink(userId) })}
+                    onLink={() => onSend({ type: 'link', send: () => newLink(userId), then: onLink })}
                     onBlock={() => block('block', `${name} is blocked.`)}
                     onUnblock={() => block('unblock', `${name} can use the app again.`)} />
             )}
@@ -182,7 +161,7 @@ function Actions({ blocked, ended, busy, onStart, onLink, onBlock, onUnblock }) 
     const press = (action) => ({ disabled: busy, onClick: () => { if (settled()) action(); } });
     if (blocked) return <div className={styles.actions}><Button {...press(onUnblock)}>Unblock account</Button></div>;
     return (
-        <div className={styles.actions}>
+        <div className={`${styles.actions} ${own.actions}`}>
             <Button autoFocus={ended === 'money'} {...press(() => onStart('money'))}>Add money</Button>
             <Button kind="quiet" to="/admin/billing">See bills</Button>
             <Button kind="quiet" autoFocus={ended === 'edit'} {...press(() => onStart('edit'))}>Edit</Button>
@@ -228,18 +207,6 @@ function UserForm({ user, busy, problem, onCancel, onSend }) {
             </p>
             <FormEnd busy={busy} problem={same ? 'You have not changed anything yet.' : problem} label={user ? 'Save' : 'Add user'} onCancel={onCancel} />
         </form>
-    );
-}
-
-function FormEnd({ busy, problem, label, onCancel }) {
-    return (
-        <>
-            {problem && <p role="alert" className={styles.problem}>{problem}</p>}
-            <div className={styles.buttons}>
-                <Button type="submit" disabled={busy}>{label}</Button>
-                <Button kind="quiet" disabled={busy} onClick={onCancel}>Cancel</Button>
-            </div>
-        </>
     );
 }
 

@@ -101,6 +101,14 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
     @Query("SELECT u.vehicleId FROM HighwayUsage u WHERE u.exitTimestamp IS NULL AND u.distanceTraveled > 0")
     Set<Long> findVehiclesDriving();
 
+    /** Kilometres of each vehicle in trips that began since then, as [vehicle ID, sum] */
+    @Query("SELECT u.vehicleId, SUM(u.distanceTraveled) FROM HighwayUsage u WHERE u.entryTimestamp >= :start GROUP BY u.vehicleId")
+    List<Object[]> sumOfEachVehicleSince(@Param("start") LocalDateTime start);
+
+    @Query("SELECT u FROM HighwayUsage u WHERE u.distanceTraveled > 0 AND (u.vehicleId, u.entryTimestamp) IN "
+            + "(SELECT v.vehicleId, MAX(v.entryTimestamp) FROM HighwayUsage v WHERE v.distanceTraveled > 0 GROUP BY v.vehicleId)")
+    List<HighwayUsage> findLatestOfEachVehicle();
+
     /** Months in which trips began, as numbers like 202612, in no order */
     @Query("SELECT DISTINCT YEAR(u.entryTimestamp) * 100 + MONTH(u.entryTimestamp) FROM HighwayUsage u "
             + "WHERE u.userId = :userId AND u.distanceTraveled > 0")

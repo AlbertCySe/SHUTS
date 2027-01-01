@@ -41,59 +41,6 @@ class AdminAndProfileTest extends ApiTest {
         assertThat(saved.getEmail()).isEqualTo("asha@example.test");
     }
 
-    @Test // FUN-2
-    void browserMayToggleAVehicle() throws Exception {
-        Vehicle car = car("TEST-1", user("Asha"));
-        mvc.perform(options("/api/vehicles/{id}/toggle-status", car.getVehicleId())
-                .header("Origin", "http://localhost:3000")
-                .header("Access-Control-Request-Method", "PATCH"))
-                .andExpect(status().isOk());
-
-        mvc.perform(patch("/api/vehicles/{id}/toggle-status", car.getVehicleId())
-                .header("Origin", "http://localhost:3000"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("INACTIVE"));
-    }
-
-    @Test // FUN-10
-    void scrappedVehicleCannotBeReactivated() throws Exception {
-        Vehicle car = car("TEST-1", user("Asha"));
-        car.setStatus("SCRAPED"); // spelling used by earlier versions
-        vehicles.save(car);
-
-        mvc.perform(patch("/api/vehicles/{id}/toggle-status", car.getVehicleId()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").isNotEmpty());
-        assertThat(reload(car).getStatus()).isEqualTo("SCRAPPED");
-    }
-
-    @Test // FUN-3
-    void editingAVehicleSavesNumberAndTypeAndKeepsTheOwner() throws Exception {
-        User asha = user("Asha");
-        Vehicle car = car("TEST-1", asha);
-
-        mvc.perform(put("/api/vehicles/{id}", car.getVehicleId()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"vehicleNumber\": \"test-2\", \"vehicleType\": \"BUS\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ownerId").value(asha.getUserId()));
-
-        assertThat(reload(car).getVehicleNumber()).isEqualTo("TEST-2");
-        assertThat(reload(car).getVehicleType()).isEqualTo(VehicleType.BUS);
-    }
-
-    @Test // FUN-3
-    void vehicleNumberAlreadyInUseIsRefused() throws Exception {
-        User asha = user("Asha");
-        Vehicle car = car("TEST-1", asha);
-        car("TEST-2", asha);
-
-        mvc.perform(put("/api/vehicles/{id}", car.getVehicleId()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"vehicleNumber\": \"TEST-2\", \"vehicleType\": \"CAR\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Vehicle number TEST-2 is already registered."));
-        assertThat(reload(car).getVehicleNumber()).isEqualTo("TEST-1");
-    }
-
     @Test // FUN-5
     void reportCanLoadLocationHistory() throws Exception {
         Vehicle car = car("TEST-1", user("Asha"));
@@ -140,14 +87,6 @@ class AdminAndProfileTest extends ApiTest {
         mvc.perform(post("/api/admin/generate-bills")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.billsGenerated").value(1))
                 .andExpect(jsonPath("$.message").value("1 bill created for last month."));
-    }
-
-    @Test // FUN-10
-    void adminVehicleListShowsTheRealStatus() throws Exception {
-        Vehicle car = car("TEST-1", user("Asha"));
-        car.setStatus("INACTIVE");
-        vehicles.save(car);
-        mvc.perform(get("/api/admin/vehicles")).andExpect(jsonPath("$[0].status").value("INACTIVE"));
     }
 
     @Test

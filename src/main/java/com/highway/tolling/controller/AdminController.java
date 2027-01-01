@@ -39,16 +39,6 @@ public class AdminController {
     }
 
     /**
-     * Get all vehicles in the system
-     * GET /api/admin/vehicles
-     */
-    @GetMapping("/vehicles")
-    public ResponseEntity<List<java.util.Map<String, Object>>> getAllVehicles() {
-        List<java.util.Map<String, Object>> vehicles = adminService.getAllVehicles();
-        return new ResponseEntity<>(vehicles, HttpStatus.OK);
-    }
-
-    /**
      * Get system statistics dashboard
      * GET /api/admin/stats
      */

@@ -74,7 +74,7 @@ The application will be available at: **http://localhost:3000**
 | `@types/react-dom` | — | TypeScript definitions for VS Code autocomplete |
 
 > ⚠️ **Important corrections from old README:**
-> - **`react-leaflet` has been removed** — the map feature now uses an embedded OpenStreetMap `<iframe>` inside `AdminVehicleTrackingModal.jsx`
+> - **`react-leaflet` has been removed** — there is no map at the moment; a place is shown as a point on its road (`ui/RoadStrip.jsx`)
 > - **`recharts` has been removed** — admin analytics now use CSS-styled metric cards and data tables instead of chart libraries
 
 ---
@@ -90,7 +90,8 @@ frontend/
 │   │
 │   ├── services/
 │   │   ├── api.js                 ← Pre-configured Axios instance + 5 helper functions
-│   │   └── auth.js                ← Login, logout, who is logged in
+│   │   ├── auth.js                ← Login, logout, who is logged in
+│   │   └── useSend.js             ← Sends a change once, also after a double click
 │   │
 │   ├── hooks/
 │   │   └── usePagination.js       ← Client-side pagination logic
@@ -107,7 +108,7 @@ frontend/
 │   │   ├── Trips.jsx              ← Trips of a month, by vehicle and highway
 │   │   ├── Requests.jsx           ← First page for admins: everything that waits
 │   │   ├── Users.jsx              ← All users: money, password links, edit, block
-│   │   ├── AdminVehicles.jsx      ← Vehicle management
+│   │   ├── AdminVehicles.jsx      ← All vehicles: what they do now, add, pause, resume
 │   │   ├── AdminHighways.jsx      ← Highway GPS zone + rate management
 │   │   ├── AdminBilling.jsx       ← Manual billing trigger panel
 │   │   └── AdminReports.jsx       ← Deep-dive GPS forensics per vehicle
@@ -116,13 +117,8 @@ frontend/
 │   │   ├── Paginator.jsx          ← Reusable pagination controls
 │   │   ├── LoadingFallback.jsx    ← Suspense spinner
 │   │   │
-│   │   ├── wallet/
-│   │   │   └── BillStatus.jsx     ← Coloured bill status for the admin pages
-│   │   │
-│   │   ├── admin/
-│   │   │   ├── AdminVehiclesTable.jsx        ← Paginated vehicle registry table
-│   │   │   ├── AdminVehicleModal.jsx         ← Add/Edit vehicle form modal
-│   │   │   └── AdminVehicleTrackingModal.jsx ← Latest position of a vehicle
+│   │   └── wallet/
+│   │       └── BillStatus.jsx     ← Coloured bill status for the admin pages
 │   │
 │   └── styles/
 │       ├── global.css    ├── layout.css    ├── forms.css
@@ -308,13 +304,12 @@ All users in one list, with filters and a search by name, email, phone or vehicl
 #### `AdminVehicles.jsx` — `/admin/vehicles`
 **Access:** Admin only | **Lazy:** Yes
 
-All vehicles, with a form to add or edit one.
+All vehicles in one list, with filters and a search by number or owner. Next to it the picked vehicle: where it is on its road, owner, distance this month, and buttons to pause or resume it and to open its alert, request or report.
 
-- **State:** `refreshTrigger`, `showModal`, `modalMode`, `formData`, `trackingVehicle`
-- **Child Components:**
-  - `<AdminVehiclesTable />` — full vehicle registry with "Track Live" button
-  - `<AdminVehicleModal />` — direct add/edit form (bypasses approval queue — admin privilege)
-  - `<AdminVehicleTrackingModal />` — latest position and speed of a vehicle
+- **Data** (`services/queries.js`): `useAllVehicles`, asked again every 10 seconds
+- **Words** and the state of a vehicle: `services/adminVehicles.js`
+- **Opening one entry of Requests:** link to `/admin` with the state `{ open: 'ALERT-3' }` or `{ open: 'VEHICLE-12' }`.
+- **Shared with Users:** `layout/useTask` (one change at a time, its message and its problem), `layout/FormEnd`, `layout/AdminDetails.module.css`. **Shared with the user's Vehicles page:** `ui/VehicleFields`.
 
 ---
 
@@ -422,16 +417,6 @@ A centered spinner component used as the `<Suspense>` fallback while lazy-loaded
 
 ---
 
-### Admin Components
-
-| Component | Purpose |
-|-----------|---------|
-| `AdminVehiclesTable.jsx` | Paginated all-vehicles table with Track Live, Edit, Delete buttons |
-| `AdminVehicleModal.jsx` | Form modal to directly create or edit a vehicle (admin bypass — no approval queue) |
-| `AdminVehicleTrackingModal.jsx` | Latest position, highway and speed of a vehicle |
-
----
-
 ## ⚙️ Services & Hooks
 
 ### `services/api.js` — Axios HTTP Client
@@ -454,7 +439,6 @@ const api = axios.create({
 | `getRequest(endpoint)` | GET | Fetch data — returns `response.data` |
 | `postRequest(endpoint, data)` | POST | Create records, trigger actions |
 | `putRequest(endpoint, data)` | PUT | Full update of a record |
-| `patchRequest(endpoint)` | PATCH | Toggle or partial update |
 | `deleteRequest(endpoint)` | DELETE | Remove a record |
 | `export default api` | — | Raw Axios instance for custom config |
 
@@ -565,9 +549,9 @@ This is a summary of what changed since the old `README.md` was written.
 
 | Old README Said | Current Reality |
 |----------------|----------------|
-| Uses `react-leaflet` for maps | ❌ **Removed** — replaced by an OpenStreetMap `<iframe>` in `AdminVehicleTrackingModal.jsx`. No external map library. |
+| Uses `react-leaflet` for maps | ❌ **Removed** — a place is shown as a point on its road (`ui/RoadStrip.jsx`). |
 | Uses `Recharts` for admin analytics | ❌ **Removed** — the admin pages use tables. |
-| `Locations.jsx` is a dedicated map page | ❌ **Removed** — admins see the position in `AdminVehicleTrackingModal`. |
+| `Locations.jsx` is a dedicated map page | ❌ **Removed** — admins see the place on the Vehicles page. |
 | `auth.js` uses mock session management | ✅ **Replaced** — now makes real `POST /auth/login` calls to the Spring Boot backend. |
 | `NotificationBell.jsx` is static | ✅ **Upgraded** — now polls backend every 30 seconds for real-time unread counts. |
 

@@ -57,8 +57,8 @@ export const useTransactions = (userId) => useUserData(userId, 'transactions', `
 export const useRecharges = (userId) => useUserData(userId, 'recharges', `/wallets/user/${userId}/recharge-requests`);
 
 /** Admin data has keys that start with ['admin']. */
-const useAdminData = (name, endpoint) => useQuery({
-    queryKey: ['admin', name], queryFn: () => getRequest(endpoint), refetchInterval: 30_000,
+const useAdminData = (name, endpoint, options) => useQuery({
+    queryKey: ['admin', name], queryFn: () => getRequest(endpoint), refetchInterval: 30_000, ...options,
 });
 
 /** Everything that waits for an admin */
@@ -66,3 +66,6 @@ export const useRequests = () => useAdminData('requests', '/admin/requests');
 
 /** All users by name, with wallet balance, vehicles and unpaid bills */
 export const useUsers = () => useAdminData('users', '/admin/users');
+
+/** All vehicles with owner, place, alerts and requests. They move, so it is refreshed more often. */
+export const useAllVehicles = () => useAdminData('vehicles', '/admin/vehicles', { refetchInterval: 10_000 });

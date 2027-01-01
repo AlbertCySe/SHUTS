@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { postRequest, problemOf } from '../services/api';
 import { getSession } from '../services/auth';
 import { billName, billNote, billVehicle, billsAsCsv, isUnpaid, paidNote } from '../services/bills';
 import { useBills, useRecharges, useTransactions, useTripsOfMonth, useVehicles, useWallet } from '../services/queries';
+import useSend from '../services/useSend';
 import Button from '../ui/Button';
 import Dialog, { DialogButtons } from '../ui/Dialog';
 import Failed from '../ui/Failed';
@@ -24,7 +25,7 @@ export default function Bills() {
     const [askedId, setAskedId] = useState(null);
     const [justPaid, setJustPaid] = useState([]);
 
-    const payment = useMutation({
+    const payment = useSend({
         mutationFn: (bill) => postRequest(`/bills/${bill.billId}/pay`, {}),
         onSuccess: (_, bill) => setJustPaid((ids) => [...ids, bill.billId]),
         // Also after a failure: the payment may have worked although the answer got lost

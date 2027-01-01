@@ -1,138 +1,110 @@
 package com.highway.tolling.service;
 
+import com.highway.tolling.model.User;
+import com.highway.tolling.model.UserNotification;
+import com.highway.tolling.model.UserRole;
 import com.highway.tolling.model.Vehicle;
+import com.highway.tolling.model.VehicleType;
+import com.highway.tolling.repository.UserNotificationRepository;
+import com.highway.tolling.repository.UserRepository;
 import com.highway.tolling.repository.VehicleRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 /**
- * Vehicle Service Class
- * Contains business logic for vehicle operations
+ * Looking up vehicles, and what an admin does without a request: adding, pausing and resuming one. Vehicles are never
+ * deleted, because trips and bills point at them.
  */
 @Service
 public class VehicleService {
 
+    private static final String NUMBER = "(?=.*\\d)[A-Z0-9]{4,15}";
+
     private final VehicleRepository vehicleRepository;
+    private final UserRepository userRepository;
+    private final UserNotificationRepository notificationRepository;
+    private final AlertService alertService;
 
-    @Autowired
-    public VehicleService(VehicleRepository vehicleRepository) {
+    public VehicleService(VehicleRepository vehicleRepository, UserRepository userRepository,
+            UserNotificationRepository notificationRepository, AlertService alertService) {
         this.vehicleRepository = vehicleRepository;
+        this.userRepository = userRepository;
+        this.notificationRepository = notificationRepository;
+        this.alertService = alertService;
     }
 
-    /**
-     * Register a new vehicle in the system
-     * 
-     * @param vehicle the vehicle to register
-     * @return the registered vehicle
-     */
-    public Vehicle registerVehicle(Vehicle vehicle) {
-        // Check if vehicle already exists
-        if (vehicleRepository.existsByVehicleNumber(vehicle.getVehicleNumber())) {
-            throw new RuntimeException("Vehicle with number " + vehicle.getVehicleNumber() + " already exists");
-        }
-        return vehicleRepository.save(vehicle);
-    }
-
-    /**
-     * Get all registered vehicles
-     * 
-     * @return list of all vehicles
-     */
     public List<Vehicle> getAllVehicles() {
         return vehicleRepository.findAll();
     }
 
-    /**
-     * Get all registered vehicles with pagination support
-     * 
-     * @param pageable pagination information (page, size, sort)
-     * @return page of vehicles
-     */
     public Page<Vehicle> getAllVehicles(Pageable pageable) {
         return vehicleRepository.findAll(pageable);
     }
 
-    /**
-     * Get a vehicle by its ID
-     * 
-     * @param id the vehicle ID
-     * @return Optional containing the vehicle if found
-     */
     public Optional<Vehicle> getVehicleById(Long id) {
         return vehicleRepository.findById(id);
     }
 
-    /**
-     * Get a vehicle by its vehicle number
-     * 
-     * @param vehicleNumber the vehicle registration number
-     * @return Optional containing the vehicle if found
-     */
-    public Optional<Vehicle> getVehicleByNumber(String vehicleNumber) {
-        return vehicleRepository.findByVehicleNumber(vehicleNumber);
+    /** As on the plate, without spaces or dashes: otherwise the same vehicle could be registered twice. */
+    public static String clean(String number) {
+        return number == null || number.isBlank() ? null : number.replaceAll("[\\s-]", "").toUpperCase();
     }
 
-    /**
-     * Update vehicle information
-     * 
-     * @param id             the vehicle ID
-     * @param updatedVehicle the updated vehicle data
-     * @return the updated vehicle
-     */
-    public Vehicle updateVehicle(Long id, Vehicle updatedVehicle) {
-        Vehicle vehicle = vehicleRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Vehicle not found with id: " + id));
-
-        String number = updatedVehicle.getVehicleNumber();
-        if (number == null || number.isBlank() || updatedVehicle.getVehicleType() == null) {
-            throw new IllegalArgumentException("Vehicle number and type are required.");
+    /** Whether the vehicle with this ID, or a new one without an ID, could have this clean number */
+    public void checkNumber(String number, Long vehicleId) {
+        if (number == null || !number.matches(NUMBER)) {
+            throw new IllegalArgumentException("Enter the number as on the plate, such as TN45 AB 1234.");
         }
-        number = number.trim().toUpperCase();
-        if (!number.equalsIgnoreCase(vehicle.getVehicleNumber()) && vehicleRepository.existsByVehicleNumber(number)) {
-            throw new IllegalArgumentException("Vehicle number " + number + " is already registered.");
+        if (vehicleRepository.findByVehicleNumber(number)
+                .filter(other -> !other.getVehicleId().equals(vehicleId)).isPresent()) {
+            throw new IllegalArgumentException("That vehicle number is already registered.");
         }
-
-        vehicle.setVehicleNumber(number);
-        vehicle.setVehicleType(updatedVehicle.getVehicleType());
-        // The owner is left alone: ownership changes only through an approved SELL request
-
-        return vehicleRepository.save(vehicle);
     }
 
-    /**
-     * Delete a vehicle from the system
-     * 
-     * @param id the vehicle ID to delete
-     */
-    public void deleteVehicle(Long id) {
-        if (!vehicleRepository.existsById(id)) {
-            throw new RuntimeException("Vehicle not found with id: " + id);
-        }
-        vehicleRepository.deleteById(id);
+    /** An admin adds a vehicle for a user, who is told about it. */
+    @Transactional
+    public Vehicle addVehicle(Long userId, String number, VehicleType type) {
+        User owner = userRepository.findById(userId).filter(user -> user.getRole() == UserRole.USER)
+                .orElseThrow(() -> new NoSuchElementException("User not found."));
+        String plate = clean(number);
+        checkNumber(plate, null);
+        Vehicle vehicle = vehicleRepository.save(new Vehicle(plate, type, owner));
+        tellOwner(vehicle, "Vehicle added", "An admin added " + plate
+                + " for you. Its trips on tolled highways are recorded from now on.");
+        return vehicle;
     }
 
-    /**
-     * Toggle vehicle status between ACTIVE and INACTIVE
-     * 
-     * @param id the vehicle ID
-     * @return the updated vehicle
-     */
-    public Vehicle toggleVehicleStatus(Long id) {
-        Vehicle vehicle = vehicleRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Vehicle not found with id: " + id));
-        
-        if ("SCRAPPED".equalsIgnoreCase(vehicle.getStatus())) {
-            throw new IllegalArgumentException("A scrapped vehicle cannot be reactivated.");
+    /** Trips of a paused vehicle are not charged. The owner is told about the change. */
+    @Transactional
+    public void setPaused(Long vehicleId, boolean paused) {
+        Vehicle vehicle = vehicleRepository.findWithLockByVehicleId(vehicleId)
+                .orElseThrow(() -> new NoSuchElementException("Vehicle not found."));
+        if ("SCRAPPED".equals(vehicle.getStatus())) {
+            throw new IllegalArgumentException("This vehicle was scrapped, so it cannot be changed any more.");
         }
+        if (vehicle.isActive() != paused) {
+            return; // it is already as wanted
+        }
+        vehicle.setStatus(paused ? "INACTIVE" : "ACTIVE");
+        vehicleRepository.save(vehicle);
+        String number = vehicle.getVehicleNumber();
+        if (paused) {
+            tellOwner(vehicle, "Vehicle paused", "An admin paused " + number
+                    + ". Its trips are not charged until it is used again. You can ask for that at any time.");
+        } else {
+            alertService.vehicleResumed(vehicleId);
+            tellOwner(vehicle, "Vehicle in use again", "An admin put " + number
+                    + " in use again. Its trips on tolled highways are charged from now on.");
+        }
+    }
 
-        String newStatus = "ACTIVE".equalsIgnoreCase(vehicle.getStatus()) ? "INACTIVE" : "ACTIVE";
-        vehicle.setStatus(newStatus);
-        
-        return vehicleRepository.save(vehicle);
+    private void tellOwner(Vehicle vehicle, String title, String message) {
+        notificationRepository.save(new UserNotification(vehicle.getOwnerId(), title, message));
     }
 }

@@ -39,6 +39,21 @@ export default function RoadStrip({ trip, live = false }) {
     );
 }
 
+/** Where a vehicle is or last was on a road. The stones are its two ends. */
+export function RoadPlace({ type, km, roadKm }) {
+    const share = Math.min(1, Math.max(0, km / roadKm));
+    return (
+        <div role="img" aria-label={`At kilometre ${Math.round(km)} of ${Math.round(roadKm)}`} className={styles.strip} style={{ '--share': share.toFixed(4) }}>
+            <div className={styles.stones}>
+                <Stone km={0} />
+                <span className={styles.vehicle}><VehicleIcon type={type} ground="var(--panel)" /></span>
+                <Stone km={Math.round(roadKm)} />
+            </div>
+            <div className={styles.track} />
+        </div>
+    );
+}
+
 /** A kilometre stone as on Indian national highways: yellow on top */
 function Stone({ km }) {
     return <span className={styles.stone}>{km}</span>;

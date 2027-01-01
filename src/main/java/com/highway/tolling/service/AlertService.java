@@ -62,7 +62,17 @@ public class AlertService {
 
     @Transactional
     public void review(Long id) {
-        DataAnomaly alert = alerts.findById(id).orElseThrow(() -> new NoSuchElementException("Alert not found."));
+        close(alerts.findById(id).orElseThrow(() -> new NoSuchElementException("Alert not found.")));
+    }
+
+    /** A vehicle is in use again, so it is fine that it drives. */
+    @Transactional
+    public void vehicleResumed(Long vehicleId) {
+        alerts.findFirstByVehicleIdAndAnomalyTypeAndReviewedAtIsNullOrderByIdDesc(vehicleId, AnomalyType.INACTIVE_VEHICLE)
+                .ifPresent(this::close);
+    }
+
+    private void close(DataAnomaly alert) {
         alert.setReviewedAt(LocalDateTime.now());
         alerts.save(alert);
     }

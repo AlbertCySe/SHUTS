@@ -87,8 +87,11 @@ const ALERTS = {
     INACTIVE_VEHICLE: ['Inactive vehicle driving', 'Ask the owner whether it is in use again.'],
 };
 
+/** What an alert is called, and what to do about it */
+export const alertWords = (type) => ALERTS[type] ?? [typeName(type).replaceAll('_', ' '), ''];
+
 function alert(id, { type, vehicleNumber, description, occurrences, firstSeen }, owner) {
-    const [what, advice] = ALERTS[type] ?? [typeName(type).replaceAll('_', ' '), ''];
+    const [what, advice] = alertWords(type);
     return {
         what, who: vehicleNumber ? plate(vehicleNumber) : 'Deleted vehicle', kindName: 'Alert', problem: true,
         facts: [['Owner', owner], occurrences > 1 && ['Happened', `${occurrences} times`], occurrences > 1 && ['First time', dayAndTime(firstSeen)]],

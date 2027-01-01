@@ -24,7 +24,7 @@ public class CorsConfig {
         config.addAllowedOrigin("http://127.0.0.1:3000");
 
         // Allow all HTTP methods
-        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
 
         // Allow all headers
         config.addAllowedHeader("*");

@@ -6,6 +6,8 @@ import com.highway.tolling.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import static com.highway.tolling.service.VehicleService.clean;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -13,22 +15,26 @@ import java.util.Map;
 @Service
 public class VehicleRequestService {
 
-    private static final String NUMBER = "(?=.*\\d)[A-Z0-9]{4,15}";
-
     private final VehicleRequestRepository requestRepo;
     private final VehicleRepository vehicleRepo;
     private final UserRepository userRepo;
     private final UserNotificationRepository notificationRepo;
+    private final VehicleService vehicleService;
+    private final AlertService alertService;
 
     @Autowired
     public VehicleRequestService(VehicleRequestRepository requestRepo,
                                  VehicleRepository vehicleRepo,
                                  UserRepository userRepo,
-                                 UserNotificationRepository notificationRepo) {
+                                 UserNotificationRepository notificationRepo,
+                                 VehicleService vehicleService,
+                                 AlertService alertService) {
         this.requestRepo = requestRepo;
         this.vehicleRepo = vehicleRepo;
         this.userRepo = userRepo;
         this.notificationRepo = notificationRepo;
+        this.vehicleService = vehicleService;
+        this.alertService = alertService;
     }
 
     /** User submits a vehicle action request */
@@ -48,11 +54,6 @@ public class VehicleRequestService {
         }
         checkRequest(req);
         return requestRepo.save(req);
-    }
-
-    /** As on the plate, without spaces or dashes: otherwise the same vehicle could be registered twice. */
-    private static String clean(String number) {
-        return number == null || number.isBlank() ? null : number.replaceAll("[\\s-]", "").toUpperCase();
     }
 
     private Long findBuyer(String email) {
@@ -81,13 +82,7 @@ public class VehicleRequestService {
             }
         }
         if (number != null && (type == VehicleRequest.RequestType.ADD || type == VehicleRequest.RequestType.MODIFY)) {
-            if (!number.matches(NUMBER)) {
-                throw new IllegalArgumentException("Enter the number as on the plate, such as TN45 AB 1234.");
-            }
-            if (vehicleRepo.findByVehicleNumber(number)
-                    .filter(other -> !other.getVehicleId().equals(req.getVehicleId())).isPresent()) {
-                throw new IllegalArgumentException("That vehicle number is already registered.");
-            }
+            vehicleService.checkNumber(number, req.getVehicleId());
         }
         if (type == VehicleRequest.RequestType.SELL) {
             if (req.getUserId().equals(req.getNewOwnerUserId())) {
@@ -134,6 +129,7 @@ public class VehicleRequestService {
                 }
                 case ACTIVATE -> {
                     vehicle.setStatus("ACTIVE");
+                    alertService.vehicleResumed(vehicle.getVehicleId());
                     title = "Vehicle in use again";
                     message = number + " is in use again. Its trips on tolled highways are charged from now on.";
                 }

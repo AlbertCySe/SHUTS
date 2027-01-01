@@ -49,38 +49,6 @@ public class AdminService {
     }
 
     /**
-     * Get all vehicles in the system with user information
-     * 
-     * @return List of all vehicles with user details exposed
-     */
-    public List<java.util.Map<String, Object>> getAllVehicles() {
-        List<Vehicle> vehicles = vehicleRepository.findAll();
-        return vehicles.stream()
-                .map(vehicle -> {
-                    java.util.Map<String, Object> vehicleData = new java.util.HashMap<>();
-                    vehicleData.put("vehicleId", vehicle.getVehicleId());
-                    vehicleData.put("vehicleNumber", vehicle.getVehicleNumber());
-                    vehicleData.put("vehicleType", vehicle.getVehicleType().toString());
-                    vehicleData.put("registeredAt", vehicle.getRegisteredAt());
-                    vehicleData.put("status", vehicle.getStatus());
-
-                    // Include user information
-                    if (vehicle.getUser() != null) {
-                        vehicleData.put("userId", vehicle.getUser().getUserId());
-                        vehicleData.put("userName", vehicle.getUser().getName());
-                        vehicleData.put("userEmail", vehicle.getUser().getEmail());
-                    } else {
-                        vehicleData.put("userId", null);
-                        vehicleData.put("userName", "N/A");
-                        vehicleData.put("userEmail", "N/A");
-                    }
-
-                    return vehicleData;
-                })
-                .collect(Collectors.toList());
-    }
-
-    /**
      * Get all wallets in deficit (below minimum balance)
      * 
      * @return List of wallets in deficit

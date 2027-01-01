@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router-dom';
 import AdminPage, { Picked, WIDE } from '../layout/AdminPage';
 import usePicked from '../layout/usePicked';
 import { postRequest, problemOf } from '../services/api';
 import { useRequests } from '../services/queries';
 import { describe, KINDS } from '../services/requests';
+import useSend from '../services/useSend';
 import Button from '../ui/Button';
 import Dialog, { DialogButtons } from '../ui/Dialog';
 import Facts from '../ui/Facts';
@@ -16,7 +18,7 @@ import useMedia from '../ui/useMedia';
 import useSettled from '../ui/useSettled';
 import styles from './Requests.module.css';
 
-/** Everything that waits for an admin: recharges, vehicle and profile requests, alerts and failed payments */
+/** Everything that waits for an admin: recharges, vehicle and profile requests, alerts and failed payments. A link can open one. */
 export default function Requests() {
     const queryClient = useQueryClient();
     const waiting = useRequests();
@@ -29,10 +31,10 @@ export default function Requests() {
 
     const all = (waiting.data ?? []).map(describe);
     const list = all.filter((request) => (!kind || request.kind === kind) && finds(`${request.what} ${request.who}`, find));
-    const [open, setPicked] = usePicked(list, wide);
+    const [open, setPicked] = usePicked(list, wide, list, useLocation().state?.open);
 
     const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin'] });
-    const decide = useMutation({
+    const decide = useSend({
         mutationFn: ({ answer, note }) => answer.send(note),
         onSuccess: (result, { request, answer, next }) => {
             setDone(answer.done(result));
@@ -42,7 +44,7 @@ export default function Requests() {
         onError: (error, { request }) => setProblem({ key: request.key, text: problemOf(error) }),
         onSettled: refresh, // also after a failure: someone else may have decided it
     });
-    const closeAll = useMutation({
+    const closeAll = useSend({
         mutationFn: () => postRequest('/admin/alerts/review-all', {}),
         onSuccess: (answer) => { setDone(answer.message); setClosingAll(false); },
         onSettled: refresh,

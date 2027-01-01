@@ -312,7 +312,7 @@ Every one of these flows through an admin approval queue before any data is actu
 **Frontend hook:** `hooks/usePagination.js`
 ```javascript
 // Returns: { currentPage, totalPages, paginatedData, goToPage }
-// Used by: AdminVehiclesTable, AdminHighways
+// Used by: AdminHighways
 ```
 
 **Frontend component:** `components/Paginator.jsx`
@@ -330,6 +330,17 @@ Every one of these flows through an admin approval queue before any data is actu
 Anyone can try SHUTS without a database: the Spring profile `demo` uses a file database in `demo-data/` and fills it once with highways, people, trips, bills and open requests (`demo/DemoData.java`, settings in `application-demo.properties`).
 
 Its logins are public, so the backend refuses to start in demo mode when it could be reached from outside or uses another database. `GET /api/auth/demo` gives the logins to the login page; outside demo mode it is empty.
+
+---
+
+## Feature 14: Managing Vehicles
+
+The admin page Vehicles lists every vehicle with what it is doing now: driving, parked, paused, waiting for approval, or with a GPS problem. Backend: `AdminVehicleService` and `VehicleService`. Words on the page: `frontend/src/services/adminVehicles.js`.
+
+- **Pause** stops charging, for a vehicle that is off the road. A running trip ends at the next GPS ping. If the vehicle keeps driving on a highway, an `INACTIVE_VEHICLE` alert appears; **Resume** closes it.
+- **Add** registers a vehicle for a user without a request.
+- The owner is notified of all three.
+- Vehicles are not deleted, because their trips and bills belong to them. The number and type change through a request of the owner.
 
 ---
 

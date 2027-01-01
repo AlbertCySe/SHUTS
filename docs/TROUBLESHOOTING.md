@@ -184,12 +184,7 @@ SELECT COUNT(*) FROM location_tracking WHERE vehicle_id = 1;
 -- If 0: start the IoT simulator first
 ```
 
-**Fix B — Google Maps iframe blocked:**
-The position window on the admin Vehicles page (`AdminVehicleTrackingModal.jsx`) uses an OpenStreetMap iframe. Some networks block iframe embeds.
-- Try opening the map in a different browser
-- Try disabling browser extensions that block iframes
-
-**Fix C — JavaScript error:**
+**Fix B — JavaScript error:**
 ```
 1. F12 → Console tab → look for red errors
 2. Common: "vehicleId is undefined" → check the vehicle ID being passed to the modal

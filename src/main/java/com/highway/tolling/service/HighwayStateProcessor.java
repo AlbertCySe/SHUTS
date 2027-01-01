@@ -78,7 +78,8 @@ public class HighwayStateProcessor {
             leave(state);
             highway = detection.findHighway(ping.getLatitude(), ping.getLongitude(), highways);
             highway.ifPresent(h -> alerts.raise(vehicle.getVehicleId(), AnomalyType.INACTIVE_VEHICLE, AnomalySeverity.HIGH,
-                    "Vehicle is " + vehicle.getStatus() + " but is driving on " + h.getHighwayName() + ". It is not charged."));
+                    "The vehicle is " + ("SCRAPPED".equals(vehicle.getStatus()) ? "scrapped" : "paused")
+                            + ", but it drives on " + h.getHighwayName() + ". It is not charged."));
         }
         mark(ping, highway);
         state.seen(ping);

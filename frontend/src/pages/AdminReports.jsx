@@ -1,17 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { getRequest } from '../services/api';
 import './AdminUsersStyles.css';
 
 function AdminReports() {
-    const [searchId, setSearchId] = useState('');
+    const [searchId, setSearchId] = useState(useSearchParams()[0].get('vehicle') ?? '');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     
     const [reportData, setReportData] = useState(null);
     const [locationLogs, setLocationLogs] = useState([]);
 
+    // The Vehicles page links here with a vehicle
+    useEffect(() => { fetchReport(); }, []);
+
     const fetchReport = async (e) => {
-        e.preventDefault();
+        e?.preventDefault();
         if (!searchId) return;
 
         setLoading(true);

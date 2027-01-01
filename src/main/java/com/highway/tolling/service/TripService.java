@@ -17,6 +17,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -70,6 +71,17 @@ public class TripService {
     public List<YearMonth> months(Long userId) {
         return usage.findMonthsOfUser(userId).stream().map(month -> YearMonth.of(month / 100, month % 100))
                 .sorted(Comparator.reverseOrder()).toList();
+    }
+
+    /** The newest trip of each vehicle that has one, by vehicle ID. */
+    public Map<Long, Trip> latestOfEachVehicle() {
+        List<HighwayUsage> trips = usage.findLatestOfEachVehicle();
+        List<Trip> described = describe(trips);
+        Map<Long, Trip> latest = new HashMap<>();
+        for (int i = 0; i < trips.size(); i++) {
+            latest.put(trips.get(i).getVehicleId(), described.get(i));
+        }
+        return latest;
     }
 
     private List<Trip> describe(List<HighwayUsage> trips) {

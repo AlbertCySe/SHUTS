@@ -11,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * Vehicle Controller
@@ -72,52 +71,4 @@ public class VehicleController {
                 .map(vehicle -> new ResponseEntity<>(vehicle, HttpStatus.OK))
                 .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
     }
-
-
-    /**
-     * Update vehicle information
-     * PUT /api/vehicles/{id}
-     */
-    @PutMapping("/{id}")
-    public ResponseEntity<?> updateVehicle(@PathVariable Long id, @RequestBody Vehicle vehicle) {
-        try {
-            Vehicle updatedVehicle = vehicleService.updateVehicle(id, vehicle);
-            return new ResponseEntity<>(updatedVehicle, HttpStatus.OK);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(null, HttpStatus.NOT_FOUND);
-        }
-    }
-
-    /**
-     * Toggle vehicle status (Activate/Deactivate)
-     * PATCH /api/vehicles/{id}/toggle-status
-     */
-    @PatchMapping("/{id}/toggle-status")
-    public ResponseEntity<?> toggleVehicleStatus(@PathVariable Long id) {
-        try {
-            Vehicle updatedVehicle = vehicleService.toggleVehicleStatus(id);
-            return new ResponseEntity<>(updatedVehicle, HttpStatus.OK);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        }
-    }
-
-    /**
-     * Delete a vehicle
-     * DELETE /api/vehicles/{id}
-     */
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteVehicle(@PathVariable Long id) {
-        try {
-            vehicleService.deleteVehicle(id);
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        }
-    }
-
 }

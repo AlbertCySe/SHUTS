@@ -1,0 +1,41 @@
+/* The picked entry of an admin page: its heading, facts, forms and buttons */
+
+.title, .plate, .details p, .details h3, .text, .problem, .none { margin: 0; }
+.title { font-size: 26px; line-height: 31px; font-weight: 800; overflow-wrap: anywhere; }
+.title + .details { padding-top: 4px; }
+.title + .form { padding-top: 18px; }
+.plate { display: flex; }
+.plate + .details { padding-top: 10px; }
+.none { padding: 12px 0; color: var(--ink-soft); font-size: 16px; line-height: 24px; }
+.text { font-size: 16px; line-height: 23px; overflow-wrap: anywhere; }
+.problem { color: var(--problem); font-size: 15px; line-height: 21px; font-weight: 600; }
+
+.soft { color: var(--ink-soft); }
+.red { color: var(--problem); }
+.green { color: var(--green); }
+.amber { color: var(--waiting); }
+td > :is(.soft, .red, .green, .amber) { font-weight: 600; }
+
+.details, .form { display: flex; flex-direction: column; gap: 18px; }
+.status { font-size: 16px; line-height: 21px; }
+.strong { font-weight: 600; }
+.details .caption { padding-top: 8px; color: var(--ink-soft); font-size: 14px; line-height: 19px; }
+.status:focus { outline: none; box-shadow: none; }
+
+.done {
+    padding: 12px 14px 9px;
+    border-radius: 8px;
+    background: var(--green-soft);
+    color: var(--green-dark);
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 700;
+}
+
+/* A form below the details */
+.part { gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+.actions, .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions > * { flex: 1 1 130px; }
+.buttons > * { flex: 1 1 130px; }
+.buttons > :first-child { flex: 2 1 150px; }

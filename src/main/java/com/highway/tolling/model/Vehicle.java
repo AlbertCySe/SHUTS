@@ -4,13 +4,17 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import java.time.LocalDateTime;
 
 /**
  * Vehicle Entity
  * Represents a vehicle registered in the tolling system
+ *
+ * Only changed columns are written, so that a sale approved at the same moment cannot undo a pause.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "vehicles")
 public class Vehicle {
 

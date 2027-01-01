@@ -70,6 +70,7 @@ function App() {
 
                     <Route path="/admin" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><Requests /></ProtectedRoute>} />
                     <Route path="/admin/users" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><Users /></ProtectedRoute>} />
+                    <Route path="/admin/vehicles" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminVehicles /></ProtectedRoute>} />
                     <Route path="/admin/wallets" element={<Navigate to="/admin/users" replace />} />
                     <Route path="/admin/alerts" element={<Navigate to="/admin" replace />} />
                     <Route path="/admin/profile-requests" element={<Navigate to="/admin" replace />} />
@@ -77,7 +78,6 @@ function App() {
                     {/* Pages that still have the old look */}
                     <Route element={<div className="container old-page"><Outlet /></div>}>
                         <Route path="/admin/reports" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminReports /></ProtectedRoute>} />
-                        <Route path="/admin/vehicles" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminVehicles /></ProtectedRoute>} />
                         <Route path="/admin/highways" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminHighways /></ProtectedRoute>} />
                         <Route path="/admin/billing" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminBilling /></ProtectedRoute>} />
                         <Route path="*" element={<NotFound />} />

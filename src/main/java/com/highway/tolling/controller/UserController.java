@@ -3,10 +3,10 @@ package com.highway.tolling.controller;
 import org.springframework.security.access.prepost.PreAuthorize;
 import java.util.Map;
 import jakarta.validation.Valid;
+import com.highway.tolling.dto.NewVehicle;
 import com.highway.tolling.dto.UserForms;
 import com.highway.tolling.model.User;
 import com.highway.tolling.model.Vehicle;
-import com.highway.tolling.model.VehicleType;
 import com.highway.tolling.security.PasswordService;
 import com.highway.tolling.service.UserService;
 import com.highway.tolling.service.VehicleService;
@@ -76,30 +76,19 @@ public class UserController {
     }
 
     /**
-     * Add a vehicle to a user
+     * Add a vehicle for a user without a request. The user gets a notification.
      * POST /api/users/{userId}/vehicles
      * Request body: {"vehicleNumber": "MH01AB1234", "vehicleType": "CAR"}
      */
     @PostMapping("/{userId}/vehicles")
-    public ResponseEntity<Vehicle> addVehicleToUser(
-            @PathVariable Long userId,
-            @RequestBody VehicleRequest vehicleRequest) {
+    public ResponseEntity<?> addVehicleToUser(@PathVariable Long userId, @Valid @RequestBody NewVehicle form) {
         try {
-            // Get the user
-            User user = userService.getUserById(userId)
-                    .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
-
-            // Create vehicle with user reference
-            Vehicle vehicle = new Vehicle();
-            vehicle.setVehicleNumber(vehicleRequest.getVehicleNumber());
-            vehicle.setVehicleType(vehicleRequest.getVehicleType());
-            vehicle.setUser(user);
-
-            // Save vehicle
-            Vehicle savedVehicle = vehicleService.registerVehicle(vehicle);
-            return new ResponseEntity<>(savedVehicle, HttpStatus.CREATED);
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(vehicleService.addVehicle(userId, form.vehicleNumber(), form.vehicleType()));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
         }
     }
 
@@ -146,30 +135,6 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
-        }
-    }
-
-    /**
-     * Helper class for vehicle request
-     */
-    public static class VehicleRequest {
-        private String vehicleNumber;
-        private VehicleType vehicleType;
-
-        public String getVehicleNumber() {
-            return vehicleNumber;
-        }
-
-        public void setVehicleNumber(String vehicleNumber) {
-            this.vehicleNumber = vehicleNumber;
-        }
-
-        public VehicleType getVehicleType() {
-            return vehicleType;
-        }
-
-        public void setVehicleType(VehicleType vehicleType) {
-            this.vehicleType = vehicleType;
         }
     }
 }

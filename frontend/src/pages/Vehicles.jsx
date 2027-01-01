@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { postRequest, problemOf } from '../services/api';
 import { getSession } from '../services/auth';
 import { useLatestTrips, useTripsOfMonth, useVehicleRequests, useVehicles } from '../services/queries';
 import { ASKED, byStatus, TYPES } from '../services/vehicles';
+import useSend from '../services/useSend';
 import Button from '../ui/Button';
 import Dialog, { DialogButtons } from '../ui/Dialog';
 import Failed from '../ui/Failed';
@@ -12,6 +13,7 @@ import Field from '../ui/Field';
 import { km, monthName, onDay, plateText, since, thisMonth } from '../ui/format';
 import Plate from '../ui/Plate';
 import RoadStrip from '../ui/RoadStrip';
+import { NumberField, TypeButtons } from '../ui/VehicleFields';
 import styles from './Vehicles.module.css';
 
 /** The vehicles of the user. Every change is a request that an admin approves. With ?add the form for a new one is open. */
@@ -26,7 +28,7 @@ export default function Vehicles() {
     const [openId, setOpenId] = useState(null);
     const [asking, setAsking] = useState(null); // { type, vehicle } while the form for a change is open
 
-    const request = useMutation({
+    const request = useSend({
         mutationFn: (wish) => postRequest('/vehicle-requests', { userId: String(userId), ...wish }),
         // Also after a failure: the request may have arrived although the answer got lost
         onSettled: () => queryClient.invalidateQueries({ queryKey: ['user', userId] }),
@@ -175,25 +177,13 @@ function RequestForm({ title, busy, problem, onClose, onSubmit, children }) {
     );
 }
 
-/** Spaces do not matter, the backend removes them */
-function NumberField(props) {
-    return (
-        <Field label="Vehicle number" name="number" required maxLength={20} autoComplete="off" autoCapitalize="characters"
-            spellCheck={false} className={styles.number} {...props} />
-    );
-}
-
 function AddForm({ onSend, ...form }) {
     const [type, setType] = useState('CAR');
     return (
         <RequestForm title="Add a vehicle" {...form}
             onSubmit={({ number }) => onSend({ requestType: 'ADD', requestedVehicleNumber: number, requestedVehicleType: type })}>
-            <NumberField placeholder="TN45 AB 1234" />
-            <div role="group" aria-label="Type" className={styles.types}>
-                {Object.entries(TYPES).map(([value, label]) => (
-                    <button key={value} type="button" aria-pressed={value === type} onClick={() => setType(value)}>{label}</button>
-                ))}
-            </div>
+            <NumberField className={styles.number} placeholder="TN45 AB 1234" />
+            <TypeButtons value={type} onChange={setType} />
         </RequestForm>
     );
 }
@@ -212,7 +202,7 @@ function NumberForm({ vehicle, onSend, ...form }) {
     return (
         <RequestForm title="Correct the number" {...form}
             onSubmit={({ number }) => onSend({ requestType: 'MODIFY', vehicleId: String(vehicle.vehicleId), requestedVehicleNumber: number })}>
-            <NumberField defaultValue={plateText(vehicle.vehicleNumber)} />
+            <NumberField className={styles.number} defaultValue={plateText(vehicle.vehicleNumber)} />
         </RequestForm>
     );
 }
