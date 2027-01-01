@@ -23,7 +23,7 @@ const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const AdminUsers = lazy(() => import('./pages/AdminUsers'));
 const AdminVehicles = lazy(() => import('./pages/AdminVehicles'));
 const AdminHighways = lazy(() => import('./pages/AdminHighways'));
-const TollHistory = lazy(() => import('./pages/TollHistory'));
+const Trips = lazy(() => import('./pages/Trips'));
 const AdminProfileRequests = lazy(() => import('./pages/AdminProfileRequests'));
 const AdminBilling = lazy(() => import('./pages/AdminBilling'));
 const AdminWallets = lazy(() => import('./pages/AdminWallets'));
@@ -79,6 +79,8 @@ function App() {
                     <Route path="/register" element={<Register />} />
                     <Route path="/set-password" element={<SetPassword />} />
                     <Route path="/user-dashboard" element={<Navigate to="/" replace />} />
+                    <Route path="/trips" element={<ProtectedRoute userRole={userRole} allowedRoles={['user']}><Trips /></ProtectedRoute>} />
+                    <Route path="/toll-history" element={<Navigate to="/trips" replace />} />
 
                     {/* Pages that still have the old look */}
                     <Route element={userRole === 'admin' ? <Outlet /> : <div className="container old-page"><Outlet /></div>}>
@@ -87,7 +89,6 @@ function App() {
                         <Route path="/admin/reports" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminReports /></ProtectedRoute>} />
                         <Route path="/admin/alerts" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminAlerts /></ProtectedRoute>} />
                         <Route path="/wallet-bills" element={<ProtectedRoute userRole={userRole} allowedRoles={['user']}><WalletBills /></ProtectedRoute>} />
-                        <Route path="/toll-history" element={<ProtectedRoute userRole={userRole} allowedRoles={['user']}><TollHistory /></ProtectedRoute>} />
                         <Route path="/admin" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
                         <Route path="/admin/users" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminUsers /></ProtectedRoute>} />
                         <Route path="/admin/vehicles" element={<ProtectedRoute userRole={userRole} allowedRoles={['admin']}><AdminVehicles /></ProtectedRoute>} />

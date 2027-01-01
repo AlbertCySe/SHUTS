@@ -1,5 +1,6 @@
 import React from 'react';
-import BillStatus, { isUnpaid } from './BillStatus';
+import BillStatus from './BillStatus';
+import { isUnpaid } from '../../services/bills';
 
 const BILLS_PER_PAGE = 6;
 

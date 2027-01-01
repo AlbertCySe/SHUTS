@@ -5,9 +5,6 @@ const STATUSES = {
     VOID: { label: '🚫 Cancelled', color: '#5d6d7e', background: 'rgba(127,140,141,0.15)' },
 };
 
-/** Still has to be paid */
-export const isUnpaid = (bill) => bill.status === 'PENDING' || bill.status === 'OVERDUE';
-
 /** Sum of the bills that count: a cancelled bill repeated another one */
 export const totalBilled = (bills) => bills
     .filter(bill => bill.status !== 'VOID')

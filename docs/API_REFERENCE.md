@@ -71,6 +71,7 @@
 | GET | `/api/highway-usage/summary/{vehicleId}` | Both | Usage summary |
 | GET | `/api/highway-usage/user/{userId}/current-month` | User | Toll and distance so far this month |
 | GET | `/api/highway-usage/user/{userId}/trips` | User | Trips with their place on the road and price |
+| GET | `/api/highway-usage/user/{userId}/trips/months` | User | The months that have trips |
 | GET | `/api/locations` | Admin | Recent 200 GPS pings |
 | GET | `/api/locations/vehicle/{id}/latest` | Both | Latest GPS ping |
 | GET | `/api/locations/vehicle/{id}/history` | Both | Last 20 GPS pings |
@@ -450,6 +451,11 @@ Without parameters: trips in progress, then the latest, 10 in total (`?limit=` u
 }]
 ```
 `leftAt` is null while the vehicle is driving. `fromKm`, `toKm` and `roadKm` count in driving direction. They are null when the stored points are not on the road or do not fit the distance, as with old sample trips.
+
+### GET `/api/highway-usage/user/{userId}/trips/months`
+The months in which the user has trips, newest first.
+
+**Success (200):** `["2027-01", "2026-12"]`
 
 ---
 

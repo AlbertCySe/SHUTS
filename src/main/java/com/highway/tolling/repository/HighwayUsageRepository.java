@@ -96,6 +96,11 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
             + "ORDER BY CASE WHEN u.exitTimestamp IS NULL THEN 0 ELSE 1 END, u.entryTimestamp DESC")
     List<HighwayUsage> findLatestOfUser(@Param("userId") Long userId, Pageable page);
 
+    /** Months in which trips began, as numbers like 202612, in no order */
+    @Query("SELECT DISTINCT YEAR(u.entryTimestamp) * 100 + MONTH(u.entryTimestamp) FROM HighwayUsage u "
+            + "WHERE u.userId = :userId AND u.distanceTraveled > 0")
+    List<Integer> findMonthsOfUser(@Param("userId") Long userId);
+
     /** Returns 0 when the trip is already on a bill, whose total must not change any more. */
     @Modifying
     @Query(nativeQuery = true, value = "UPDATE highway_usage SET distance_traveled = distance_traveled + :km "

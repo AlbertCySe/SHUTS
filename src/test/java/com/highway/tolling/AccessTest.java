@@ -135,6 +135,7 @@ class AccessTest extends ApiTest {
         for (String url : List.of("/api/users/" + id, "/api/users/" + id + "/vehicles", "/api/wallets/user/" + id,
                 "/api/wallets/user/" + id + "/recharge-requests", "/api/wallets/user/" + id + "/transactions", "/api/bills/user/" + id,
                 "/api/highway-usage/user/" + id + "/current-month", "/api/highway-usage/user/" + id + "/trips",
+                "/api/highway-usage/user/" + id + "/trips/months",
                 "/api/highway-usage/summary/" + car,
                 "/api/locations/vehicle/" + car + "/history", "/api/notifications/user/" + id,
                 "/api/notifications/user/" + id + "/unread-count", "/api/profile-requests/user/" + id,

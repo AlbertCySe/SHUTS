@@ -1,21 +1,20 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { isUnpaid } from '../components/wallet/BillStatus';
 import { getSession } from '../services/auth';
+import { billName, isUnpaid, paymentNote, total } from '../services/bills';
 import { useBills, useLatestTrips, useMonthSoFar, useVehicles, useWallet } from '../services/queries';
 import Button from '../ui/Button';
-import { day, km, monthName, relativeDay, rupees } from '../ui/format';
+import Failed from '../ui/Failed';
+import { day, km, monthName, rupees } from '../ui/format';
+import NoTrips from '../ui/NoTrips';
 import RoadBand from '../ui/RoadBand';
 import RoadStrip from '../ui/RoadStrip';
 import styles from './UserHome.module.css';
 
 const FINISHED_TRIPS = 2;
-const DAY = 24 * 60 * 60 * 1000;
 
 /** Answers three questions: what is my balance, what do I owe, where did I drive? */
 export default function UserHome() {
     const userId = getSession()?.userId;
-    const queryClient = useQueryClient();
     const wallet = useWallet(userId);
     const bills = useBills(userId);
     const trips = useLatestTrips(userId);
@@ -26,17 +25,11 @@ export default function UserHome() {
     const driving = trips.data?.filter((trip) => !trip.leftAt) ?? [];
     const finished = trips.data?.filter((trip) => trip.leftAt).slice(0, FINISHED_TRIPS);
     const balance = wallet.data ? rupees(wallet.data.balance) : '₹ …';
-    const failed = [wallet, bills, trips, month].some((query) => query.isError);
 
     return (
         <div className={styles.page}>
             <h1 className="visually-hidden">Home</h1>
-            {failed && (
-                <div role="alert" className={styles.failed}>
-                    <p>The server does not answer, so this page may be out of date.</p>
-                    <Button kind="quiet" onClick={() => queryClient.refetchQueries({ queryKey: ['user', userId], type: 'active' })}>Try again</Button>
-                </div>
-            )}
+            <Failed queries={[wallet, bills, trips, month]} />
             <div className={styles.money}>
                 <section aria-label="Wallet" className={styles.sign}>
                     <div className={styles.signBorder}>
@@ -55,7 +48,7 @@ export default function UserHome() {
                 <section aria-labelledby="latest" className={styles.latest}>
                     <div className={styles.row}>
                         <h2 id="latest">Latest trips</h2>
-                        {trips.data?.length > 0 && <Link to="/toll-history" className={styles.more}>All trips</Link>}
+                        {trips.data?.length > 0 && <Link to="/trips" className={styles.more}>All trips</Link>}
                     </div>
                     {month.data?.totalAmount > 0 && (
                         <p className={styles.soft}>
@@ -70,9 +63,6 @@ export default function UserHome() {
         </div>
     );
 }
-
-const total = (bills) => bills.reduce((sum, bill) => sum + bill.totalAmount, 0);
-const billName = (bill) => `${monthName(bill.billMonth)} bill`;
 
 function walletNote(balance, unpaid) {
     if (unpaid.length === 0) return balance > 0 ? 'Ready for your next bill' : 'Your bills are paid from here';
@@ -107,15 +97,6 @@ function BillToPay({ unpaid, balance }) {
     );
 }
 
-/** The backend tries once to take a new bill from the wallet, 24 hours after creating it. */
-function paymentNote(bill, balance) {
-    if (bill.status === 'OVERDUE') return `Overdue since ${day(bill.dueDate)}`;
-    if (!bill.autoDeductAttempted && balance >= bill.totalAmount) {
-        return `Paid from your wallet ${relativeDay(new Date(bill.createdAt).getTime() + DAY)}`;
-    }
-    return `Due ${day(bill.dueDate)}`;
-}
-
 function severalNote(unpaid, overdue) {
     if (overdue.length) return overdue.length === 1 ? '1 of them is overdue' : `${overdue.length} of them are overdue`;
     return `The first is due ${day(unpaid.map((bill) => bill.dueDate).sort()[0])}`;
@@ -138,15 +119,5 @@ function FinishedTrip({ trip }) {
             <RoadStrip trip={trip} />
             <p className={styles.soft}>{day(trip.enteredAt)}, {km(trip.distanceKm)} with {trip.vehicleNumber}</p>
         </article>
-    );
-}
-
-function NoTrips({ hasVehicle }) {
-    if (hasVehicle) return <p className={styles.soft}>No trips yet. A trip appears here as soon as a vehicle drives on a tolled highway.</p>;
-    return (
-        <div className={styles.start}>
-            <p>Add your vehicle first. After an admin approves it, your trips appear here.</p>
-            <Button to="/vehicles">Add vehicle</Button>
-        </div>
     );
 }

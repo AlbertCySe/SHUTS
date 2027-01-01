@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { thisMonth } from '../ui/format';
 import { getRequest } from './api';
 
 /**
@@ -31,3 +32,11 @@ export const useLatestTrips = (userId) => useUserData(userId, 'latest-trips', `/
 
 export const useMonthSoFar = (userId) => useUserData(userId, 'month-so-far', `/highway-usage/user/${userId}/current-month`,
     { refetchInterval: 5_000 });
+
+/** The months that have trips, as "2026-12", newest first */
+export const useTripMonths = (userId) => useUserData(userId, 'trip-months', `/highway-usage/user/${userId}/trips/months`);
+
+/** All trips that began in `month`, newest first. Nothing is loaded until the month is known. */
+export const useTripsOfMonth = (userId, month) => useUserData(userId, `trips-${month}`,
+    `/highway-usage/user/${userId}/trips?month=${month}`,
+    { enabled: Boolean(month), refetchInterval: month === thisMonth() ? 5_000 : 30_000 });

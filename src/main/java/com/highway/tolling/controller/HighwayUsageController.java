@@ -89,4 +89,14 @@ public class HighwayUsageController {
             @RequestParam(required = false) YearMonth month, @RequestParam(defaultValue = "10") int limit) {
         return month != null ? tripService.ofMonth(userId, month) : tripService.latest(userId, limit);
     }
+
+    /**
+     * Get the months in which a user has trips, newest first
+     * GET /api/highway-usage/user/{userId}/trips/months
+     */
+    @GetMapping("/user/{userId}/trips/months")
+    @PreAuthorize("@access.isSelf(#userId)")
+    public List<YearMonth> getTripMonths(@PathVariable Long userId) {
+        return tripService.months(userId);
+    }
 }

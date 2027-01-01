@@ -1,5 +1,6 @@
 .frame {
     --menu-height: calc(64px + env(safe-area-inset-bottom, 0px));
+    position: relative;
     min-height: 100vh;
     padding-bottom: var(--menu-height);
     box-sizing: border-box;
@@ -27,6 +28,22 @@
 }
 
 .tools { display: flex; }
+
+.title {
+    position: absolute;
+    top: 0;
+    left: 16px;
+    margin: 0;
+    font-size: 26px;
+    line-height: 60px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+@media (max-width: 799.98px) {
+    .titled .logo { display: none; }
+    .titled .tools { margin-left: auto; }
+}
 
 .nav {
     position: fixed;
@@ -65,6 +82,16 @@
     .frame { padding-bottom: 40px; }
 
     .header { height: 72px; padding: 0 16px 0 24px; }
+
+    .title {
+        position: static;
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 8px 24px 0;
+        box-sizing: border-box;
+        font-size: 32px;
+        line-height: 40px;
+    }
 
     .nav {
         position: static;

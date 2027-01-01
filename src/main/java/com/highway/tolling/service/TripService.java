@@ -66,6 +66,12 @@ public class TripService {
                 .sorted(Comparator.comparing(HighwayUsage::getEntryTimestamp).reversed()).toList());
     }
 
+    /** The months that have trips, newest first. */
+    public List<YearMonth> months(Long userId) {
+        return usage.findMonthsOfUser(userId).stream().map(month -> YearMonth.of(month / 100, month % 100))
+                .sorted(Comparator.reverseOrder()).toList();
+    }
+
     private List<Trip> describe(List<HighwayUsage> trips) {
         Map<Long, Vehicle> vehicleById = vehicles.findAllById(ids(trips, HighwayUsage::getVehicleId)).stream()
                 .collect(Collectors.toMap(Vehicle::getVehicleId, Function.identity()));

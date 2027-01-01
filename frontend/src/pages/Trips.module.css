@@ -1,0 +1,93 @@
+.page h2, .page h3, .page p { margin: 0; }
+
+.empty { padding: 28px 16px; color: var(--ink-soft); }
+.page p.empty { font-size: 16px; line-height: 23px; }
+
+.month {
+    padding: 6px 8px 18px;
+    background: var(--green);
+    color: var(--on-green);
+}
+
+.total {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0 12px;
+    padding: 6px 8px 0;
+}
+
+.total strong { grid-column: 1 / -1; font-size: 44px; line-height: 46px; font-weight: 800; letter-spacing: -0.02em; }
+.total p { font-size: 15px; line-height: 20px; }
+.total span { font-size: 20px; line-height: 24px; font-weight: 700; }
+
+.vehicles {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    /* Room for the focus ring, which the scrolling box would cut off */
+    padding: 14px 16px 6px;
+}
+
+.vehicles button {
+    flex: none;
+    min-height: 44px;
+    padding: 2px 12px 0;
+    border: 2px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.vehicles button:hover { border-color: var(--ink); }
+.vehicles button[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--panel); }
+
+/* On a phone the trips come first */
+.highways { display: none; }
+
+.trip {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+.row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.trip h3 { font-size: 17px; line-height: 22px; font-weight: 700; }
+.trip strong { flex: none; font-size: 17px; line-height: 22px; font-weight: 800; }
+.details p { color: var(--ink-soft); font-size: 14px; line-height: 18px; }
+.details p:last-child { flex: none; }
+
+@media (min-width: 800px) {
+    .page {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        align-items: start;
+        gap: 0 32px;
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 18px 24px 20px;
+        box-sizing: border-box;
+    }
+
+    .summary { display: flex; flex-direction: column; gap: 20px; }
+    .month { padding: 8px 12px 22px; border-radius: 16px; }
+    .total { padding: 10px 12px 0; }
+    .total strong { font-size: 56px; line-height: 60px; }
+    .total span { font-size: 22px; }
+    .vehicles { flex-wrap: wrap; overflow: visible; padding: 0; }
+    .highways { display: flex; flex-direction: column; gap: 12px; padding: 0 4px; }
+    .highways h2 { font-size: 18px; line-height: 23px; font-weight: 700; }
+    .trip { padding: 16px 0; }
+    .trip:first-child { padding-top: 0; }
+    .empty { padding: 0; }
+}

@@ -3,6 +3,8 @@ const PATHS = {
     trips: 'M8 3 4 21M16 3l4 18M12 4v3M12 11v3M12 18v3',
     bills: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
     vehicles: 'M4 16v-4l2-6h12l2 6v4zM4 12h16M7 16v3M17 16v3',
+    left: 'M15 5l-7 7 7 7',
+    right: 'M9 5l7 7-7 7',
     bell: 'M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4',
 };
 

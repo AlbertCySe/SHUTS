@@ -285,7 +285,7 @@ Every one of these flows through an admin approval queue before any data is actu
 **Frontend hook:** `hooks/usePagination.js`
 ```javascript
 // Returns: { currentPage, totalPages, paginatedData, goToPage }
-// Used by: AdminUsersTable, AdminVehiclesTable, TollHistory, BillsTable
+// Used by: AdminUsersTable, AdminVehiclesTable, BillsTable
 ```
 
 **Frontend component:** `components/Paginator.jsx`

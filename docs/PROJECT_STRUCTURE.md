@@ -894,7 +894,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `/register` | `Register.jsx` | Public |
 | `/` | `UserHome.jsx` for users, `Login.jsx` for guests, redirect to `/admin` for admins | Everyone |
 | `/vehicles` | `Vehicles.jsx` | Users |
-| `/toll-history` | `TollHistory.jsx` | Users |
+| `/trips` (old address: `/toll-history`) | `Trips.jsx` | Users |
 | `/wallet-bills` | `WalletBills.jsx` | Users |
 | `/admin/dashboard` | `AdminDashboard.jsx` | Admin |
 | `/admin/vehicles` | `AdminVehicles.jsx` | Admin |
@@ -923,7 +923,7 @@ Services contain all business logic. Controllers call services; services use rep
 
 ### `hooks/usePagination.js`
 - Generic pagination hook. Given a full data array and page size, returns `currentPage`, `totalPages`, `paginatedData`, `goToPage()`.
-- **Used by:** `AdminUsersTable`, `AdminVehiclesTable`, `TollHistory`, `BillsTable`
+- **Used by:** `AdminUsersTable`, `AdminVehiclesTable`, `BillsTable`
 
 ---
 
@@ -935,7 +935,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `Register.jsx` | `/register` | New user registration form |
 | `UserHome.jsx` | `/` (users) | Wallet balance, bill to pay, vehicles driving now, latest trips |
 | `Vehicles.jsx` | `/vehicles` | User's vehicles + lifecycle request submission |
-| `TollHistory.jsx` | `/toll-history` | Paginated table of all highway trip records |
+| `Trips.jsx` | `/trips` | All trips of a month with their place on the road and price, by vehicle and by highway |
 | `WalletBills.jsx` | `/wallet-bills` | Wallet balance + recharge request + monthly bills |
 | `AdminDashboard.jsx` | `/admin/dashboard` | System-wide stats + pending request count |
 | `AdminVehicles.jsx` | `/admin/vehicles` | All vehicles + lifecycle approval queue |

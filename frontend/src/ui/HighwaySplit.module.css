@@ -1,0 +1,39 @@
+.split {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 15px;
+    line-height: 20px;
+}
+
+.line {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.line i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    border-radius: 3px;
+}
+
+.bar {
+    display: flex;
+    gap: 3px;
+    height: 6px;
+}
+
+.bar div {
+    flex: 1 1 0;
+    min-width: 4px;
+    border-radius: 3px;
+}
+
+/* Most expensive first. The bar is the second child, so its lines are one further. */
+.bar div, .line i { background: var(--line-strong); }
+.bar div:nth-child(1), .line:nth-child(1) i { background: var(--green); }
+.bar div:nth-child(2), .line:nth-child(3) i { background: var(--yellow); }
+.bar div:nth-child(3), .line:nth-child(4) i { background: var(--asphalt); }

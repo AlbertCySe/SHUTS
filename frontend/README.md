@@ -103,7 +103,7 @@ frontend/
 │   │   ├── UserHome.jsx           ← User home: wallet, bill, live and latest trips
 │   │   ├── Vehicles.jsx           ← Vehicle list with IoT status indicator
 │   │   ├── WalletBills.jsx        ← Wallet + billing management
-│   │   ├── TollHistory.jsx        ← Usage analytics and spending breakdown
+│   │   ├── Trips.jsx              ← Trips of a month, by vehicle and highway
 │   │   ├── AdminDashboard.jsx     ← Admin home — system metrics + deficit alerts
 │   │   ├── AdminUsers.jsx         ← User CRUD management
 │   │   ├── AdminVehicles.jsx      ← Vehicle management + lifecycle approvals
@@ -173,7 +173,8 @@ frontend/
 | `/user-dashboard` | redirect to `/` | Everyone | – |
 | `/vehicles` | `Vehicles` | User, Admin | ✅ |
 | `/wallet-bills` | `WalletBills` | User only | ✅ |
-| `/toll-history` | `TollHistory` | User only | ✅ |
+| `/trips` | `Trips` | User only | ✅ |
+| `/toll-history` | redirect to `/trips` | Everyone | – |
 | `/admin` | `AdminDashboard` | Admin only | ✅ |
 | `/admin/users` | `AdminUsers` | Admin only | ✅ |
 | `/admin/vehicles` | `AdminVehicles` | Admin only | ✅ |
@@ -291,17 +292,13 @@ The complete financial management page. Covers wallet balance, top-up requests, 
 
 ---
 
-#### `TollHistory.jsx` — `/toll-history`
+#### `Trips.jsx` — `/trips`
 **Access:** User only | **Lazy:** Yes
 
-An analytics view showing total money spent, total bills generated, distance traveled per vehicle, and a breakdown of top highways used per vehicle.
+All trips of one month: what they cost, what became of their bill, and each trip drawn on its road. Month and vehicle are in the address (`/trips?month=2026-12&vehicle=...`), so Back and bookmarks work. The old address `/toll-history` leads here.
 
-- **API Calls:**
-  - `GET /bills/user/{userId}` — all bills
-  - `GET /users/{userId}/vehicles` — vehicle list
-  - `GET /highway-usage/summary/{vehicleId}` — per-vehicle highway breakdown
-- **State:** `bills`, `vehicles`, `usageSummaries` (map of vehicleId → usage stats)
-- **Child Components:** None
+- **Data** (`services/queries.js`): `useTripMonths`, `useTripsOfMonth`, `useVehicles`, `useBills`, `useWallet`
+- **Parts** (`ui/`): `MonthSwitch`, `HighwaySplit` (laptop only), `RoadStrip`, `Failed`, `NoTrips`
 
 ---
 
@@ -714,7 +711,7 @@ This is a summary of what changed since the old `README.md` was written.
 | `Login.jsx` | `/login` | Real authenticated login with user/admin tabs |
 | `Register.jsx` | `/register` | New user account creation |
 | `UserHome.jsx` | `/` | User home: wallet, bill, live and latest trips |
-| `TollHistory.jsx` | `/toll-history` | Usage analytics and highway breakdown |
+| `Trips.jsx` | `/trips` | Trips of a month, by vehicle and highway |
 | `AdminHighways.jsx` | `/admin/highways` | GPS highway zone management |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing trigger panel |
 | `AdminWallets.jsx` | `/admin/wallets` | Recharge approval + manual top-up |

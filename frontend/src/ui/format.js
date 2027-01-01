@@ -21,6 +21,33 @@ export const monthName = (month) => {
     return new Date(year, number - 1).toLocaleDateString('en-IN', { month: 'long', ...(monthsAgo >= 12 && { year: 'numeric' }) });
 };
 
+/** This month as "2026-12" */
+export const thisMonth = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+};
+
+/** "2026-12" → December 2026 */
+export const monthAndYear = (month) => {
+    const [year, number] = month.split('-').map(Number);
+    return new Date(year, number - 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+};
+
+const clock = (date) => date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+const shortDay = (date) => (date.toDateString() === new Date().toDateString() ? 'Today'
+    : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }));
+
+/** "21 Dec, 09:12 to 11:52", or "Today, since 09:40" while the vehicle is still driving. For lists that show the year. */
+export const tripTime = ({ enteredAt, leftAt }) => {
+    const from = new Date(enteredAt);
+    const start = `${shortDay(from)}, `;
+    if (!leftAt) return `${start}since ${clock(from)}`;
+    const to = new Date(leftAt);
+    const nextDay = from.toDateString() === to.toDateString() ? '' : `${shortDay(to)}, `;
+    return `${start}${clock(from)} to ${nextDay}${clock(to)}`;
+};
+
 /** "today", "tomorrow, 2 January" or "on 5 January" */
 export const relativeDay = (value) => {
     const midnight = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());

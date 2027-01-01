@@ -270,6 +270,8 @@ class DetectionTest extends ApiTest {
         mvc.perform(get(url + "?month=2026-11")).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].leftAt").isNotEmpty());
         mvc.perform(get(url + "?month=2026-13")).andExpect(status().isBadRequest());
+        mvc.perform(get(url + "/months")).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0]").value("2026-12")).andExpect(jsonPath("$[1]").value("2026-11"));
     }
 
     @ParameterizedTest
