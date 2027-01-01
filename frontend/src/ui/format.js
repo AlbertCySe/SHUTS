@@ -3,8 +3,8 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
 /** 1842.5 → ₹1,842.50 */
 export const rupees = (amount) => money.format(amount || 0);
 
-/** 139 → 139.0 km */
-export const km = (distance) => `${(distance || 0).toFixed(1)} km`;
+/** 139 → 139.0 km, never split over two lines */
+export const km = (distance) => `${(distance || 0).toFixed(1)}\u00a0km`;
 
 /** 21 December, with the year if it is not this year */
 export const day = (value) => {
@@ -35,7 +35,15 @@ export const monthAndYear = (month) => {
 
 const clock = (date) => date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-const shortDay = (date) => (date.toDateString() === new Date().toDateString() ? 'Today'
+const isToday = (date) => date.toDateString() === new Date().toDateString();
+
+/** "Today" or "28 December" */
+export const dayOrToday = (value) => (isToday(new Date(value)) ? 'Today' : day(value));
+
+/** "today" or "on 28 December" */
+export const onDay = (value) => (isToday(new Date(value)) ? 'today' : `on ${day(value)}`);
+
+const shortDay = (date) => (isToday(date) ? 'Today'
     : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }));
 
 /** "21 Dec, 09:12 to 11:52", or "Today, since 09:40" while the vehicle is still driving. For lists that show the year. */
@@ -48,10 +56,19 @@ export const tripTime = ({ enteredAt, leftAt }) => {
     return `${start}${clock(from)} to ${nextDay}${clock(to)}`;
 };
 
-/** "today", "tomorrow, 2 January" or "on 5 January" */
-export const relativeDay = (value) => {
+/** "since 09:40", with the day if the trip did not begin today */
+export const since = (value) => {
+    const date = new Date(value);
+    return `since ${isToday(date) ? '' : `${shortDay(date)}, `}${clock(date)}`;
+};
+
+/** TN45AB1234 → TN45 AB 1234. Numbers of another form stay as they are. */
+export const plateText = (number) => number.replace(/^([A-Z]{2}\d{1,2})([A-Z]{1,3})(\d{1,4})$/, '$1 $2 $3');
+
+/** "today", "tomorrow" or "on 5 January" */
+export const nearDay = (value) => {
     const midnight = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
     const days = Math.round((midnight(new Date(value)) - midnight(new Date())) / 86_400_000);
     if (days <= 0) return 'today';
-    return days === 1 ? `tomorrow, ${day(value)}` : `on ${day(value)}`;
+    return days === 1 ? 'tomorrow' : `on ${day(value)}`;
 };

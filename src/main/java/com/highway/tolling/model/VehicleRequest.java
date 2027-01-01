@@ -11,7 +11,8 @@ import java.time.LocalDateTime;
 @Table(name = "vehicle_requests")
 public class VehicleRequest {
 
-    public enum RequestType { ADD, DEACTIVATE, SELL, SCRAP, MODIFY }
+    /** DEACTIVATE pauses a vehicle, ACTIVATE lets a paused one be used again. */
+    public enum RequestType { ADD, DEACTIVATE, ACTIVATE, SELL, SCRAP, MODIFY }
     public enum RequestStatus { PENDING, APPROVED, REJECTED }
 
     @Id
@@ -24,7 +25,8 @@ public class VehicleRequest {
     private Long vehicleId;               // Null for ADD requests
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    // Plain text, because MySQL enum columns are not extended when a value is added to RequestType
+    @Column(nullable = false, columnDefinition = "varchar(20)")
     private RequestType requestType;
 
     @Enumerated(EnumType.STRING)

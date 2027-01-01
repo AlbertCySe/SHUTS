@@ -33,6 +33,9 @@ api.interceptors.response.use(undefined, (error) => {
     throw error;
 });
 
+/** What to tell the user when a request failed: the reason from the backend, if it gave one */
+export const problemOf = (error) => error.response?.data?.message || 'The server does not answer. Please try again in a moment.';
+
 /**
  * Generic GET request
  * @param {string} endpoint - API endpoint (e.g., '/users')

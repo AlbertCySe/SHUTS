@@ -262,7 +262,7 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `highwayId` | Long (nullable) | Which highway, if on one |
 | `distanceFromPrevious` | Double | Haversine distance from the last GPS ping |
 
-- **Used by:** `IoTIdentificationService`, `LocationTrackingService`, `HighwayStateProcessor`, `VehicleTrackingModal.jsx`
+- **Used by:** `IoTIdentificationService`, `LocationTrackingService`, `HighwayStateProcessor`, `AdminVehicleTrackingModal.jsx`
 
 ---
 
@@ -348,7 +348,7 @@ What is remembered about a vehicle between two pings: last ping, current highway
 | `requestId` | Long (PK) | Auto-generated |
 | `userId` | Long (FK) | User submitting the request |
 | `vehicleId` | Long (nullable FK) | Vehicle being changed (null for ADD) |
-| `requestType` | Enum | `ADD`, `SELL`, `SCRAP`, `DEACTIVATE`, `MODIFY` |
+| `requestType` | Enum | `ADD`, `SELL`, `SCRAP`, `DEACTIVATE`, `ACTIVATE`, `MODIFY` |
 | `requestedVehicleNumber` | String (nullable) | For ADD/MODIFY — the plate number |
 | `requestedVehicleType` | Enum (nullable) | For ADD/MODIFY — the vehicle type |
 | `newOwnerUserId` | Long (nullable FK) | For SELL — the target owner |
@@ -538,9 +538,10 @@ Services contain all business logic. Controllers call services; services use rep
 | Request Type | Action on Approval |
 |-------------|-------------------|
 | `ADD` | Creates a new `Vehicle` record in the database |
-| `SELL` | Updates the vehicle's `user` FK to the new owner |
+| `SELL` | Updates the vehicle's `user` FK to the new owner, who was found by email |
 | `SCRAP` | Sets vehicle `status` to `SCRAPPED` — GPS processing disabled |
 | `DEACTIVATE` | Sets vehicle `status` to `INACTIVE` |
+| `ACTIVATE` | Sets vehicle `status` back to `ACTIVE` |
 | `MODIFY` | Updates vehicle number/type with requested values |
 
 - **Methods:** `submit()`, `getAll()`, `getByUser(userId)`, `getPendingCount()`, `approve(requestId, adminNotes)`, `reject(requestId, adminNotes)`
@@ -855,7 +856,7 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 **`iot/controller/LocationController.java`**
-- Returns real-time positions of all active simulated vehicles. The main frontend's `VehicleTrackingModal.jsx` polls this every 3 seconds to overlay live GPS dots on the tracking map.
+- Returns real-time positions of all active simulated vehicles. No page uses it at the moment.
 - **Endpoint:** `GET /api/iot/live-locations`
 
 ---
@@ -895,7 +896,8 @@ Services contain all business logic. Controllers call services; services use rep
 | `/` | `UserHome.jsx` for users, `Login.jsx` for guests, redirect to `/admin` for admins | Everyone |
 | `/vehicles` | `Vehicles.jsx` | Users |
 | `/trips` (old address: `/toll-history`) | `Trips.jsx` | Users |
-| `/wallet-bills` | `WalletBills.jsx` | Users |
+| `/bills` (old address: `/wallet-bills`) | `Bills.jsx` | Users |
+| `/bills/add-money` | `AddMoney.jsx` | Users |
 | `/admin/dashboard` | `AdminDashboard.jsx` | Admin |
 | `/admin/vehicles` | `AdminVehicles.jsx` | Admin |
 | `/admin/users` | `Users.jsx` | Admin |
@@ -923,7 +925,7 @@ Services contain all business logic. Controllers call services; services use rep
 
 ### `hooks/usePagination.js`
 - Generic pagination hook. Given a full data array and page size, returns `currentPage`, `totalPages`, `paginatedData`, `goToPage()`.
-- **Used by:** `AdminUsersTable`, `AdminVehiclesTable`, `BillsTable`
+- **Used by:** `AdminUsersTable`, `AdminVehiclesTable`
 
 ---
 
@@ -934,9 +936,10 @@ Services contain all business logic. Controllers call services; services use rep
 | `Login.jsx` | `/` (guests), `/login`, `/login/admin` | Login for users and admins, and what SHUTS does |
 | `Register.jsx` | `/register` | New user registration form |
 | `UserHome.jsx` | `/` (users) | Wallet balance, bill to pay, vehicles driving now, latest trips |
-| `Vehicles.jsx` | `/vehicles` | User's vehicles + lifecycle request submission |
+| `Vehicles.jsx` | `/vehicles` | Own vehicles and what they are doing now; add, sell, correct, pause or scrap one |
 | `Trips.jsx` | `/trips` | All trips of a month with their place on the road and price, by vehicle and by highway |
-| `WalletBills.jsx` | `/wallet-bills` | Wallet balance + recharge request + monthly bills |
+| `Bills.jsx` | `/bills` | Wallet balance, bills to pay, earlier bills with download, wallet activity |
+| `AddMoney.jsx` | `/bills/add-money` | Request to add money, as a played UPI payment |
 | `AdminDashboard.jsx` | `/admin/dashboard` | System-wide stats + pending request count |
 | `AdminVehicles.jsx` | `/admin/vehicles` | All vehicles + lifecycle approval queue |
 | `Users.jsx` | `/admin/users` | All users + edit + profile request management |
@@ -956,8 +959,6 @@ Services contain all business logic. Controllers call services; services use rep
 
 **`LoadingFallback.jsx`** — Spinner shown while lazy-loaded pages are loading.
 
-**`vehicles/VehicleTrackingModal.jsx`** — Live vehicle tracking modal. Polls main backend for latest GPS location every 3s. Also polls IoT Simulator's `/api/iot/live-locations` for real-time positions. Renders a **Google Maps embed iframe** centered on the vehicle's coordinates. Shows an SVG speed gauge, freshness badge, and trip history.
-
 **`admin/AdminUsersTable.jsx`** — Paginated all-users table with Edit and Profile Requests buttons per row.
 
 **`admin/AdminUserFormModal.jsx`** — Modal to create or edit a user record directly.
@@ -971,10 +972,6 @@ Services contain all business logic. Controllers call services; services use rep
 **`admin/AdminVehicleRequests.jsx`** — Pending lifecycle request queue. Each row has Approve (with notes) and Reject buttons.
 
 **`admin/AdminVehicleTrackingModal.jsx`** — Admin version of the vehicle tracking modal.
-
-**`wallet/WalletCard.jsx`** — Shows current balance, minimum balance, and a recharge request form.
-
-**`wallet/BillsTable.jsx`** — Paginated bills table with month, distance, amount, status, and Pay Now button.
 
 
 **`users/ProfileEditModal.jsx`** — Modal for users to submit a profile update request (name/phone change → goes to admin queue).
@@ -992,8 +989,6 @@ Services contain all business logic. Controllers call services; services use rep
 | `tables.css` | Table wrappers, striped rows, responsive overflow |
 | `forms.css` | Input, select, textarea base styles |
 | `messages.css` | Error messages, success banners, empty state text |
-| `vehicles.css` | Vehicle card grid, type icons |
-| `wallet.css` | Wallet card, balance display, recharge form |
 
 ---
 

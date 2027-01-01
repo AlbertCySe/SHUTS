@@ -155,7 +155,7 @@ A vehicle has at most one open alert of each type. If the problem returns more t
 **Class:** `com.highway.tolling.service.VehicleRequestService`
 
 ```java
-public VehicleRequest submit(VehicleRequest request);
+public VehicleRequest submit(Map<String, String> body);
 public List<VehicleRequest> getAll();
 public List<VehicleRequest> getByUser(Long userId);
 public long getPendingCount();
@@ -168,12 +168,13 @@ public VehicleRequest reject(Long requestId, String adminNotes);
 | Type | Code Executed |
 |------|--------------|
 | `ADD` | `vehicleRepository.save(new Vehicle(requestedNumber, requestedType, user))` |
-| `SELL` | `vehicle.setUser(newOwner)` → `vehicleRepository.save(vehicle)` |
+| `SELL` | `vehicle.setUser(buyer)` → `vehicleRepository.save(vehicle)`. The seller enters the buyer's email |
 | `SCRAP` | `vehicle.setStatus("SCRAPPED")` → `vehicleRepository.save(vehicle)` |
-| `DEACTIVATE` | `vehicle.setStatus("INACTIVE")` → `vehicleRepository.save(vehicle)` |
+| `DEACTIVATE` | `vehicle.setStatus("INACTIVE")` → `vehicleRepository.save(vehicle)` ("Pause" on the page) |
+| `ACTIVATE` | `vehicle.setStatus("ACTIVE")` → `vehicleRepository.save(vehicle)` ("Use again" on the page) |
 | `MODIFY` | Update `vehicle_number` and/or `vehicle_type` → `vehicleRepository.save(vehicle)` |
 
-After any approval or rejection: `userNotificationRepository.save(new UserNotification(userId, title, message))` — the message includes the admin notes verbatim.
+After any approval or rejection: `userNotificationRepository.save(new UserNotification(userId, title, message))` — the message includes the admin notes verbatim. After a sale, the buyer gets a message too.
 
 **Profile update approval class:** `ProfileUpdateRequestService` — same pattern, updates `user.name`, `user.email`, and/or `user.phoneNumber` on approval.
 
@@ -267,7 +268,8 @@ The entire system enforces a **read-then-request** pattern for users:
 | Add a vehicle | ❌ | `POST /api/vehicle-requests` with `requestType: ADD` |
 | Sell a vehicle | ❌ | `POST /api/vehicle-requests` with `requestType: SELL` |
 | Scrap a vehicle | ❌ | `POST /api/vehicle-requests` with `requestType: SCRAP` |
-| Deactivate a vehicle | ❌ | `POST /api/vehicle-requests` with `requestType: DEACTIVATE` |
+| Pause a vehicle | ❌ | `POST /api/vehicle-requests` with `requestType: DEACTIVATE` |
+| Use a paused vehicle again | ❌ | `POST /api/vehicle-requests` with `requestType: ACTIVATE` |
 | Modify vehicle details | ❌ | `POST /api/vehicle-requests` with `requestType: MODIFY` |
 | Change name/email/phone | ❌ | `POST /api/profile-requests` |
 | Add wallet balance | ❌ | `POST /api/wallets/user/{id}/recharge-request` |
@@ -285,7 +287,7 @@ Every one of these flows through an admin approval queue before any data is actu
 **Frontend hook:** `hooks/usePagination.js`
 ```javascript
 // Returns: { currentPage, totalPages, paginatedData, goToPage }
-// Used by: AdminUsersTable, AdminVehiclesTable, BillsTable
+// Used by: AdminUsersTable, AdminVehiclesTable
 ```
 
 **Frontend component:** `components/Paginator.jsx`

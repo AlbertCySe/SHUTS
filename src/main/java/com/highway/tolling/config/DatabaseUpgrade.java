@@ -72,6 +72,10 @@ public class DatabaseUpgrade implements ApplicationRunner {
                     + "'REPEATED_PATTERN','SUSPICIOUS_DISTANCE','GPS_TAMPERING')", "VARCHAR(30) NOT NULL");
             // Required but no longer filled in, so no alert could be saved
             changeType("data_anomalies", "review_status", "enum('PENDING','REVIEWED','RESOLVED','ESCALATED')", "VARCHAR(20) NULL");
+            changeType("vehicle_requests", "request_type", "enum('ADD','DEACTIVATE','SELL','SCRAP','MODIFY')",
+                    "VARCHAR(20) NOT NULL");
+        } else if ("H2".equals(database)) {
+            dropOldCheck("VEHICLE_REQUESTS", "REQUEST_TYPE", "ACTIVATE");
         }
         transaction.executeWithoutResult(status -> {
             completeOldTrips();
@@ -90,6 +94,18 @@ public class DatabaseUpgrade implements ApplicationRunner {
         if (type.contains(oldType)) {
             jdbc.execute("ALTER TABLE " + table + " MODIFY " + column + " " + newType);
             logger.info("Changed {}.{} from {} to {}", table, column, oldType, newType);
+        }
+    }
+
+    /** Demo databases list the values an enum column may have. Drops a list that does not know `newValue` yet. */
+    private void dropOldCheck(String table, String column, String newValue) {
+        List<String> checks = jdbc.queryForList("SELECT c.constraint_name FROM information_schema.check_constraints c "
+                + "JOIN information_schema.constraint_column_usage u ON u.constraint_name = c.constraint_name "
+                + "WHERE u.table_name = ? AND u.column_name = ? AND c.check_clause NOT LIKE ?",
+                String.class, table, column, "%'" + newValue + "'%");
+        for (String check : checks) {
+            jdbc.execute("ALTER TABLE " + table + " DROP CONSTRAINT " + check);
+            logger.info("Dropped the old list of values of {}.{}", table, column);
         }
     }
 

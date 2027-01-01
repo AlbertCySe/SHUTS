@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getRequest, putRequest } from '../../services/api';
 
-const TYPE_LABELS = { ADD: '➕ Add', DEACTIVATE: '🔴 Deactivate', SELL: '🤝 Sell', SCRAP: '🗑️ Scrap', MODIFY: '✏️ Modify' };
+const TYPE_LABELS = { ADD: '➕ Add', DEACTIVATE: '🔴 Deactivate', ACTIVATE: '🟢 Use again', SELL: '🤝 Sell', SCRAP: '🗑️ Scrap', MODIFY: '✏️ Modify' };
 
 function AdminVehicleRequests({ refreshTrigger, onActionCompleted }) {
     const [vRequests, setVRequests] = useState([]);
@@ -81,8 +81,8 @@ function AdminVehicleRequests({ refreshTrigger, onActionCompleted }) {
                                             <td style={{ fontSize: '12px' }}>
                                                 {req.requestType === 'ADD' && <span>🚗 {req.requestedVehicleNumber} ({req.requestedVehicleType})</span>}
                                                 {req.requestType === 'SELL' && <span>Vehicle #{req.vehicleId} → User #{req.newOwnerUserId}</span>}
-                                                {req.requestType === 'MODIFY' && <span>Vehicle #{req.vehicleId} → {req.requestedVehicleNumber} ({req.requestedVehicleType})</span>}
-                                                {['DEACTIVATE','SCRAP'].includes(req.requestType) && <span>Vehicle #{req.vehicleId}</span>}
+                                                {req.requestType === 'MODIFY' && <span>Vehicle #{req.vehicleId} → {[req.requestedVehicleNumber, req.requestedVehicleType].filter(Boolean).join(', ')}</span>}
+                                                {['DEACTIVATE','ACTIVATE','SCRAP'].includes(req.requestType) && <span>Vehicle #{req.vehicleId}</span>}
                                             </td>
                                             <td style={{ color: '#7f8c8d', fontSize: '12px' }}>{req.reason || '—'}</td>
                                             <td style={{ color: '#7f8c8d', fontSize: '12px' }}>{new Date(req.createdAt).toLocaleDateString('en-IN')}</td>

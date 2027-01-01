@@ -277,16 +277,11 @@ For alerts without waiting: **Impossible jump**, or press **Start** on a deactiv
 
 **Step 5.1 — Submit a SELL Request**
 ```
-1. Navigate to the Vehicles page
-2. Find the vehicle owned by User A
-3. Submit a new request:
-   - Request Type: SELL
-   - Vehicle ID: (ID of User A's vehicle)
-   - New Owner User ID: (ID of User B)
-   - Reason: "Selling to colleague — both parties agreed"
-4. Submit
+1. Log in as User A and open Vehicles
+2. Press "Change" on the vehicle, then "Sell"
+3. Enter the email of User B and press "Send request"
 ```
-**Expected:** Request created with `status = PENDING`. Vehicle ownership has NOT changed yet.
+**Expected:** The vehicle shows "Sale requested, waiting for approval". Vehicle ownership has NOT changed yet. An email without an account is refused.
 
 ---
 
@@ -307,7 +302,7 @@ For alerts without waiting: **Impossible jump**, or press **Start** on a deactiv
 1. Log in as User A (or view User A's notifications)
 2. Check the notification bell
 ```
-**Expected:** Notification reads: "Your SELL request has been REJECTED. Admin note: Insufficient documentation. Please provide transfer agreement."
+**Expected:** Notification reads: "An admin declined your request to sell <number>. Reason: Insufficient documentation. Please provide transfer agreement."
 
 ---
 
@@ -316,7 +311,7 @@ For alerts without waiting: **Impossible jump**, or press **Start** on a deactiv
 1. Resubmit the SELL request
 2. In Admin Dashboard, approve it with notes: "Transfer approved after document review."
 3. Verify ownership transfer: vehicle now shows User B as owner
-4. Verify User A receives approval notification with admin notes
+4. Verify User A receives approval notification with admin notes, and User B one about the new vehicle
 ```
 
 ### ✅ Pass Criteria

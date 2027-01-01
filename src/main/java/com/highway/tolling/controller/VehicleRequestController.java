@@ -25,8 +25,8 @@ public class VehicleRequestController {
     public ResponseEntity<?> submit(@RequestBody Map<String, String> body) {
         try {
             return ResponseEntity.ok(service.submit(body));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Failed to submit: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 

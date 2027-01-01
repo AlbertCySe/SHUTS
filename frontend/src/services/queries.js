@@ -26,6 +26,9 @@ export const useBills = (userId) => useUserData(userId, 'bills', `/bills/user/${
 
 export const useVehicles = (userId, options) => useUserData(userId, 'vehicles', `/users/${userId}/vehicles`, options);
 
+/** Changes the user asked for, newest first. An admin approves or declines them. */
+export const useVehicleRequests = (userId) => useUserData(userId, 'vehicle-requests', `/vehicle-requests/user/${userId}`);
+
 /** Trips in progress first, then the newest */
 export const useLatestTrips = (userId) => useUserData(userId, 'latest-trips', `/highway-usage/user/${userId}/trips?limit=10`,
     { refetchInterval: 5_000 });
@@ -40,3 +43,9 @@ export const useTripMonths = (userId) => useUserData(userId, 'trip-months', `/hi
 export const useTripsOfMonth = (userId, month) => useUserData(userId, `trips-${month}`,
     `/highway-usage/user/${userId}/trips?month=${month}`,
     { enabled: Boolean(month), refetchInterval: month === thisMonth() ? 5_000 : 30_000 });
+
+/** The latest 100 movements of wallet money, newest first */
+export const useTransactions = (userId) => useUserData(userId, 'transactions', `/wallets/user/${userId}/transactions`);
+
+/** Requests to add money, newest first. An admin approves or declines them. */
+export const useRecharges = (userId) => useUserData(userId, 'recharges', `/wallets/user/${userId}/recharge-requests`);

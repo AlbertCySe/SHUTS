@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { getSession } from '../services/auth';
 import { monthNote } from '../services/bills';
-import { useBills, useTripMonths, useTripsOfMonth, useVehicles, useWallet } from '../services/queries';
+import { useBills, useTransactions, useTripMonths, useTripsOfMonth, useVehicles, useWallet } from '../services/queries';
 import Failed from '../ui/Failed';
 import { km, monthAndYear, rupees, thisMonth, tripTime } from '../ui/format';
 import HighwaySplit from '../ui/HighwaySplit';
@@ -20,6 +20,7 @@ export default function Trips() {
     const vehicles = useVehicles(userId);
     const bills = useBills(userId);
     const wallet = useWallet(userId);
+    const transactions = useTransactions(userId);
 
     const asked = address.get('month');
     const month = MONTH.test(asked) ? asked : months.data && (months.data[0] ?? thisMonth());
@@ -31,7 +32,7 @@ export default function Trips() {
         return now;
     }, { replace: true });
 
-    const problem = <Failed queries={[months, vehicles, bills, wallet, trips]} />;
+    const problem = <Failed queries={[months, vehicles, bills, wallet, transactions, trips]} />;
     if (months.data?.length === 0) {
         return <div className={styles.page}>{problem}<div className={styles.empty}>{vehicles.data && <NoTrips hasVehicle={vehicles.data.length > 0} />}</div></div>;
     }
@@ -48,7 +49,7 @@ export default function Trips() {
     // Like a bill, which rounds the sum and not each trip
     const cost = shown?.reduce((sum, trip) => sum + trip.distanceKm * trip.ratePerKm, 0);
     const note = vehicle ? `With ${vehicle}`
-        : shown?.length > 0 && bills.data && wallet.data && monthNote(month, bills.data, wallet.data.balance);
+        : shown?.length > 0 && bills.data && wallet.data && monthNote(month, bills.data, wallet.data.balance, transactions.data);
 
     return (
         <div className={styles.page}>

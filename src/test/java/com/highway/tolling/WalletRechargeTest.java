@@ -70,6 +70,12 @@ class WalletRechargeTest extends ApiTest {
         mvc.perform(post("/api/admin/wallets/recharge-requests/{id}/approve", id)).andExpect(status().isOk());
         mvc.perform(post("/api/admin/wallets/recharge-requests/{id}/approve", id)).andExpect(status().isBadRequest());
         assertThat(balance()).isEqualTo(250);
+        assertToldOnce("₹200.00 is in your wallet now.");
+    }
+
+    private void assertToldOnce(String message) {
+        assertThat(notifications.findByUserIdOrderByCreatedAtDesc(asha.getUserId())).singleElement()
+                .satisfies(note -> assertThat(note.getMessage()).contains(message));
     }
 
     @Test
@@ -77,6 +83,7 @@ class WalletRechargeTest extends ApiTest {
         Long id = pendingRequest().getRequestId();
         mvc.perform(post("/api/admin/wallets/recharge-requests/{id}/decline", id)).andExpect(status().isOk());
         assertThat(balance()).isEqualTo(50);
+        assertToldOnce("declined your request to add ₹200.00");
     }
 
     @Test

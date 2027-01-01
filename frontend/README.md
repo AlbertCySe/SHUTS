@@ -74,7 +74,7 @@ The application will be available at: **http://localhost:3000**
 | `@types/react-dom` | — | TypeScript definitions for VS Code autocomplete |
 
 > ⚠️ **Important corrections from old README:**
-> - **`react-leaflet` has been removed** — the map feature now uses an embedded Google Maps `<iframe>` inside `VehicleTrackingModal.jsx`
+> - **`react-leaflet` has been removed** — the map feature now uses an embedded OpenStreetMap `<iframe>` inside `AdminVehicleTrackingModal.jsx`
 > - **`recharts` has been removed** — admin analytics now use CSS-styled metric cards and data tables instead of chart libraries
 
 ---
@@ -86,7 +86,7 @@ frontend/
 ├── src/
 │   ├── App.jsx                    ← Router tree + auth gateway
 │   ├── main.jsx                   ← React DOM entry point
-│   ├── index.css                  ← Master CSS importer (9 modules)
+│   ├── index.css                  ← Master CSS importer (8 modules)
 │   │
 │   ├── services/
 │   │   ├── api.js                 ← Pre-configured Axios instance + 5 helper functions
@@ -101,8 +101,9 @@ frontend/
 │   │   ├── SetPassword.jsx        ← Use a password link, or ask for one
 │   │   ├── Users.jsx              ← User profile + update request history
 │   │   ├── UserHome.jsx           ← User home: wallet, bill, live and latest trips
-│   │   ├── Vehicles.jsx           ← Vehicle list with IoT status indicator
-│   │   ├── WalletBills.jsx        ← Wallet + billing management
+│   │   ├── Vehicles.jsx           ← Own vehicles, and requests to change them
+│   │   ├── Bills.jsx              ← Wallet, bills to pay, earlier bills, wallet activity
+│   │   ├── AddMoney.jsx           ← Request to add money
 │   │   ├── Trips.jsx              ← Trips of a month, by vehicle and highway
 │   │   ├── AdminDashboard.jsx     ← Admin home — system metrics + deficit alerts
 │   │   ├── AdminUsers.jsx         ← User CRUD management
@@ -122,16 +123,8 @@ frontend/
 │   │   │   ├── DashboardSummaryCards.jsx ← 4 metric cards on user dashboard
 │   │   │   └── DashboardMyVehicles.jsx   ← Vehicle list on user dashboard
 │   │   │
-│   │   ├── vehicles/
-│   │   │   ├── VehicleTrackingModal.jsx  ← Live GPS tracking overlay (Google Maps)
-│   │   │   ├── VehicleTrackingModal.css  ← Modal-specific styles
-│   │   │   ├── VehicleTable.jsx          ← User vehicle list table
-│   │   │   └── VehicleFilters.jsx        ← Search and type filter bar
-│   │   │
 │   │   ├── wallet/
-│   │   │   ├── WalletCard.jsx     ← Balance display + recharge form
-│   │   │   ├── BillGenerator.jsx  ← Bill generation period selector
-│   │   │   └── BillsTable.jsx     ← Paginated bills + CSV export + Pay button
+│   │   │   └── BillStatus.jsx     ← Coloured bill status for the admin pages
 │   │   │
 │   │   ├── admin/
 │   │   │   ├── AdminUsersTable.jsx          ← Paginated user registry table
@@ -140,7 +133,7 @@ frontend/
 │   │   │   ├── AdminVehiclesTable.jsx        ← Paginated vehicle registry table
 │   │   │   ├── AdminVehicleModal.jsx         ← Add/Edit vehicle form modal
 │   │   │   ├── AdminVehicleRequests.jsx      ← Lifecycle request approval queue
-│   │   │   └── AdminVehicleTrackingModal.jsx ← Admin version of tracking modal
+│   │   │   └── AdminVehicleTrackingModal.jsx ← Latest position of a vehicle
 │   │   │
 │   │   └── users/
 │   │       └── ProfileEditModal.jsx ← Profile update request form
@@ -148,7 +141,7 @@ frontend/
 │   └── styles/
 │       ├── global.css    ├── layout.css    ├── forms.css
 │       ├── buttons.css   ├── tables.css    ├── badges.css
-│       ├── messages.css  ├── vehicles.css  └── wallet.css
+│       └── messages.css
 │
 ├── public/                        ← Static assets
 ├── index.html                     ← HTML shell for React app
@@ -172,7 +165,9 @@ frontend/
 | `/users` | `Users` | User, Admin | ❌ |
 | `/user-dashboard` | redirect to `/` | Everyone | – |
 | `/vehicles` | `Vehicles` | User, Admin | ✅ |
-| `/wallet-bills` | `WalletBills` | User only | ✅ |
+| `/bills` | `Bills` | User only | ✅ |
+| `/bills/add-money` | `AddMoney` | User only | ✅ |
+| `/wallet-bills` | redirect to `/bills` | Everyone | – |
 | `/trips` | `Trips` | User only | ✅ |
 | `/toll-history` | redirect to `/trips` | Everyone | – |
 | `/admin` | `AdminDashboard` | Admin only | ✅ |
@@ -257,38 +252,33 @@ Wallet balance, bill to pay, vehicles driving now and the latest trips.
 ---
 
 #### `Vehicles.jsx` — `/vehicles`
-**Access:** User, Admin | **Lazy:** Yes
+**Access:** User only | **Lazy:** Yes
 
-Dedicated vehicle listing page with search and type filtering. Includes a pulsing green **IoT Connection Indicator** — shows live status if the simulator is broadcasting on port 8082.
+The user's vehicles with their number plates: driving now, parked, paused or scrapped, and the kilometres of this month. On wide screens a driving vehicle is drawn on its road.
 
-- **API Calls:**
-  - `GET /users/{userId}/vehicles` (if user) OR `GET /vehicles` (if admin)
-  - `GET http://localhost:8082/api/simulation/status` — polls IoT **every 5 seconds**
-- **State:** `vehicles`, `searchTerm`, `typeFilter`, `iotConnected`, `simStatus`
-- **Child Components:**
-  - `<VehicleFilters />` — search bar and vehicle type dropdown filter
-  - `<VehicleTable />` — vehicle list with "Track Live" button per row (opens `VehicleTrackingModal`)
+- **Data** (`services/queries.js`): `useVehicles`, `useVehicleRequests`, `useLatestTrips`, `useTripsOfMonth`
+- **Changes:** add, sell (by the buyer's email), correct the number, pause, use again and scrap. Each one is a `POST /vehicle-requests` that an admin approves. Until then the vehicle shows what was asked for, and nothing else can be asked.
+- **Address:** `/vehicles?add` opens the form for a new vehicle.
+- **Parts** (`ui/`): `Plate`, `Dialog`, `Field`, `RoadStrip`, `Failed`
 
 ---
 
-#### `WalletBills.jsx` — `/wallet-bills`
+#### `Bills.jsx` — `/bills`
 **Access:** User only | **Lazy:** Yes
 
-The complete financial management page. Covers wallet balance, top-up requests, bill generation, and bill payment.
+Wallet balance, the bills to pay with their highways, earlier bills and wallet activity. The old address `/wallet-bills` leads here.
 
-- **API Calls:**
-  - `GET /wallets/user/{userId}` — wallet balance
-  - `GET /bills/user/{userId}` — bill history
-  - `POST /wallets/user/{userId}/recharge-request` — submit top-up request
-  - `POST /bills/generate` — generate a bill for a period
-  - `POST /bills/{billId}/pay` — pay a bill from wallet balance
-- **State:** `wallet`, `bills`, `vehicles`, recharge states (`addAmount`, `addLoading`, `addMessage`), bill generation states (`genMode`, `genVehicle`, `genCustomFrom`, `genCustomTo`)
-- **Child Components:**
-  - `<WalletCard />` — balance display + top-up request form
-  - `<BillGenerator />` — period selector (Daily, Weekly, Monthly, Custom)
-  - `<BillsTable />` — paginated bills list with CSV export and Pay Now button
-- **Payment flow:** Uses `window.confirm` before deducting. "Pay Now" calls `POST /bills/{id}/pay` which deducts the amount from the wallet.
-- **Export:** Bills can be exported as a CSV file directly from the browser. PDF export is planned but not yet implemented.
+- **Data** (`services/queries.js`): `useWallet`, `useBills`, `useVehicles`, `useTransactions`, `useRecharges`, `useTripsOfMonth`
+- **Payment:** "Pay now" asks in a dialog that shows the balance afterwards, then calls `POST /bills/{id}/pay`. If the wallet has too little, the button is "Add money" and fills in what is missing.
+- **Download:** all bills as a CSV file, made in the browser.
+- **Parts** (`ui/`): `Dialog`, `Lines`, `HighwaySplit`, `Failed`
+
+---
+
+#### `AddMoney.jsx` — `/bills/add-money`
+**Access:** User only | **Lazy:** Yes
+
+A played UPI payment: the code contains nothing and no real money moves. It calls `POST /wallets/user/{userId}/recharge-request`; an admin approves or declines it, and the user gets a notification. `?amount=` fills in the amount.
 
 ---
 
@@ -344,7 +334,7 @@ Vehicle management combined with the lifecycle approval queue.
   - `<AdminVehicleRequests />` — pending ADD/SELL/SCRAP/DEACTIVATE/MODIFY approval queue
   - `<AdminVehiclesTable />` — full vehicle registry with "Track Live" button
   - `<AdminVehicleModal />` — direct add/edit form (bypasses approval queue — admin privilege)
-  - `<AdminVehicleTrackingModal />` — same live tracking modal as user version
+  - `<AdminVehicleTrackingModal />` — latest position and speed of a vehicle
 
 ---
 
@@ -474,46 +464,6 @@ A centered spinner component used as the `<Suspense>` fallback while lazy-loaded
 
 ---
 
-### Vehicle Tracking Modal
-
-#### `VehicleTrackingModal.jsx`
-The most complex component in the application. A full-screen overlay providing near-real-time vehicle tracking.
-
-**UI features:** Custom SVG speed gauge, highway status indicator (🛣️ On Highway / 🏙️ Off-Highway), live GPS coordinates, session usage summary, embedded Google Maps, and a scrollable table of recent GPS pings.
-
-**How the map works:** Generates an embedded Google Maps `<iframe>` URL dynamically:
-```
-https://maps.google.com/maps?q={lat},{lng}&z=14&output=embed
-```
-The lat/lng updates every time a new GPS ping arrives — no external map library needed.
-
-**Dual polling strategy (eliminates database write latency):**
-
-| Poll Target | Endpoint | Interval | Purpose |
-|-------------|----------|---------|---------|
-| Main backend | `GET /locations/vehicle/{id}/latest` | 3 seconds | Ground truth from database |
-| IoT Simulator | `GET http://localhost:8082/api/iot/live-locations` | 3 seconds | Fresher live data — overlays backend data if more recent |
-
-If the simulator has a fresher timestamp than the database record, the live simulator data is displayed immediately without waiting for the DB write.
-
-**Props:**
-
-| Prop | Type | Purpose |
-|------|------|---------|
-| `vehicle` | Object | The vehicle being tracked |
-| `onClose` | Function | Callback to close the modal |
-
-**State:** `location`, `history`, `usageSummary`, `countdown` (3s visual timer), `simulating`, `liveIotData`
-
-**API Calls:**
-- `GET /locations/vehicle/{id}/latest`
-- `GET /locations/vehicle/{id}/history`
-- `GET /highway-usage/summary/{id}`
-- `GET http://localhost:8082/api/simulation/status`
-- `GET http://localhost:8082/api/iot/live-locations`
-
----
-
 ### Dashboard Components
 
 | Component | Purpose | Props |
@@ -525,11 +475,9 @@ If the simulator has a fresher timestamp than the database record, the live simu
 
 ### Wallet Components
 
-| Component | Purpose |
-|-----------|---------|
-| `WalletCard.jsx` | Displays current balance, deficit warning if below minimum, recharge request form |
-| `BillGenerator.jsx` | Time period selector (Daily, Weekly, Monthly, Custom date range) for generating bills |
-| `BillsTable.jsx` | Paginated bill history with status badges (PAID / PENDING / OVERDUE), CSV export, and Pay Now button |
+| Component | What it does |
+|---|---|
+| `BillStatus.jsx` | Coloured bill status for the admin pages |
 
 ---
 
@@ -543,7 +491,7 @@ If the simulator has a fresher timestamp than the database record, the live simu
 | `AdminVehiclesTable.jsx` | Paginated all-vehicles table with Track Live, Edit, Delete buttons |
 | `AdminVehicleModal.jsx` | Form modal to directly create or edit a vehicle (admin bypass — no approval queue) |
 | `AdminVehicleRequests.jsx` | Pending lifecycle request queue — Approve ✅ or Reject ❌ with notes |
-| `AdminVehicleTrackingModal.jsx` | Admin-accessible version of the VehicleTrackingModal |
+| `AdminVehicleTrackingModal.jsx` | Latest position, highway and speed of a vehicle |
 
 ---
 
@@ -552,8 +500,6 @@ If the simulator has a fresher timestamp than the database record, the live simu
 | Component | Purpose |
 |-----------|---------|
 | `ProfileEditModal.jsx` | Form for users to request name/email/phone changes — submits `POST /profile-requests` — does NOT directly modify the user record |
-| `VehicleTable.jsx` | User's own vehicle list table with "Track Live" button |
-| `VehicleFilters.jsx` | Search bar and vehicle type dropdown filter |
 
 ---
 
@@ -633,13 +579,13 @@ A custom React hook that handles all the math for chopping a large data array in
 | `paged` | Array | Sliced array for the current page only |
 | `rangeLabel` | String | e.g. `"Showing 11–20 of 50"` or `"No records"` |
 
-**Used by:** `AdminHighways.jsx`, `AdminProfileRequests.jsx`, `BillsTable.jsx`, and any page using `<Paginator />`
+**Used by:** `AdminHighways.jsx`, `AdminProfileRequests.jsx`, and any page using `<Paginator />`
 
 ---
 
 ## 🎨 CSS Architecture
 
-The frontend uses a **9-module CSS system** organized for maintainability. `index.css` acts as the master importer — all 9 files load from there.
+The frontend uses a **8-module CSS system** organized for maintainability. `index.css` acts as the master importer — all 8 files load from there.
 
 | File | What It Styles |
 |------|---------------|
@@ -650,8 +596,6 @@ The frontend uses a **9-module CSS system** organized for maintainability. `inde
 | `tables.css` | `.custom-data-table`, borders, alternating row colors |
 | `badges.css` | Status pills — Active, Inactive, Pending, Approved, Rejected, Paid, Overdue |
 | `messages.css` | Success/error alert boxes, empty state text |
-| `vehicles.css` | Vehicle card grid and type icon layouts |
-| `wallet.css` | Wallet card, balance display, recharge form |
 
 **Design tokens used throughout:**
 ```css
@@ -669,25 +613,19 @@ color: #333;           /* Base text */
 ### 1. Role-Based Authentication & Route Guards
 Authenticated routes check the session role before rendering. Admin routes redirect regular users; unauthenticated users are sent to `/login`. The `LoginWrapper` prevents already-logged-in users from accessing `/login`.
 
-### 2. Live IoT Connection Indicator
-`Vehicles.jsx` polls the IoT Simulator (`http://localhost:8082/api/simulation/status`) every **5 seconds**. A pulsing green dot appears when the simulator is active — giving users and admins instant visual confirmation of system health.
-
-### 3. Real-Time Notification Bell
+### 2. Real-Time Notification Bell
 `NotificationBell.jsx` polls the backend every 30 seconds for unread alert counts. Full notifications are only fetched when the user clicks the bell — minimizing unnecessary network requests. Notifications include admin approval/rejection reasons verbatim.
 
-### 4. Live Vehicle Tracking (Google Maps)
-`VehicleTrackingModal.jsx` uses a dual-polling strategy: it simultaneously polls the main database and the IoT simulator. If the simulator has fresher coordinates than the database (due to DB write latency), the live simulator data is shown immediately. The map updates via an embedded Google Maps `<iframe>`.
-
-### 5. Data Governance — Request-Based UI
+### 3. Data Governance — Request-Based UI
 Standard users cannot directly edit vehicles or profile data. The UI enforces this by replacing "Edit" buttons with "Request Change" forms. This mirrors the backend's approval workflow architecture.
 
-### 6. Admin Billing Control Panel
+### 4. Admin Billing Control Panel
 `AdminBilling.jsx` provides a comprehensive billing control panel with autocomplete search. Admins can trigger bill generation for all users, a specific user, a specific vehicle, or all vehicles — all with a single click.
 
-### 7. CSV Export for Bills
-`BillsTable.jsx` includes an "Export CSV" button that generates a downloadable CSV of the user's billing history directly in the browser — no backend call needed.
+### 5. CSV Export for Bills
+`Bills.jsx` has a "Download" button that generates a downloadable CSV of the user's billing history directly in the browser — no backend call needed.
 
-### 9. Client-Side Pagination
+### 6. Client-Side Pagination
 The `usePagination` hook + `Paginator` component pair provides consistent, accessible pagination across all list views. Works on client-side data (no backend pagination calls required for most views).
 
 ---
@@ -698,9 +636,9 @@ This is a summary of what changed since the old `README.md` was written.
 
 | Old README Said | Current Reality |
 |----------------|----------------|
-| Uses `react-leaflet` for maps | ❌ **Removed** — replaced by Google Maps `<iframe>` in `VehicleTrackingModal.jsx`. No external map library. |
+| Uses `react-leaflet` for maps | ❌ **Removed** — replaced by an OpenStreetMap `<iframe>` in `AdminVehicleTrackingModal.jsx`. No external map library. |
 | Uses `Recharts` for admin analytics | ❌ **Removed** — admin dashboard uses CSS metric cards and data tables instead. |
-| `Locations.jsx` is a dedicated map page | ❌ **Removed** — replaced by the `VehicleTrackingModal` overlay accessible from any vehicle list. |
+| `Locations.jsx` is a dedicated map page | ❌ **Removed** — admins see the position in `AdminVehicleTrackingModal`. |
 | `auth.js` uses mock session management | ✅ **Replaced** — now makes real `POST /auth/login` calls to the Spring Boot backend. |
 | `NotificationBell.jsx` is static | ✅ **Upgraded** — now polls backend every 30 seconds for real-time unread counts. |
 

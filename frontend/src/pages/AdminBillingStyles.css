@@ -44,6 +44,8 @@
 }
 
 .search-input {
+    flex: 1;
+    min-width: 250px;
     width: 100%;
     padding: 12px 15px;
     border: 1px solid #ddd;
@@ -53,8 +55,13 @@
     transition: border-color 0.2s;
 }
 
+.search-input::placeholder {
+    color: #999;
+}
+
 .search-input:focus {
     border-color: #3498db;
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
 }
 
 .dropdown-list {
@@ -126,7 +133,14 @@
 .bulk-actions {
     grid-column: 1 / -1;
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 15px;
+    border: 1px solid #3498db;
+}
+
+@media (max-width: 768px) {
+    .bulk-actions { align-items: flex-start; }
 }
 
 .status-indicator {

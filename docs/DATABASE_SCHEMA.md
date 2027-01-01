@@ -236,10 +236,10 @@ One row per vehicle, so a ping does not have to load the history: last ping, cur
 | `id` | `Long` | `BIGINT` AUTO | ✅ | ✅ PK | `@Id @GeneratedValue(IDENTITY)` |
 | `user_id` | `Long` | `BIGINT` | ✅ | ❌ | Requesting user |
 | `vehicle_id` | `Long` | `BIGINT` | ❌ | ❌ | `NULL` for ADD requests (vehicle doesn't exist yet) |
-| `request_type` | `RequestType` enum | `VARCHAR(255)` | ✅ | ❌ | Values: `ADD`, `DEACTIVATE`, `SELL`, `SCRAP`, `MODIFY` |
+| `request_type` | `RequestType` enum | `VARCHAR(20)` | ✅ | ❌ | Values: `ADD`, `DEACTIVATE`, `ACTIVATE`, `SELL`, `SCRAP`, `MODIFY` |
 | `status` | `RequestStatus` enum | `VARCHAR(255)` | ✅ | ❌ | Default: `PENDING`; values: `PENDING`, `APPROVED`, `REJECTED` |
 | `requested_vehicle_number` | `String` | `VARCHAR(255)` | ❌ | ❌ | Used for ADD and MODIFY operations |
-| `requested_vehicle_type` | `String` | `VARCHAR(255)` | ❌ | ❌ | Used for ADD and MODIFY (`"CAR"`, `"BIKE"`, `"TRUCK"`) |
+| `requested_vehicle_type` | `String` | `VARCHAR(255)` | ❌ | ❌ | Used for ADD and MODIFY (`"CAR"`, `"BIKE"`, `"TRUCK"`, `"BUS"`) |
 | `new_owner_user_id` | `Long` | `BIGINT` | ❌ | ❌ | Used for SELL requests only |
 | `reason` | `String` | `VARCHAR(500)` | ❌ | ❌ | User's stated justification |
 | `admin_notes` | `String` | `VARCHAR(500)` | ❌ | ❌ | Admin's decision notes (visible to user via notification) |

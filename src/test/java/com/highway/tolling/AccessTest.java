@@ -272,7 +272,7 @@ class AccessTest extends ApiTest {
 
     private Map<String, String> sale(User from, User to) {
         return Map.of("userId", from.getUserId().toString(), "requestType", "SELL",
-                "vehicleId", bensCar.getVehicleId().toString(), "newOwnerUserId", to.getUserId().toString());
+                "vehicleId", bensCar.getVehicleId().toString(), "newOwnerEmail", to.getEmail());
     }
 
     @Test

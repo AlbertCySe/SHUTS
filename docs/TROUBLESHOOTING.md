@@ -185,7 +185,7 @@ SELECT COUNT(*) FROM location_tracking WHERE vehicle_id = 1;
 ```
 
 **Fix B — Google Maps iframe blocked:**
-`VehicleTrackingModal.jsx` uses a Google Maps embed iframe. Some networks block iframe embeds.
+The position window on the admin Vehicles page (`AdminVehicleTrackingModal.jsx`) uses an OpenStreetMap iframe. Some networks block iframe embeds.
 - Try opening the map in a different browser
 - Try disabling browser extensions that block iframes
 

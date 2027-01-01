@@ -6,7 +6,7 @@ export default function NoTrips({ hasVehicle }) {
     return (
         <div className={styles.start}>
             <p className={styles.text}>Add your vehicle first. After an admin approves it, your trips appear here.</p>
-            <Button to="/vehicles">Add vehicle</Button>
+            <Button to="/vehicles?add">Add vehicle</Button>
         </div>
     );
 }

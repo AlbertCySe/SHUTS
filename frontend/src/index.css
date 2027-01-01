@@ -15,8 +15,6 @@
    - tables.css      ~64 lines  (table styles and enhancements)
    - badges.css     ~110 lines  (badges, status indicators, stats)
    - messages.css    ~51 lines  (success, error, info messages)
-   - vehicles.css   ~109 lines  (vehicles page specific)
-   - wallet.css      ~65 lines  (wallet and billing specific)
    
    =================================================================== */
 
@@ -30,7 +28,3 @@
 @import './styles/tables.css';
 @import './styles/badges.css';
 @import './styles/messages.css';
-
-/* Page-Specific Styles */
-@import './styles/vehicles.css';
-@import './styles/wallet.css';

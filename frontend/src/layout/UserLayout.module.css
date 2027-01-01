@@ -33,6 +33,11 @@
     position: absolute;
     top: 0;
     left: 16px;
+    display: flex;
+    align-items: center;
+}
+
+.title h1 {
     margin: 0;
     font-size: 26px;
     line-height: 60px;
@@ -40,9 +45,32 @@
     letter-spacing: -0.01em;
 }
 
+/* Above the header, which covers the title on phones */
+.back, .action { position: relative; z-index: 11; }
+
+.back {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin: 0 0 4px -12px;
+    border-radius: 8px;
+    color: var(--ink);
+}
+
 @media (max-width: 799.98px) {
     .titled .logo { display: none; }
     .titled .tools { margin-left: auto; }
+    .task { padding-bottom: 0; }
+    /* Up to the bell and the account */
+    .title:has(.action) { right: 112px; }
+    .action { margin: 0 0 4px auto; }
+    .action span { white-space: pre; }
+    .task .nav, .task .tools { display: none; }
+}
+
+@media (max-width: 374.98px) {
+    .action span { display: none; }
 }
 
 .nav {
@@ -89,9 +117,11 @@
         margin: 0 auto;
         padding: 8px 24px 0;
         box-sizing: border-box;
-        font-size: 32px;
-        line-height: 40px;
     }
+
+    .title h1 { font-size: 32px; line-height: 40px; }
+    .action { margin-left: auto; }
+    .action span { white-space: pre; }
 
     .nav {
         position: static;

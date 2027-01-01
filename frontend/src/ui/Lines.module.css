@@ -1,0 +1,23 @@
+.lines { margin: 0; padding: 0; list-style: none; }
+
+.lines li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+.lines strong { display: block; font-size: 16px; line-height: 21px; font-weight: 700; }
+.lines li > strong { flex: none; }
+.lines p { margin: 2px 0 0; color: var(--ink-soft); font-size: 14px; line-height: 18px; }
+.lines .good { color: var(--green); }
+.lines .waiting { color: var(--waiting); }
+.lines .off { color: var(--ink-soft); text-decoration: line-through; }
+
+.more { padding: 14px 16px 0; }
+
+@media (min-width: 800px) {
+    .lines li { padding: 13px 0; }
+    .more { padding: 14px 0 0; }
+}

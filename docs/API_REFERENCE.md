@@ -119,7 +119,7 @@
 | GET | `/api/iot/settings` | Get simulation settings |
 | PUT | `/api/iot/settings` | Update simulation settings |
 | POST | `/api/iot/settings/reset` | Default settings |
-| GET | `/api/iot/live-locations` | All active vehicle GPS (for main frontend map) |
+| GET | `/api/iot/live-locations` | All active vehicle GPS (not used by a page at the moment) |
 
 ---
 
@@ -280,13 +280,17 @@ Without params → array. With `?page=0&size=20` → Spring Page object:
 ```json
 {
   "userId": "1", "requestType": "SELL",
-  "vehicleId": "5", "newOwnerUserId": "3",
+  "vehicleId": "5", "newOwnerEmail": "buyer@example.com",
   "reason": "Selling to colleague"
 }
 ```
 
-**SCRAP / DEACTIVATE:** Include `vehicleId` and `reason`.
-**MODIFY:** Include `vehicleId`, `requestedVehicleNumber`, `requestedVehicleType`.
+The buyer needs an account. After approval, seller and buyer both get a notification.
+
+**SCRAP / DEACTIVATE / ACTIVATE:** Include `vehicleId`. `ACTIVATE` lets a paused (deactivated) vehicle be used again. A scrapped vehicle cannot be changed any more.
+**MODIFY:** Include `vehicleId`, and `requestedVehicleNumber` or `requestedVehicleType`.
+
+`reason` is optional. Vehicle numbers are kept in capitals without spaces and dashes, so `tn01 ab-1234` is `TN01AB1234`.
 
 **Success (200):**
 ```json
@@ -300,7 +304,7 @@ Without params → array. With `?page=0&size=20` → Spring Page object:
   "createdAt": "2026-04-01T10:00:00", "reviewedAt": null
 }
 ```
-**Errors:** `400 "Failed to submit: <error message>"`
+**Errors (400):** `{ "message": "That vehicle number is already registered." }`
 
 ---
 
@@ -731,7 +735,7 @@ Success (200): { "success": true, "message": "18 bills created for last month.",
 ---
 
 ### POST `/api/admin/wallets/recharge-requests/{id}/{action}`
-`action` = `approve` or `decline`
+`action` = `approve` or `decline`. The user gets a notification either way.
 
 **Success (200):**
 ```json
@@ -795,7 +799,7 @@ Only reachable from the same computer. The main website may read them; only the 
 ```
 
 ### GET `/api/iot/live-locations`
-Vehicles whose device is on and has a signal. Polled every 3 seconds by `VehicleTrackingModal.jsx`. Fields as in a GPS ping (section 9).
+Vehicles whose device is on and has a signal. No page uses it at the moment. Fields as in a GPS ping (section 9).
 
 ### GET, PUT `/api/iot/settings`, POST `/api/iot/settings/reset`
 ```json

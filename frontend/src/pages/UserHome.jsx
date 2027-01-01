@@ -37,7 +37,7 @@ export default function UserHome() {
                         <p className={styles.balance} style={{ '--characters': balance.length }}>{balance}</p>
                         <div className={styles.signFoot}>
                             <p>{wallet.data && unpaid && walletNote(wallet.data.balance, unpaid)}</p>
-                            <Button kind="highlight" to="/wallet-bills">Add money</Button>
+                            <Button kind="highlight" to="/bills/add-money">Add money</Button>
                         </div>
                     </div>
                 </section>
@@ -92,7 +92,7 @@ function BillToPay({ unpaid, balance }) {
                     {single ? paymentNote(unpaid[0], balance) : severalNote(unpaid, overdue)}
                 </p>
             </div>
-            <Button kind="quiet" to="/wallet-bills">{single ? 'Pay now' : 'See bills'}</Button>
+            <Button kind="quiet" to="/bills">{single ? 'Pay now' : 'See bills'}</Button>
         </section>
     );
 }

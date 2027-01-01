@@ -3,7 +3,9 @@ package com.highway.tolling.service;
 import com.highway.tolling.model.WalletTransactionType;
 import com.highway.tolling.model.RechargeStatus;
 import com.highway.tolling.model.User;
+import com.highway.tolling.model.UserNotification;
 import com.highway.tolling.model.WalletRechargeRequest;
+import com.highway.tolling.repository.UserNotificationRepository;
 import com.highway.tolling.repository.WalletRechargeRequestRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,12 +31,14 @@ public class WalletRechargeService {
     private final WalletRechargeRequestRepository rechargeRepository;
     private final WalletService walletService;
     private final UserService userService;
+    private final UserNotificationRepository notifications;
 
     public WalletRechargeService(WalletRechargeRequestRepository rechargeRepository,
-            WalletService walletService, UserService userService) {
+            WalletService walletService, UserService userService, UserNotificationRepository notifications) {
         this.rechargeRepository = rechargeRepository;
         this.walletService = walletService;
         this.userService = userService;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -58,11 +62,18 @@ public class WalletRechargeService {
         WalletRechargeRequest request = process(requestId, RechargeStatus.APPROVED);
         walletService.credit(request.getUser(), request.getAmount(), WalletTransactionType.RECHARGE,
                 "recharge-" + requestId);
+        tell(request, "Money added", "₹%.2f is in your wallet now.");
     }
 
     @Transactional
     public void decline(Long requestId) {
-        process(requestId, RechargeStatus.REJECTED);
+        WalletRechargeRequest request = process(requestId, RechargeStatus.REJECTED);
+        tell(request, "Money not added", "An admin declined your request to add ₹%.2f, so your balance is unchanged.");
+    }
+
+    private void tell(WalletRechargeRequest request, String title, String message) {
+        notifications.save(new UserNotification(request.getUser().getUserId(), title,
+                String.format(message, request.getAmount())));
     }
 
     /** Adds money without a request. Returns the amount added. */
