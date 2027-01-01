@@ -196,16 +196,28 @@ if not errorlevel 1 (
 echo       OK
 
 rem ---------------------------------------------------------------- 3. Build
+rem Building is slow, so it is only done if the program changed since the last build
+set "JAR=target\tolling-system-1.0.0.jar"
+set "LAST="
+call :read_sources
+if exist "target\shuts-build.txt" set /p LAST=<"target\shuts-build.txt"
+call :read_built "%JAR%"
+if not defined SOURCES goto build
+if not exist "%JAR%" goto build
+if not "%LAST%"=="%BUILT%" goto build
+echo [3/5] Backend: nothing changed since the last build
+goto built
+:build
 echo [3/5] Building the backend (the first time takes a few minutes)
 set "LOG=%TEMP%\shuts-build.log"
-call "%~dp0mvnw.cmd" -q clean package -DskipTests >"%LOG%" 2>&1
-if not errorlevel 1 goto built
+call "%~dp0mvnw.cmd" -q clean package -Dmaven.test.skip=true >"%LOG%" 2>&1
+if not errorlevel 1 goto build_done
 findstr /c:"COMPILATION ERROR" "%LOG%" >nul && goto build_failed
 rem The wrapper downloads Maven on first use. If that is blocked, an installed Maven may work.
 where mvn >nul 2>&1
 if errorlevel 1 goto build_failed
-call mvn -q clean package -DskipTests >"%LOG%" 2>&1
-if not errorlevel 1 goto built
+call mvn -q clean package -Dmaven.test.skip=true >"%LOG%" 2>&1
+if not errorlevel 1 goto build_done
 :build_failed
 echo.
 powershell -NoProfile -Command "Get-Content -LiteralPath $env:LOG -Tail 15"
@@ -214,6 +226,9 @@ echo   Whole log: %LOG%
 echo   The first build needs the internet, to download Maven and the libraries.
 set "PROBLEM=The backend could not be built. See the messages above."
 goto failed
+:build_done
+call :read_built "%JAR%"
+>"target\shuts-build.txt" echo %BUILT%
 :built
 echo       OK
 
@@ -221,6 +236,13 @@ rem ---------------------------------------------------------------- 4. Website 
 echo [4/5] Website packages
 pushd frontend
 if not exist "node_modules\" goto install_packages
+rem The same list of packages as last time: nothing to check
+if not exist "node_modules\vite\bin\vite.js" goto check_packages
+fc /b package.json "node_modules\.shuts-package.json" >nul 2>&1
+if errorlevel 1 goto check_packages
+fc /b package-lock.json "node_modules\.shuts-package-lock.json" >nul 2>&1
+if not errorlevel 1 goto packages_same
+:check_packages
 call npm ls >nul 2>&1
 if not errorlevel 1 goto packages_ok
 call npm install --no-audit --no-fund
@@ -234,16 +256,34 @@ if errorlevel 1 (
     goto failed
 )
 :packages_ok
+copy /y package.json "node_modules\.shuts-package.json" >nul
+copy /y package-lock.json "node_modules\.shuts-package-lock.json" >nul
+:packages_same
 popd
 echo       OK
 
 rem ---------------------------------------------------------------- 5. Start
+rem All three start at the same time. The website and the simulator wait for the backend by themselves.
 echo [5/5] Starting
 del "target\backend-stopped.txt" >nul 2>&1
-start "SHUTS backend - port 8080" cmd /k "color 0B & java -jar target\tolling-system-1.0.0.jar & echo stopped>target\backend-stopped.txt & echo. & echo The backend has stopped. The reason is above."
-call :wait_for http://localhost:8080/api/auth/me 90 "target\backend-stopped.txt"
+start "SHUTS backend - port 8080" cmd /k "color 0B & java -XX:TieredStopAtLevel=1 -jar %JAR% & echo stopped>target\backend-stopped.txt & echo. & echo The backend has stopped. The reason is above."
+start "SHUTS website - port 3000" cmd /k "color 0E & cd frontend & npm run dev"
+
+if "%SIM%"=="ask" if defined QUIET set "SIM=no"
+if not "%SIM%"=="ask" goto sim_chosen
+echo.
+choice /c YN /n /t 10 /d N /m "      Start the vehicle simulator too? Y or N (N after 10 seconds): "
+if errorlevel 2 (set "SIM=no") else set "SIM=yes"
+:sim_chosen
+if not "%SIM%"=="yes" goto wait_backend
+call "%~dp0iot-simulator\run-simulator.bat" /quiet
+if errorlevel 1 echo       The simulator did not start. The rest of SHUTS runs without it.
+if errorlevel 1 set "SIM=no"
+
+:wait_backend
+call :wait_for http://127.0.0.1:8080/api/auth/me 120 "target\backend-stopped.txt"
 if errorlevel 2 (
-    set "PROBLEM=The backend stopped. Its blue window shows why."
+    set "PROBLEM=The backend stopped. Its blue window shows why. Close all coloured windows before you start SHUTS again."
     goto failed
 )
 if errorlevel 1 (
@@ -252,25 +292,14 @@ if errorlevel 1 (
 )
 echo       Backend   http://localhost:8080   blue window
 
-start "SHUTS website - port 3000" cmd /k "color 0E & cd frontend & npm run dev"
-call :wait_for http://localhost:3000 30
+call :wait_for http://localhost:3000 40
 if errorlevel 1 (
     set "PROBLEM=The website does not answer. Look at its yellow window."
     goto failed
 )
 echo       Website   http://localhost:3000   yellow window
 
-if "%SIM%"=="ask" if defined QUIET set "SIM=no"
-if not "%SIM%"=="ask" goto sim_chosen
-echo.
-choice /c YN /n /t 20 /d N /m "      Start the vehicle simulator too? Y or N (N after 20 seconds): "
-if errorlevel 2 (set "SIM=no") else set "SIM=yes"
-:sim_chosen
-if not "%SIM%"=="yes" goto ready
-if defined QUIET (call "%~dp0iot-simulator\run-simulator.bat" /quiet) else call "%~dp0iot-simulator\run-simulator.bat" /nopause
-if errorlevel 1 echo       The simulator did not start. The rest of SHUTS runs without it.
-
-:ready
+if not defined QUIET if "%SIM%"=="yes" start "" http://localhost:8082
 if not defined QUIET start "" http://localhost:3000
 echo.
 echo   SHUTS is running at http://localhost:3000   To stop it, close the coloured windows.
@@ -299,6 +328,18 @@ echo.
 if not defined QUIET pause
 exit /b 1
 
+rem Sets SOURCES to a short code for the program's files. It changes when a file is changed, added or removed.
+:read_sources
+set "SOURCES="
+for /f %%h in ('powershell -NoProfile -Command "$list = Get-ChildItem src\main, pom.xml -Recurse -File | ForEach-Object { $_.FullName + $_.Length + $_.LastWriteTimeUtc.Ticks }; [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(-join $list)))"') do set "SOURCES=%%h"
+exit /b 0
+
+rem Sets BUILT to what the built file was made from: the code above, and the file's own size and time
+:read_built
+set "BUILT="
+for %%f in ("%~1") do set "BUILT=%SOURCES% %%~zf %%~tf"
+exit /b 0
+
 rem Returns 0 if a program listens on the port
 :port_used
 netstat -an | findstr /r /c:":%~1 .*LISTENING" >nul
@@ -316,12 +357,12 @@ rem Returns 0 if MySQL refuses the login, 1 if it works or cannot be tested (the
 powershell -NoProfile -Command "$s = Get-CimInstance Win32_Service | Where-Object PathName -match 'mysqld' | Sort-Object Name -Descending | Select-Object -First 1; if ($s.PathName -notmatch '^.?(.+)mysqld\.exe') { exit 1 }; $mysql = $Matches[1] + 'mysql.exe'; if (-not (Test-Path $mysql)) { exit 1 }; $env:MYSQL_PWD = $env:DB_PASSWORD; $answer = & $mysql --no-defaults --protocol=TCP --host=localhost --port=3306 ('--user=' + $env:DB_USERNAME) --execute=quit 2>&1 | Out-String; if ($answer -match 'ERROR 1045') { exit 0 }; exit 1" <nul
 exit /b %errorlevel%
 
-rem Address, attempts of about 2 seconds, optional file that says the program stopped.
+rem Address, attempts of about 1.5 seconds, optional file that says the program stopped.
 rem Returns 0 when the address answers, 1 after the last attempt, 2 if the program stopped.
 :wait_for
 set /a LEFT=%~2
 :wait_again
-curl -s -o nul --max-time 3 "%~1"
+curl -s -o nul --connect-timeout 0.5 --max-time 5 "%~1"
 if not errorlevel 1 exit /b 0
 if not "%~3"=="" if exist "%~3" exit /b 2
 set /a LEFT-=1

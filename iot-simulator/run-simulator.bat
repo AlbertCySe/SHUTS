@@ -52,7 +52,19 @@ goto failed
 :have_key
 
 call :port_used 8080
-if errorlevel 1 echo       The backend is not running yet. The simulator waits for it: run start-project.bat
+if errorlevel 1 if not defined QUIET echo       The backend is not running yet. The simulator waits for it: run start-project.bat
+
+rem Building is slow, so it is only done if the simulator changed since the last build
+set "JAR=target\iot-simulator-1.1.0.jar"
+set "LAST="
+call :read_sources
+if exist "target\shuts-build.txt" set /p LAST=<"target\shuts-build.txt"
+call :read_built "%JAR%"
+if not defined SOURCES goto build
+if not exist "%JAR%" goto build
+if "%LAST%"=="%BUILT%" goto built
+:build
+echo       Building the simulator (the first time takes a few minutes)
 
 rem The wrapper downloads Maven on first use. Without internet, use an installed one.
 set "MVN=%~dp0..\mvnw.cmd"
@@ -64,14 +76,21 @@ if not errorlevel 1 goto have_maven
 set "PROBLEM=Maven could not be downloaded. Check the internet connection."
 goto failed
 :have_maven
+set "LOG=%TEMP%\shuts-simulator-build.log"
+call "%MVN%" -q clean package -Dmaven.test.skip=true >"%LOG%" 2>&1
+if errorlevel 1 (
+    set "PROBLEM=The simulator could not be built. The reason is in %TEMP%\shuts-simulator-build.log"
+    goto failed
+)
+call :read_built "%JAR%"
+>"target\shuts-build.txt" echo %BUILT%
+:built
 
-if not exist "target\" mkdir "target"
 del "target\simulator-stopped.txt" >nul 2>&1
-start "SHUTS simulator - port 8082" cmd /k "color 0D & call "%MVN%" -q spring-boot:run & echo stopped>target\simulator-stopped.txt & echo. & echo The simulator has stopped. The reason is above."
-echo       Waiting for the simulator (the first time takes a few minutes)
-set /a LEFT=150
+start "SHUTS simulator - port 8082" cmd /k "color 0D & java -XX:TieredStopAtLevel=1 -jar %JAR% & echo stopped>target\simulator-stopped.txt & echo. & echo The simulator has stopped. The reason is above."
+set /a LEFT=120
 :wait_again
-curl -s -o nul --max-time 3 http://localhost:8082
+curl -s -o nul --connect-timeout 0.5 --max-time 5 http://127.0.0.1:8082
 if not errorlevel 1 goto ready
 if exist "target\simulator-stopped.txt" (
     set "PROBLEM=The simulator stopped. Its purple window shows why."
@@ -99,6 +118,18 @@ echo   PROBLEM: %PROBLEM%
 echo.
 if not defined NOPAUSE pause
 exit /b 1
+
+rem Sets SOURCES to a short code for the program's files. It changes when a file is changed, added or removed.
+:read_sources
+set "SOURCES="
+for /f %%h in ('powershell -NoProfile -Command "$list = Get-ChildItem src\main, pom.xml -Recurse -File | ForEach-Object { $_.FullName + $_.Length + $_.LastWriteTimeUtc.Ticks }; [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes(-join $list)))"') do set "SOURCES=%%h"
+exit /b 0
+
+rem Sets BUILT to what the built file was made from: the code above, and the file's own size and time
+:read_built
+set "BUILT="
+for %%f in ("%~1") do set "BUILT=%SOURCES% %%~zf %%~tf"
+exit /b 0
 
 rem Returns 0 if a program listens on the port
 :port_used
