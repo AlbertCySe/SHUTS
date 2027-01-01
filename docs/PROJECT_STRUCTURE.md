@@ -263,7 +263,7 @@ Each model class maps to one MySQL table. Spring Data JPA reads these class defi
 | `highwayId` | Long (nullable) | Which highway, if on one |
 | `distanceFromPrevious` | Double | Haversine distance from the last GPS ping |
 
-- **Used by:** `IoTIdentificationService`, `LocationTrackingService`, `HighwayStateProcessor`
+- **Used by:** `IoTIdentificationService`, `HighwayStateProcessor`, `AdminVehicleService`
 
 ---
 
@@ -384,7 +384,7 @@ Each repository is a Spring Data JPA interface. Spring auto-generates the SQL im
 | `WalletRechargeRequestRepository` | `findByStatusOrderByRequestDateAsc()` |
 | `HighwayRepository` | Standard only — `findAll()`, `findById()` |
 | `HighwayUsageRepository` | Open session queries, monthly distance sums, distinct vehicle IDs, per-vehicle monthly totals |
-| `LocationTrackingRepository` | `findByVehicleIdOrderByTimestampDesc()` — most recent pings first |
+| `LocationTrackingRepository` | `findFirstByVehicleIdOrderByTimestampDesc()` — the latest ping of a vehicle |
 | `BillRepository` | Find by user+month, find by vehicle+month, find recent bills |
 | `DataAnomalyRepository` | Open alerts, and the open alert of a vehicle and type |
 | `ProfileUpdateRequestRepository` | Find pending requests by user |
@@ -413,7 +413,7 @@ Services contain all business logic. Controllers call services; services use rep
 
 ### `AdminVehicleService.java`
 - **Purpose:** All vehicles for the admin Vehicles page, each with its owner, place, distance this month, open alerts and open request.
-- **Used by:** `AdminVehicleController` (`GET /api/admin/vehicles`, and `POST /api/admin/vehicles/{id}/pause` and `/resume`)
+- **Used by:** `AdminVehicleController` (`GET /api/admin/vehicles`, `GET /api/admin/vehicles/{id}` with the trips of one vehicle, and `POST /api/admin/vehicles/{id}/pause` and `/resume`)
 
 ---
 
@@ -421,13 +421,6 @@ Services contain all business logic. Controllers call services; services use rep
 - **Purpose:** CRUD for highway toll zone definitions.
 - **Methods:** `getAllHighways()`, `getHighwayById()`, `createHighway()`, `updateHighway()`, `deleteHighway()`
 - **Used by:** `HighwayController`, `IoTIdentificationService`, `HighwayStateProcessor`
-
----
-
-### `LocationTrackingService.java`
-- **Purpose:** Recent locations of a vehicle.
-- **Methods:** `getHistory(vehicleId)` (latest 20), `getLatestLocationByVehicleId(vehicleId)`
-- **Used by:** `LocationTrackingController`
 
 ---
 
@@ -496,7 +489,7 @@ Services contain all business logic. Controllers call services; services use rep
 
 ### `HighwayUsageAggregationService.java`
 - **Purpose:** Usage summary of a vehicle, and a user's toll for the current month so far.
-- **Methods:** `getVehicleUsageSummary(vehicleId)`, `getCurrentMonthToll(userId)`
+- **Methods:** `getCurrentMonthToll(userId)`
 - **Used by:** `HighwayUsageController`
 
 ---
@@ -688,21 +681,19 @@ Services contain all business logic. Controllers call services; services use rep
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/highway-usage/vehicle/{vehicleId}` | All sessions for a vehicle |
-| `GET` | `/api/highway-usage/summary/{vehicleId}` | Summarized usage for a vehicle |
-| `GET` | `/api/highway-usage/user/{userId}` | All sessions for a user |
+| `GET` | `/api/highway-usage/user/{userId}/current-month` | Kilometres and toll so far this month |
+| `GET` | `/api/highway-usage/user/{userId}/trips` | Trips of a month, or the latest |
+| `GET` | `/api/highway-usage/user/{userId}/trips/months` | The months that have trips |
 
 ---
 
 ### `controller/LocationTrackingController.java`
-- **Purpose:** Returns GPS coordinate history for vehicles. Used by the frontend's live tracking map.
+- **Purpose:** The latest GPS pings of all vehicles, to check what arrives. For admins; no page uses it.
 - **Endpoints:**
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/locations/vehicle/{vehicleId}` | All GPS pings for a vehicle |
-| `GET` | `/api/locations/vehicle/{vehicleId}/latest` | Most recent GPS ping |
-| `GET` | `/api/locations/vehicle/{vehicleId}/history` | Full GPS history |
+| `GET` | `/api/locations` | The latest 200 pings |
 
 ---
 
@@ -912,7 +903,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `/admin/users` (old address: `/admin/wallets`) | `Users.jsx` | Admin |
 | `/admin/highways` | `AdminHighways.jsx` | Admin |
 | `/admin/billing` | `AdminBilling.jsx` | Admin |
-| `/admin/reports` | `AdminReports.jsx` | Admin |
+| `/admin/vehicles/:vehicleId` | `AdminVehicle.jsx` | Admin |
 | `/set-password` | `SetPassword.jsx` | Public |
 
 ---
@@ -959,7 +950,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `Profile.jsx` | `/profile` | Own details, a new password, earlier changes, log out |
 | `AdminHighways.jsx` | `/admin/highways` | All highways + add/edit forms |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing triggers + recent bills |
-| `AdminReports.jsx` | `/admin/reports` | Charts — revenue, anomalies, usage by type |
+| `AdminVehicle.jsx` | `/admin/vehicles/:vehicleId` | One vehicle on the map of its highway, its trips, kilometres by highway and alerts |
 | `SetPassword.jsx` | `/set-password` | Use a password link, or ask for one by email |
 
 ---

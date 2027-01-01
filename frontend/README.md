@@ -74,7 +74,7 @@ The application will be available at: **http://localhost:3000**
 | `@types/react-dom` | — | TypeScript definitions for VS Code autocomplete |
 
 > ⚠️ **Important corrections from old README:**
-> - **`react-leaflet` has been removed** — there is no map at the moment; a place is shown as a point on its road (`ui/RoadStrip.jsx`)
+> - **`react-leaflet` has been removed** — the map is drawn from the stored road (`ui/RoadMap.jsx`), without a map library
 > - **`recharts` has been removed** — admin analytics now use CSS-styled metric cards and data tables instead of chart libraries
 
 ---
@@ -110,8 +110,8 @@ frontend/
 │   │   ├── Users.jsx              ← All users: money, password links, edit, block
 │   │   ├── AdminVehicles.jsx      ← All vehicles: what they do now, add, pause, resume
 │   │   ├── AdminHighways.jsx      ← Highway GPS zone + rate management
-│   │   ├── AdminBilling.jsx       ← Manual billing trigger panel
-│   │   └── AdminReports.jsx       ← Deep-dive GPS forensics per vehicle
+│   │   ├── AdminVehicle.jsx       ← One vehicle: map, trips, alerts
+│   │   └── AdminBilling.jsx       ← Manual billing trigger panel
 │   │
 │   ├── components/
 │   │   ├── Paginator.jsx          ← Reusable pagination controls
@@ -159,7 +159,8 @@ frontend/
 | `/admin/highways` | `AdminHighways` | Admin only | ✅ |
 | `/admin/billing` | `AdminBilling` | Admin only | ✅ |
 | `/admin/wallets` | redirect to `/admin/users` | Everyone | – |
-| `/admin/reports` | `AdminReports` | Admin only | ✅ |
+| `/admin/vehicles/:vehicleId` | `AdminVehicle` | Admin only | ✅ |
+| `/admin/reports` | redirect to `/admin/vehicles` | Everyone | – |
 | `/admin/profile-requests`, `/admin/alerts` | redirect to `/admin` | Everyone | – |
 
 > **Note:** `Header` is rendered **outside** the `<Routes>` block, so it appears on every page. These checks only choose what to show; the server enforces access on every request.
@@ -304,7 +305,7 @@ All users in one list, with filters and a search by name, email, phone or vehicl
 #### `AdminVehicles.jsx` — `/admin/vehicles`
 **Access:** Admin only | **Lazy:** Yes
 
-All vehicles in one list, with filters and a search by number or owner. Next to it the picked vehicle: where it is on its road, owner, distance this month, and buttons to pause or resume it and to open its alert, request or report.
+All vehicles in one list, with filters and a search by number or owner. Next to it the picked vehicle: where it is on its road, owner, distance this month, and buttons to pause or resume it and to open its alert, its request or its own page.
 
 - **Data** (`services/queries.js`): `useAllVehicles`, asked again every 10 seconds
 - **Words** and the state of a vehicle: `services/adminVehicles.js`
@@ -340,15 +341,13 @@ A powerful billing control panel. Admins can force-generate bills in bulk or for
 
 ---
 
-#### `AdminReports.jsx` — `/admin/reports`
+#### `AdminVehicle.jsx` — `/admin/vehicles/:vehicleId`
 **Access:** Admin only | **Lazy:** Yes
 
-Deep-dive forensic reporting on a single vehicle. Shows total distance, all highways used with a percentage breakdown, and every raw GPS ping ever recorded for that vehicle.
+One vehicle: where it is on the map of its highway, its trips with their price, kilometres by highway, and its open alerts.
 
-- **API Calls:**
-  - `GET /highway-usage/summary/{vehicleId}` — usage breakdown by highway
-  - `GET /locations/vehicle/{vehicleId}` — raw GPS ping history
-- **State:** `searchId`, `reportData`, `locationLogs`
+- **Data** (`services/queries.js`): `useVehicle`, asked again every 5 seconds, and `useRoad` for the shape of the highway
+- **Map:** `ui/RoadMap` draws the road (`ui/roadShape.js` does the geometry), the part driven and the vehicle. The names of both ends come from the name of the highway, such as "Chennai-Bangalore Highway", and move out of the way of the vehicle.
 
 ---
 
@@ -549,7 +548,7 @@ This is a summary of what changed since the old `README.md` was written.
 
 | Old README Said | Current Reality |
 |----------------|----------------|
-| Uses `react-leaflet` for maps | ❌ **Removed** — a place is shown as a point on its road (`ui/RoadStrip.jsx`). |
+| Uses `react-leaflet` for maps | ❌ **Removed** — the map is drawn from the stored road (`ui/RoadMap.jsx`). |
 | Uses `Recharts` for admin analytics | ❌ **Removed** — the admin pages use tables. |
 | `Locations.jsx` is a dedicated map page | ❌ **Removed** — admins see the place on the Vehicles page. |
 | `auth.js` uses mock session management | ✅ **Replaced** — now makes real `POST /auth/login` calls to the Spring Boot backend. |
@@ -566,7 +565,7 @@ This is a summary of what changed since the old `README.md` was written.
 | `AdminHighways.jsx` | `/admin/highways` | GPS highway zone management |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing trigger panel |
 | `Users.jsx` | `/admin/users` | All users with wallet and vehicles |
-| `AdminReports.jsx` | `/admin/reports` | Deep-dive GPS forensics per vehicle |
+| `AdminVehicle.jsx` | `/admin/vehicles/:vehicleId` | One vehicle: map, trips, alerts |
 | `Requests.jsx` | `/admin` | Everything that waits for an admin |
 | `SetPassword.jsx` | `/set-password` | Use or request a password link |
 

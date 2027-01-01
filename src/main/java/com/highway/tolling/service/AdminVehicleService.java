@@ -1,13 +1,19 @@
 package com.highway.tolling.service;
 
 import com.highway.tolling.dto.AdminVehicle;
+import com.highway.tolling.dto.AdminVehicleDetails;
 import com.highway.tolling.model.DataAnomaly;
+import com.highway.tolling.model.Highway;
+import com.highway.tolling.model.HighwayUsage;
+import com.highway.tolling.model.LocationTracking;
 import com.highway.tolling.model.User;
 import com.highway.tolling.model.Vehicle;
 import com.highway.tolling.model.VehicleRequest;
 import com.highway.tolling.model.VehicleState;
 import com.highway.tolling.model.VehicleType;
+import com.highway.tolling.repository.HighwayRepository;
 import com.highway.tolling.repository.HighwayUsageRepository;
+import com.highway.tolling.repository.LocationTrackingRepository;
 import com.highway.tolling.repository.UserRepository;
 import com.highway.tolling.repository.VehicleRepository;
 import com.highway.tolling.repository.VehicleRequestRepository;
@@ -18,8 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
@@ -35,16 +43,21 @@ public class AdminVehicleService {
     private final VehicleRequestRepository requests;
     private final UserRepository users;
     private final HighwayUsageRepository usage;
+    private final HighwayRepository highways;
+    private final LocationTrackingRepository locations;
     private final TripService tripService;
     private final AlertService alertService;
 
     public AdminVehicleService(VehicleRepository vehicles, VehicleStateRepository states, VehicleRequestRepository requests,
-            UserRepository users, HighwayUsageRepository usage, TripService tripService, AlertService alertService) {
+            UserRepository users, HighwayUsageRepository usage, HighwayRepository highways,
+            LocationTrackingRepository locations, TripService tripService, AlertService alertService) {
         this.vehicles = vehicles;
         this.states = states;
         this.requests = requests;
         this.users = users;
         this.usage = usage;
+        this.highways = highways;
+        this.locations = locations;
         this.tripService = tripService;
         this.alertService = alertService;
     }
@@ -55,7 +68,7 @@ public class AdminVehicleService {
         Map<Long, VehicleState> stateOf = states.findAll().stream()
                 .collect(Collectors.toMap(VehicleState::getVehicleId, Function.identity()));
         Map<Long, TripService.Trip> lastTrips = tripService.latestOfEachVehicle();
-        Map<Long, Double> kmThisMonth = usage.sumOfEachVehicleSince(YearMonth.now().atDay(1).atStartOfDay()).stream()
+        Map<Long, Double> kmThisMonth = usage.sumOfEachVehicleSince(startOfMonth()).stream()
                 .collect(Collectors.toMap(row -> (Long) row[0], row -> (Double) row[1]));
         Set<Long> driving = usage.findVehiclesDriving();
         Map<Long, List<DataAnomaly>> alerts = alertService.getOpen().stream()
@@ -92,6 +105,33 @@ public class AdminVehicleService {
             }
         }
         return all;
+    }
+
+    /** One vehicle with its newest trips. */
+    @Transactional(readOnly = true)
+    public AdminVehicleDetails get(Long vehicleId, int limit) {
+        AdminVehicle vehicle = getAll().stream().filter(one -> vehicleId.equals(one.vehicleId())).findFirst()
+                .orElseThrow(() -> new NoSuchElementException("There is no such vehicle."));
+        List<HighwayUsage> trips = tripService.latestOfVehicle(vehicleId, limit);
+        Double speed = !vehicle.driving() ? null : locations.findFirstByVehicleIdOrderByTimestampDesc(vehicleId)
+                .map(LocationTracking::getSpeedKmH).orElse(null);
+        return new AdminVehicleDetails(vehicle, speed,
+                BillService.totalToll(usage.findByVehicleIdAndEntryTimestampGreaterThanEqual(vehicleId, startOfMonth())),
+                tripService.describe(trips), byHighway(vehicleId),
+                trips.stream().findFirst().flatMap(tripService::route).orElse(null));
+    }
+
+    private List<AdminVehicleDetails.OnHighway> byHighway(Long vehicleId) {
+        List<Object[]> rows = usage.sumByHighway(vehicleId);
+        Map<Long, String> names = highways.findAllById(rows.stream().map(row -> (Long) row[0]).toList()).stream()
+                .collect(Collectors.toMap(Highway::getHighwayId, Highway::getHighwayName));
+        return rows.stream().map(row -> new AdminVehicleDetails.OnHighway(
+                        names.getOrDefault((Long) row[0], "Deleted highway"), (Double) row[1], (Long) row[2]))
+                .sorted(Comparator.comparingDouble(AdminVehicleDetails.OnHighway::km).reversed()).toList();
+    }
+
+    private static LocalDateTime startOfMonth() {
+        return YearMonth.now().atDay(1).atStartOfDay();
     }
 
     /** Vehicles that have sent nothing since VehicleState exists still have their old trips. */

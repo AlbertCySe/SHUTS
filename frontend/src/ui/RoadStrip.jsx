@@ -4,9 +4,9 @@ import styles from './RoadStrip.module.css';
 /**
  * A trip drawn on its road. The left stone is where the vehicle entered, the right one the end of the road,
  * and the vehicle stands where it left or is now. `live` draws the road itself, for a vehicle that is driving.
- * Old trips without a known place are not drawn.
+ * Old trips without a known place are not drawn. `ground` is the colour behind the vehicle.
  */
-export default function RoadStrip({ trip, live = false }) {
+export default function RoadStrip({ trip, live = false, ground }) {
     if (trip.fromKm == null || trip.toKm == null) return null;
 
     const rest = trip.roadKm - trip.fromKm;
@@ -21,7 +21,7 @@ export default function RoadStrip({ trip, live = false }) {
                 <Stone km={from} />
                 {!live && (
                     <span className={styles.vehicle} data-label={share > 0.6 ? 'left' : 'right'}>
-                        <VehicleIcon type={trip.vehicleType} />
+                        <VehicleIcon type={trip.vehicleType} ground={ground} />
                         <span className={styles.place}>km {to}</span>
                     </span>
                 )}

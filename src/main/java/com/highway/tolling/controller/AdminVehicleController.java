@@ -1,6 +1,7 @@
 package com.highway.tolling.controller;
 
 import com.highway.tolling.dto.AdminVehicle;
+import com.highway.tolling.dto.AdminVehicleDetails;
 import com.highway.tolling.service.AdminVehicleService;
 import com.highway.tolling.service.VehicleService;
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -30,6 +32,12 @@ public class AdminVehicleController {
     @GetMapping("/api/admin/vehicles")
     public List<AdminVehicle> getAll() {
         return adminVehicleService.getAll();
+    }
+
+    /** GET /api/admin/vehicles/{vehicleId}?trips=50 — one vehicle, with its newest trips and its kilometres by highway */
+    @GetMapping("/api/admin/vehicles/{vehicleId}")
+    public AdminVehicleDetails get(@PathVariable Long vehicleId, @RequestParam(defaultValue = "50") int trips) {
+        return adminVehicleService.get(vehicleId, trips);
     }
 
     /** POST /api/admin/vehicles/{vehicleId}/pause — its trips are not charged until it is resumed */

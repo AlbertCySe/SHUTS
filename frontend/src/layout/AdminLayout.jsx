@@ -12,8 +12,6 @@ const PAGES = [
     { to: '/admin/vehicles', label: 'Vehicles' },
     { to: '/admin/highways', label: 'Highways' },
     { to: '/admin/billing', label: 'Billing' },
-    // Until there is a page for one vehicle
-    { to: '/admin/reports', label: 'Reports' },
 ];
 
 /** Frame of every page for an admin. The menu is at the side on wide screens and at the top on narrow ones. */

@@ -77,27 +77,6 @@ public class HighwayUsageService {
     }
 
     /**
-     * Get all highway usage records for a vehicle
-     */
-    public List<HighwayUsage> getVehicleHighwayUsage(Long vehicleId) {
-        return highwayUsageRepository.findByVehicleIdOrderByEntryTimestampDesc(vehicleId);
-    }
-
-    /**
-     * Get total distance traveled by a vehicle across all highways
-     */
-    public Double getTotalDistanceByVehicle(Long vehicleId) {
-        return highwayUsageRepository.getTotalDistanceByVehicleId(vehicleId);
-    }
-
-    /**
-     * Get total distance traveled by a vehicle on a specific highway
-     */
-    public Double getTotalDistanceByVehicleAndHighway(Long vehicleId, Long highwayId) {
-        return highwayUsageRepository.getTotalDistanceByVehicleAndHighway(vehicleId, highwayId);
-    }
-
-    /**
      * Get all trips a user made in a specific month, including with vehicles they have sold since
      */
     public List<HighwayUsage> getMonthlyUsageForUser(Long userId, YearMonth month) {

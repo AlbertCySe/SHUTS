@@ -247,7 +247,7 @@ SELECT * FROM highway_usage WHERE vehicle_id = 1 ORDER BY entry_time DESC;
 
 **What This Tests:** Ending the trip of a vehicle that goes silent, and the alert for the admin.
 
-1. Run Scenario 2 until a vehicle has a trip on a highway (Admin → Reports shows its pings on a highway, and the owner's toll for this month goes up).
+1. Run Scenario 2 until a vehicle has a trip on a highway (Admin → Vehicles → Map and trips shows it on the map, and the owner's toll for this month goes up).
 2. In the simulator dashboard press **Track** on that vehicle, then **Lose signal**. (Not **Stop**: that parks the vehicle and ends the trip normally.)
 3. Wait 35 minutes. For a faster test, change `MAX_SILENCE` in `HighwayStateProcessor.java` to 2 minutes, restart the backend and change it back afterwards. The check itself runs every 5 minutes.
 4. Log in as admin. On the first page, press the filter **Alerts**.

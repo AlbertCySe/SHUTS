@@ -86,6 +86,22 @@ export const nearDay = (value) => {
     return days === 1 ? 'tomorrow' : `on ${day(value)}`;
 };
 
+/** "4 seconds ago", or like dayAndTime if it was a minute ago or more */
+export const ago = (value) => {
+    const seconds = Math.max(0, Math.round((Date.now() - new Date(value)) / 1000));
+    if (seconds >= 60) return dayAndTime(value);
+    return seconds === 1 ? '1 second ago' : `${seconds} seconds ago`;
+};
+
+/** Chennai-Bangalore Highway → Chennai-Bangalore */
+export const shortHighway = (name) => name.replace(/ (Highway|Expressway)$/i, '');
+
+/** Chennai-Bangalore Highway → ['Chennai', 'Bangalore'], where the road begins and ends. Empty if the name does not say it. */
+export const townsOf = (name) => {
+    const towns = shortHighway(name).split(/\s*[-–]\s*/);
+    return towns.length === 2 && towns.every((town) => /^\D{3,}$/.test(town)) && towns[0] !== towns[1] ? towns : [];
+};
+
 const plain = (text) => text.toLowerCase().replace(/[\s-]/g, '');
 
 /** Whether `typed` is in `text`. "tn45ab" is in "TN45 AB 1234". */

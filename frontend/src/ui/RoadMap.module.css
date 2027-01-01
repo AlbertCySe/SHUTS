@@ -1,0 +1,21 @@
+.map { position: relative; margin: 0; border-radius: 12px; background: var(--action); overflow: hidden; color: var(--ink); }
+.map > svg { display: block; width: 100%; height: auto; }
+
+.map figcaption {
+    position: absolute;
+    right: 10px;
+    bottom: 5px;
+    color: var(--ink-soft);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.edge, .road, .driven { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.edge { stroke: var(--panel); stroke-width: 12; }
+.road { stroke: var(--line-strong); stroke-width: 6; }
+.driven { stroke: var(--green); stroke-width: 6; }
+.town { fill: var(--panel); stroke: var(--ink); stroke-width: 2.5; }
+.name { fill: var(--ink); font-size: 14px; font-weight: 700; paint-order: stroke; stroke: var(--action); stroke-width: 4px; }
+.sign { fill: var(--panel); stroke: var(--ink); stroke-width: 2; }
+.point { fill: var(--ink); }
+.vehicle { fill: var(--yellow); stroke: var(--ink); stroke-width: 2.5; }

@@ -3,7 +3,6 @@ package com.highway.tolling.security;
 import com.highway.tolling.model.UserRole;
 import com.highway.tolling.repository.BillRepository;
 import com.highway.tolling.repository.UserNotificationRepository;
-import com.highway.tolling.repository.VehicleRepository;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -15,12 +14,10 @@ import org.springframework.stereotype.Component;
 @Component("access")
 public class AccessRules {
 
-    private final VehicleRepository vehicles;
     private final BillRepository bills;
     private final UserNotificationRepository notifications;
 
-    public AccessRules(VehicleRepository vehicles, BillRepository bills, UserNotificationRepository notifications) {
-        this.vehicles = vehicles;
+    public AccessRules(BillRepository bills, UserNotificationRepository notifications) {
         this.bills = bills;
         this.notifications = notifications;
     }
@@ -33,10 +30,6 @@ public class AccessRules {
     public boolean isSelfText(String userId) {
         Long current = currentUserId();
         return isAdmin() || (current != null && current.toString().equals(userId));
-    }
-
-    public boolean ownsVehicle(Long vehicleId) {
-        return isAdmin() || currentUserId() != null && vehicles.existsByVehicleIdAndUser_UserId(vehicleId, currentUserId());
     }
 
     public boolean ownsBill(Long billId) {

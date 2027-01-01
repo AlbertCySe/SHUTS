@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import AdminPage, { Picked, WIDE } from '../layout/AdminPage';
 import styles from '../layout/AdminDetails.module.css';
 import FormEnd from '../layout/FormEnd';
@@ -40,7 +41,7 @@ export default function AdminVehicles() {
     const matching = (ofKind, text) => all.filter((vehicle) => (!ofKind || vehicle.kind === ofKind) && finds(vehicle.text, text));
     const list = matching(kind, find);
     // A vehicle that drives off leaves the list "Parked", but what the admin reads must not turn into another one
-    const [open, setPicked] = usePicked(list, wide, all);
+    const [open, setPicked] = usePicked(list, wide, all, useLocation().state?.open);
     const adding = task?.type === 'add';
 
     const pick = (key) => { if (!busy) { clear(); setPicked(key); } };
@@ -134,7 +135,7 @@ function VehicleDetails({ vehicle, changed, busy, done, problem, onChange }) {
             <div className={styles.actions}>
                 {canResume && <Button {...press('resume')}>Resume vehicle</Button>}
                 {requestKey && <Button kind="quiet" to="/admin" state={{ open: requestKey }}>{requestKey.startsWith('ALERT') ? 'Open alert' : 'Open request'}</Button>}
-                {vehicleId && <Button kind="quiet" to={`/admin/reports?vehicle=${vehicleId}`}>See report</Button>}
+                {vehicleId && <Button kind="quiet" to={`/admin/vehicles/${vehicleId}`}>Map and trips</Button>}
                 {canPause && <Button kind="danger" {...press('pause')}>Pause vehicle</Button>}
             </div>
         </div>

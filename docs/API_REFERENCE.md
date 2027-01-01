@@ -61,13 +61,10 @@
 | GET | `/api/highways/{id}/road` | Both | Shape used for detection |
 | POST | `/api/highways/{id}/road` | Admin | Look up the real road again |
 | GET | `/api/highway-usage` | Admin | All usage records |
-| GET | `/api/highway-usage/summary/{vehicleId}` | Both | Usage summary |
 | GET | `/api/highway-usage/user/{userId}/current-month` | User | Toll and distance so far this month |
 | GET | `/api/highway-usage/user/{userId}/trips` | User | Trips with their place on the road and price |
 | GET | `/api/highway-usage/user/{userId}/trips/months` | User | The months that have trips |
 | GET | `/api/locations` | Admin | Recent 200 GPS pings |
-| GET | `/api/locations/vehicle/{id}/latest` | Both | Latest GPS ping |
-| GET | `/api/locations/vehicle/{id}/history` | Both | Last 20 GPS pings |
 | POST | `/api/iot/data` | IoT Only | Ingest GPS data |
 | GET | `/api/wallets/user/{id}` | User | Get wallet balance |
 | POST | `/api/wallets/user/{id}/recharge-request` | User | Request top-up |
@@ -82,6 +79,7 @@
 | PUT | `/api/notifications/user/{id}/read-all` | User | Mark all read |
 | GET | `/api/admin/stats` | Admin | System statistics |
 | GET | `/api/admin/vehicles` | Admin | All vehicles with owner, place, distance, alerts and open request |
+| GET | `/api/admin/vehicles/{id}` | Admin | One vehicle with its trips and kilometres by highway |
 | POST | `/api/admin/vehicles/{id}/pause` | Admin | Pause a vehicle: its trips are not charged |
 | POST | `/api/admin/vehicles/{id}/resume` | Admin | Use a paused vehicle again |
 | GET | `/api/admin/bills/recent` | Admin | Recent 20 bills |
@@ -436,21 +434,6 @@ Adding or moving a highway also looks up its real road. If none is found, `roadU
 
 ---
 
-### GET `/api/highway-usage/summary/{vehicleId}`
-**Success (200):**
-```json
-{
-  "vehicleId": 1,
-  "totalDistance": 45.67,
-  "distanceByHighway": {
-    "NH-44 Bangalore-Salem": 25.5,
-    "ECR Chennai": 20.17
-  },
-  "totalSessions": 8
-}
-```
-**Errors:** `500 "Error retrieving usage summary: <message>"`
-
 ### GET `/api/highway-usage/user/{userId}/trips`
 Without parameters: trips in progress, then the latest, 10 in total (`?limit=` up to 50). With `?month=2026-12`: all trips that began in that month, newest first.
 
@@ -487,17 +470,6 @@ The months in which the user has trips, newest first.
   "status": "DRIVING", "routeName": "NH-44 Route"
 }]
 ```
-
----
-
-### GET `/api/locations/vehicle/{vehicleId}/latest`
-**Success (200):** Single LocationTracking object (most recent).
-**Errors:** `404` — empty body.
-
----
-
-### GET `/api/locations/vehicle/{vehicleId}/history`
-**Success (200):** Array of up to 20 most recent records for that vehicle.
 
 ---
 
@@ -703,6 +675,20 @@ Vehicles that wait for approval are in the list too, with `vehicleId` and `statu
 
 ---
 
+### GET `/api/admin/vehicles/{id}` — One Vehicle
+`vehicle` is the entry of the list above. `trips` are those in progress, then the newest: 50, or `?trips=` up to 1000. They have the form of `/api/highway-usage/user/{userId}/trips`, and include trips of earlier owners. `speedKmH` is only there while the vehicle is driving. `lastTrip` says where to draw it: `from` and `to` are null if the place is unknown.
+```json
+{
+  "vehicle": { "vehicleId": 1, "...": "..." }, "speedKmH": 62.4, "tollThisMonth": 106.00,
+  "trips": [ ],
+  "highways": [{ "highwayName": "Chennai-Bangalore Highway", "km": 346.2, "trips": 3 }],
+  "lastTrip": { "highwayId": 4, "highwayName": "Chennai-Bangalore Highway", "from": [12.83, 79.70], "to": [12.75, 79.35] }
+}
+```
+**Errors:** `404` — no such vehicle.
+
+---
+
 ### POST `/api/admin/vehicles/{id}/pause` and `/resume`
 A paused vehicle is not charged. If it drives on a highway, an `INACTIVE_VEHICLE` alert is raised; resuming closes it. The owner gets a notification. Calling it again changes nothing.
 
@@ -886,7 +872,7 @@ Vehicles whose device is on and has a signal. No page uses it at the moment. Fie
 5. PUT  /api/vehicle-requests/1/approve         → Admin approves
 6. POST /api/iot/data                           → First GPS ping
 7. POST /api/iot/data (different coordinates)   → Second GPS ping
-8. GET  /api/highway-usage/summary/1            → Check distance
+8. GET  /api/admin/vehicles/1                   → Check distance
 9. GET  /api/wallets/user/1                     → Check wallet deduction
 10. GET /api/notifications/user/1               → Check notifications
 ```

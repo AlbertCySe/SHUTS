@@ -33,31 +33,6 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
      */
     List<HighwayUsage> findByVehicleIdAndExitTimestampIsNull(Long vehicleId);
 
-    /**
-     * Find all highway usage records for a vehicle, ordered by entry time (most
-     * recent first)
-     */
-    List<HighwayUsage> findByVehicleIdOrderByEntryTimestampDesc(Long vehicleId);
-
-    /**
-     * Find all completed sessions for a vehicle and highway
-     */
-    List<HighwayUsage> findByVehicleIdAndHighwayIdAndExitTimestampIsNotNull(Long vehicleId, Long highwayId);
-
-    /**
-     * Get total distance traveled by a vehicle across all highways
-     */
-    @Query("SELECT COALESCE(SUM(hu.distanceTraveled), 0.0) FROM HighwayUsage hu WHERE hu.vehicleId = :vehicleId")
-    Double getTotalDistanceByVehicleId(@Param("vehicleId") Long vehicleId);
-
-    /**
-     * Get total distance traveled by a vehicle on a specific highway
-     */
-    @Query("SELECT COALESCE(SUM(hu.distanceTraveled), 0.0) FROM HighwayUsage hu WHERE hu.vehicleId = :vehicleId AND hu.highwayId = :highwayId")
-    Double getTotalDistanceByVehicleAndHighway(@Param("vehicleId") Long vehicleId, @Param("highwayId") Long highwayId);
-
-    // ---- Billing. "Unbilled" means that no bill has charged the trip yet. ----
-
     String UNBILLED = " u.billId IS NULL AND u.distanceTraveled > 0 AND u.entryTimestamp >= :start AND u.entryTimestamp < :end ";
 
     @Query("SELECT DISTINCT u.userId FROM HighwayUsage u WHERE u.userId IS NOT NULL AND" + UNBILLED)
@@ -96,6 +71,18 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
     @Query("SELECT u FROM HighwayUsage u WHERE u.userId = :userId AND u.distanceTraveled > 0 "
             + "ORDER BY CASE WHEN u.exitTimestamp IS NULL THEN 0 ELSE 1 END, u.entryTimestamp DESC")
     List<HighwayUsage> findLatestOfUser(@Param("userId") Long userId, Pageable page);
+
+    /** Trips in progress first, then the newest */
+    @Query("SELECT u FROM HighwayUsage u WHERE u.vehicleId = :vehicleId AND u.distanceTraveled > 0 "
+            + "ORDER BY CASE WHEN u.exitTimestamp IS NULL THEN 0 ELSE 1 END, u.entryTimestamp DESC, u.id DESC")
+    List<HighwayUsage> findLatestOfVehicle(@Param("vehicleId") Long vehicleId, Pageable page);
+
+    List<HighwayUsage> findByVehicleIdAndEntryTimestampGreaterThanEqual(Long vehicleId, LocalDateTime start);
+
+    /** All trips of a vehicle by highway, as [highway ID, kilometres, number of trips] */
+    @Query("SELECT u.highwayId, SUM(u.distanceTraveled), COUNT(u) FROM HighwayUsage u "
+            + "WHERE u.vehicleId = :vehicleId AND u.distanceTraveled > 0 GROUP BY u.highwayId")
+    List<Object[]> sumByHighway(@Param("vehicleId") Long vehicleId);
 
     /** Vehicles that are on a tolled highway now */
     @Query("SELECT u.vehicleId FROM HighwayUsage u WHERE u.exitTimestamp IS NULL AND u.distanceTraveled > 0")

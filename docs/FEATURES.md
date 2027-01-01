@@ -340,6 +340,7 @@ The admin page Vehicles lists every vehicle with what it is doing now: driving, 
 - **Pause** stops charging, for a vehicle that is off the road. A running trip ends at the next GPS ping. If the vehicle keeps driving on a highway, an `INACTIVE_VEHICLE` alert appears; **Resume** closes it.
 - **Add** registers a vehicle for a user without a request.
 - The owner is notified of all three.
+- **Map and trips** opens the page of one vehicle. The map (`ui/RoadMap.jsx`) is drawn from the road stored for the highway, so no map service learns where vehicles are.
 - Vehicles are not deleted, because their trips and bills belong to them. The number and type change through a request of the owner.
 
 ---

@@ -36,7 +36,6 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
      */
     java.util.List<Vehicle> findByUser_UserId(Long userId);
 
-    boolean existsByVehicleIdAndUser_UserId(Long vehicleId, Long userId);
 
     /** Locks the vehicle until the transaction ends. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

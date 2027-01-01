@@ -41,15 +41,6 @@ class AdminAndProfileTest extends ApiTest {
         assertThat(saved.getEmail()).isEqualTo("asha@example.test");
     }
 
-    @Test // FUN-5
-    void reportCanLoadLocationHistory() throws Exception {
-        Vehicle car = car("TEST-1", user("Asha"));
-        ping(car, 10.5, 78.0, LocalDateTime.now().minusMinutes(5));
-        mvc.perform(get("/api/locations/vehicle/{id}/history", car.getVehicleId()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
-    }
-
     @Test // FUN-7
     void notificationsReportWhetherTheyWereRead() throws Exception {
         User asha = user("Asha");

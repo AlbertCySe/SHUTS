@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { thisMonth } from '../ui/format';
 import { getRequest } from './api';
 
@@ -69,3 +69,20 @@ export const useUsers = () => useAdminData('users', '/admin/users');
 
 /** All vehicles with owner, place, alerts and requests. They move, so it is refreshed more often. */
 export const useAllVehicles = () => useAdminData('vehicles', '/admin/vehicles', { refetchInterval: 10_000 });
+
+export const isUnknown = (error) => [400, 404].includes(error?.response?.status);
+
+/** One vehicle with its newest `trips` trips and the kilometres on each highway */
+export const useVehicle = (vehicleId, trips) => useQuery({
+    queryKey: ['admin', 'vehicle', vehicleId, trips],
+    queryFn: () => getRequest(`/admin/vehicles/${encodeURIComponent(vehicleId)}?trips=${trips}`),
+    refetchInterval: ({ state }) => (isUnknown(state.error) ? false : 5_000),
+    retry: (count, error) => !isUnknown(error) && count < 1,
+    placeholderData: keepPreviousData, // while more trips are loading
+});
+
+/** The shape of a highway: `lines` of [latitude, longitude] points, one for each direction. Large, and it hardly ever changes. */
+export const useRoad = (highwayId) => useQuery({
+    queryKey: ['admin', 'road', highwayId], queryFn: () => getRequest(`/highways/${highwayId}/road`),
+    enabled: Boolean(highwayId), staleTime: 10 * 60_000,
+});

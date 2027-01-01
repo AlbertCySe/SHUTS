@@ -43,24 +43,6 @@ public class HighwayUsageController {
 
 
     /**
-     * Get complete usage summary for a vehicle
-     * GET /api/highway-usage/summary/{vehicleId}
-     * 
-     * Example: GET /api/highway-usage/summary/1
-     * Response: {
-     * "vehicleId": 1,
-     * "totalDistance": 45.67,
-     * "distanceByHighway": { "NH-44": 25.5, "NH-75": 20.17 },
-     * "totalSessions": 8
-     * }
-     */
-    @GetMapping("/summary/{vehicleId}")
-    @PreAuthorize("@access.ownsVehicle(#vehicleId)")
-    public ResponseEntity<?> getUsageSummary(@PathVariable Long vehicleId) {
-        return ResponseEntity.ok(aggregationService.getVehicleUsageSummary(vehicleId));
-    }
-
-    /**
      * Get a user's toll so far this month
      * GET /api/highway-usage/user/{userId}/current-month
      */

@@ -316,4 +316,70 @@ class AdminVehicleTest extends ApiTest {
         assertThat(vehicles.count()).isEqualTo(1);
         assertThat(told(asha)).containsExactly("Vehicle added");
     }
+
+    // ---- The page for one vehicle ----
+
+    private ResultActions one(Vehicle vehicle, String rest) throws Exception {
+        return mvc.perform(get("/api/admin/vehicles/" + vehicle.getVehicleId() + rest));
+    }
+
+    @Test
+    void oneVehicleShowsTripsTollAndKilometresByHighway() throws Exception {
+        Vehicle car = car("TEST-1", asha);
+        Highway north = highway();
+        Highway other = highways.save(new Highway("NH Other", 20.0, 78.0, 21.0, 78.0, 3.0, 1.0, 4.0));
+        LocalDateTime thisMonth = YearMonth.now().atDay(1).atTime(0, 5);
+        trip(car, north, thisMonth, 22.239, 10.2);
+        trip(car, north, thisMonth.minusMonths(2), 55.5975, 10.5);
+        trip(car, other, thisMonth.minusMonths(1), 30, 20.3);
+        trip(car, north, thisMonth.minusDays(3), 0, 10.0); // never counted
+        trip(car("TEST-2", ben), north, thisMonth, 11.1, 10.1); // not this vehicle
+
+        one(car, "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.vehicle.vehicleNumber").value("TEST-1")).andExpect(jsonPath("$.vehicle.ownerName").value("Asha"))
+                .andExpect(jsonPath("$.speedKmH").value(nullValue()))
+                .andExpect(jsonPath("$.tollThisMonth").value(44.48)) // 22.239 km at 2 rupees
+                .andExpect(jsonPath("$.trips.length()").value(3)).andExpect(jsonPath("$.trips[0].distanceKm").value(22.239))
+                .andExpect(jsonPath("$.trips[1].highwayName").value("NH Other"))
+                .andExpect(jsonPath("$.highways.length()").value(2))
+                .andExpect(jsonPath("$.highways[0].highwayName").value("NH Test")).andExpect(jsonPath("$.highways[0].trips").value(2))
+                .andExpect(jsonPath("$.highways[0].km").value(closeTo(77.8365, 0.001)))
+                .andExpect(jsonPath("$.lastTrip.highwayId").value(north.getHighwayId()))
+                .andExpect(jsonPath("$.lastTrip.from", contains(10.0, 78.0))).andExpect(jsonPath("$.lastTrip.to", contains(10.2, 78.0)));
+        one(car, "?trips=1").andExpect(jsonPath("$.trips.length()").value(1)).andExpect(jsonPath("$.highways[0].trips").value(2));
+        one(car, "?trips=-5").andExpect(status().isOk()).andExpect(jsonPath("$.trips.length()").value(1));
+    }
+
+    @Test
+    void oneVehicleThatIsDrivingShowsSpeedAndHowFarItIs() throws Exception {
+        Vehicle car = car("TEST-1", asha);
+        highway();
+        LocalDateTime start = LocalDateTime.now().minusMinutes(3);
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(post("/api/iot/data").header("X-Device-Key", DEVICE_KEY).contentType("application/json").content("""
+                    {"vehicleId": %d, "latitude": %s, "longitude": 78.0, "timestamp": "%s", "speedKmH": %d}
+                    """.formatted(car.getVehicleId(), 10.1 + i * 0.01, start.plusMinutes(i).truncatedTo(ChronoUnit.SECONDS), 60 + i)))
+                    .andExpect(status().isCreated());
+        }
+        one(car, "").andExpect(jsonPath("$.vehicle.driving").value(true)).andExpect(jsonPath("$.speedKmH").value(62.0))
+                .andExpect(jsonPath("$.trips[0].leftAt").value(nullValue()))
+                .andExpect(jsonPath("$.lastTrip.from[0]").value(closeTo(10.1, 0.0001)))
+                .andExpect(jsonPath("$.lastTrip.to[0]").value(closeTo(10.12, 0.0001)));
+    }
+
+    @Test
+    void oneVehicleWithoutTripsOrWithAnOldTripThatDoesNotFitTheRoad() throws Exception {
+        Vehicle car = car("TEST-1", asha);
+        one(car, "").andExpect(status().isOk()).andExpect(jsonPath("$.trips").isEmpty()).andExpect(jsonPath("$.highways").isEmpty())
+                .andExpect(jsonPath("$.lastTrip").value(nullValue())).andExpect(jsonPath("$.tollThisMonth").value(0.0));
+        trip(car, highway(), LocalDateTime.now().minusDays(1), 500, 10.2);
+        one(car, "").andExpect(jsonPath("$.lastTrip.highwayName").value("NH Test"))
+                .andExpect(jsonPath("$.lastTrip.to").value(nullValue())).andExpect(jsonPath("$.trips[0].toKm").value(nullValue()));
+    }
+
+    @Test
+    void aVehicleThatDoesNotExistIsNotFound() throws Exception {
+        mvc.perform(get("/api/admin/vehicles/999999")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("There is no such vehicle."));
+    }
 }

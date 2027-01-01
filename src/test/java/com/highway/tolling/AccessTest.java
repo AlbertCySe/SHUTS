@@ -131,13 +131,11 @@ class AccessTest extends ApiTest {
     void usersCanReachTheirOwnData() throws Exception {
         MockHttpSession session = login("ben");
         long id = ben.getUserId();
-        long car = bensCar.getVehicleId();
         for (String url : List.of("/api/users/" + id, "/api/users/" + id + "/vehicles", "/api/wallets/user/" + id,
                 "/api/wallets/user/" + id + "/recharge-requests", "/api/wallets/user/" + id + "/transactions", "/api/bills/user/" + id,
                 "/api/highway-usage/user/" + id + "/current-month", "/api/highway-usage/user/" + id + "/trips",
                 "/api/highway-usage/user/" + id + "/trips/months",
-                "/api/highway-usage/summary/" + car,
-                "/api/locations/vehicle/" + car + "/history", "/api/notifications/user/" + id,
+                "/api/notifications/user/" + id,
                 "/api/notifications/user/" + id + "/unread-count", "/api/profile-requests/user/" + id,
                 "/api/vehicle-requests/user/" + id, "/api/highways")) {
             assertEquals(200, send(session, HttpMethod.GET, url, null).andReturn().getResponse().getStatus(), url);
@@ -266,7 +264,7 @@ class AccessTest extends ApiTest {
         web.perform(get("/api/vehicles").header("X-Device-Key", DEVICE_KEY)).andExpect(status().isOk());
         // The key opens nothing else
         web.perform(get("/api/users").header("X-Device-Key", DEVICE_KEY)).andExpect(status().isForbidden());
-        web.perform(get("/api/locations/vehicle/{id}/history", bensCar.getVehicleId()).header("X-Device-Key", DEVICE_KEY))
+        web.perform(get("/api/admin/vehicles/{id}", bensCar.getVehicleId()).header("X-Device-Key", DEVICE_KEY))
                 .andExpect(status().isForbidden());
     }
 
