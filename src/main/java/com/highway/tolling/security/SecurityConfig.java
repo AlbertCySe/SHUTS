@@ -82,6 +82,7 @@ public class SecurityConfig {
                                 "/api/notifications/user/**",
                                 "/api/profile-requests/user/*", "/api/vehicle-requests/user/*").authenticated()
                         .requestMatchers(HttpMethod.POST,
+                                "/api/users/*/password-link",
                                 "/api/wallets/user/*/recharge-request",
                                 "/api/bills/*/pay",
                                 "/api/profile-requests", "/api/vehicle-requests").authenticated()

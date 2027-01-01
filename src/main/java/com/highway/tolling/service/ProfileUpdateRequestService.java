@@ -1,5 +1,7 @@
 package com.highway.tolling.service;
 
+import com.highway.tolling.dto.UserForms;
+import jakarta.validation.Validator;
 import org.springframework.transaction.annotation.Transactional;
 import com.highway.tolling.model.ProfileUpdateRequest;
 import com.highway.tolling.model.User;
@@ -11,7 +13,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class ProfileUpdateRequestService {
@@ -19,31 +23,73 @@ public class ProfileUpdateRequestService {
     private final ProfileUpdateRequestRepository requestRepo;
     private final UserRepository userRepo;
     private final UserNotificationRepository notificationRepo;
+    private final Validator validator;
 
     @Autowired
     public ProfileUpdateRequestService(ProfileUpdateRequestRepository requestRepo,
                                        UserRepository userRepo,
-                                       UserNotificationRepository notificationRepo) {
+                                       UserNotificationRepository notificationRepo,
+                                       Validator validator) {
         this.requestRepo = requestRepo;
         this.userRepo = userRepo;
         this.notificationRepo = notificationRepo;
+        this.validator = validator;
     }
 
-    /** User submits a new profile update request */
+    /** User submits a new profile update request. What is left empty stays as it is. */
     public ProfileUpdateRequest submitRequest(Long userId, String reqName, String reqEmail, String reqPhone) {
         User user = userRepo.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found: " + userId));
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
 
         ProfileUpdateRequest req = new ProfileUpdateRequest();
         req.setUserId(userId);
         req.setCurrentName(user.getName());
         req.setCurrentEmail(user.getEmail());
         req.setCurrentPhone(user.getPhoneNumber());
-        req.setRequestedName(reqName != null && !reqName.isBlank() ? reqName : user.getName());
-        req.setRequestedEmail(reqEmail != null && !reqEmail.isBlank() ? reqEmail : user.getEmail());
-        req.setRequestedPhone(reqPhone != null && !reqPhone.isBlank() ? reqPhone : user.getPhoneNumber());
+        req.setRequestedName(wanted("name", reqName, user.getName()));
+        req.setRequestedEmail(wanted("email", reqEmail == null ? null : reqEmail.toLowerCase(), user.getEmail()));
+        req.setRequestedPhone(wanted("phoneNumber", reqPhone, user.getPhoneNumber()));
 
+        if (!newName(req) && !newEmail(req) && !newPhone(req)) {
+            throw new IllegalArgumentException("Nothing was changed.");
+        }
+        checkNotTaken(req, user);
         return requestRepo.save(req);
+    }
+
+    /** The new value, checked by the same rules as when a user is added, or the current one if nothing was entered */
+    private String wanted(String field, String value, String current) {
+        if (value == null || value.isBlank() || value.trim().equals(current)) {
+            return current;
+        }
+        validator.validateValue(UserForms.Create.class, field, value.trim()).stream().findFirst().ifPresent(problem -> {
+            throw new IllegalArgumentException(problem.getMessage());
+        });
+        return value.trim();
+    }
+
+    /** Checked when submitted and again when approved, because someone may have registered since. */
+    private void checkNotTaken(ProfileUpdateRequest req, User user) {
+        if (newEmail(req) && userRepo.findByEmailIgnoreCase(req.getRequestedEmail())
+                .filter(other -> !other.getUserId().equals(user.getUserId())).isPresent()) {
+            throw new IllegalArgumentException("That email is already registered to someone else.");
+        }
+        if (newPhone(req) && !req.getRequestedPhone().equals(user.getPhoneNumber())
+                && userRepo.existsByPhoneNumber(req.getRequestedPhone())) {
+            throw new IllegalArgumentException("That phone number is already registered to someone else.");
+        }
+    }
+
+    private static boolean newName(ProfileUpdateRequest req) {
+        return !Objects.equals(req.getRequestedName(), req.getCurrentName());
+    }
+
+    private static boolean newEmail(ProfileUpdateRequest req) {
+        return !Objects.equals(req.getRequestedEmail(), req.getCurrentEmail());
+    }
+
+    private static boolean newPhone(ProfileUpdateRequest req) {
+        return !Objects.equals(req.getRequestedPhone(), req.getCurrentPhone());
     }
 
     /** Admin: get all requests */
@@ -69,15 +115,22 @@ public class ProfileUpdateRequestService {
         User user = userRepo.findById(req.getUserId())
                 .orElseThrow(() -> new RuntimeException("User not found: " + req.getUserId()));
 
-        if (!req.getRequestedEmail().equalsIgnoreCase(user.getEmail())
-                && userRepo.existsByEmailIgnoreCase(req.getRequestedEmail())) {
-            throw new IllegalArgumentException("That email is already registered to someone else.");
-        }
+        checkNotTaken(req, user);
 
-        // Apply changes
-        user.setName(req.getRequestedName());
-        user.setEmail(req.getRequestedEmail());
-        user.setPhoneNumber(req.getRequestedPhone());
+        // Only what was asked for: an admin may have corrected the rest since
+        List<String> changes = new ArrayList<>();
+        if (newName(req)) {
+            user.setName(req.getRequestedName());
+            changes.add("Your name is now " + req.getRequestedName() + ".");
+        }
+        if (newEmail(req)) {
+            user.setEmail(req.getRequestedEmail());
+            changes.add("Log in with " + req.getRequestedEmail() + " from now on.");
+        }
+        if (newPhone(req)) {
+            user.setPhoneNumber(req.getRequestedPhone());
+            changes.add("Your phone number is now " + req.getRequestedPhone() + ".");
+        }
         userRepo.save(user);
 
         req.setStatus(ProfileUpdateRequest.RequestStatus.APPROVED);
@@ -91,8 +144,8 @@ public class ProfileUpdateRequestService {
                 : "";
         notificationRepo.save(new UserNotification(
                 req.getUserId(),
-                "✅ Profile Update Approved",
-                "Your profile update request has been approved. Your name, email, and phone have been updated." + noteText
+                "Profile changed",
+                String.join(" ", changes) + noteText
         ));
 
         return req;
@@ -111,11 +164,11 @@ public class ProfileUpdateRequestService {
         // Notify the user
         String noteText = (adminNotes != null && !adminNotes.isBlank())
                 ? " Reason: " + adminNotes
-                : " No reason provided.";
+                : "";
         notificationRepo.save(new UserNotification(
                 req.getUserId(),
-                "❌ Profile Update Rejected",
-                "Your profile update request was not approved." + noteText
+                "Profile change declined",
+                "An admin declined the changes to your profile." + noteText
         ));
 
         return req;

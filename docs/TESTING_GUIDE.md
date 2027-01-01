@@ -333,23 +333,22 @@ For alerts without waiting: **Impossible jump**, or press **Start** on a deactiv
 
 **Step 6.1 — Attempt Direct Edit (Should Be Blocked)**
 ```
-1. Navigate to the Users page or User profile
+1. Log in as the user and open Profile in the account menu
 2. Try to directly edit your name or email
 ```
-**Expected:** Direct editing is blocked by the UI. No direct edit form is available for sensitive fields. Only a "Request Profile Update" option exists.
+**Expected:** Direct editing is blocked by the UI. No direct edit form is available for sensitive fields. "Change details" only sends a request to an admin.
 
 ---
 
 **Step 6.2 — Submit a Profile Update Request**
 ```
-1. Click "Request Profile Update"
-2. Fill in the new details:
-   - New Name: Albert Joseph
-   - New Email: albert.joseph@example.com
-   - (Leave phone blank to keep it unchanged)
-3. Submit the request
+1. Press "Change details"
+2. Change these, and leave the phone number as it is:
+   - Name: Albert Joseph
+   - Email: albert.joseph@example.com
+3. Press "Send request"
 ```
-**Expected:** Request created with `status = PENDING`. User's name and email are still the old values.
+**Expected:** The page shows "Waiting for approval" with the new name and email. The user's name and email are still the old values.
 
 ---
 
@@ -359,7 +358,7 @@ For alerts without waiting: **Impossible jump**, or press **Start** on a deactiv
 2. Locate the pending request
 3. Approve with notes: "Identity verified. Update approved."
 ```
-**Expected:** User's name and email are now updated in the `users` table.
+**Expected:** User's name and email are now updated in the `users` table. The user logs in with the new email from now on.
 
 ---
 
@@ -367,7 +366,7 @@ For alerts without waiting: **Impossible jump**, or press **Start** on a deactiv
 ```
 Check the user's notification bell.
 ```
-**Expected:** Notification: "Your profile update request has been approved. Admin note: Identity verified. Update approved."
+**Expected:** Notification: "Your name is now Albert Joseph. Log in with albert.joseph@example.com from now on. Admin note: Identity verified. Update approved."
 
 ### ✅ Pass Criteria
 

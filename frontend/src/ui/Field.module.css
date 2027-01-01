@@ -40,7 +40,7 @@
 }
 
 .field p {
-    margin-top: 4px;
+    padding-top: 4px;
     color: var(--ink-soft);
     font-size: 14px;
     line-height: 19px;

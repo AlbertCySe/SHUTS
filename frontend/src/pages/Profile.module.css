@@ -1,0 +1,82 @@
+.page h2, .page p, .page dl, .page dd { margin: 0; }
+.page h2 { font-size: 18px; line-height: 23px; font-weight: 700; }
+.page .soft { color: var(--ink-soft); font-size: 14px; line-height: 19px; }
+.page .problem { color: var(--problem); font-size: 14px; line-height: 19px; font-weight: 600; }
+.page .done { color: var(--green); font-size: 14px; line-height: 19px; font-weight: 700; overflow-wrap: anywhere; }
+.page .none { padding: 6px 16px 0; color: var(--ink-soft); font-size: 16px; line-height: 23px; }
+
+.details {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 16px;
+    border: solid var(--line);
+    border-width: 1px 0;
+    background: var(--panel);
+}
+
+.page .details > h2 { font-size: 26px; line-height: 31px; font-weight: 800; overflow-wrap: anywhere; }
+
+.details dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0 10px;
+    border-top: 1px solid var(--line);
+    font-size: 16px;
+    line-height: 21px;
+}
+
+.details dt { flex: none; color: var(--ink-soft); }
+.details dd { font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+
+.notice {
+    padding: 12px 14px 10px;
+    border-radius: 8px;
+    background: var(--notice);
+    font-size: 15px;
+    line-height: 21px;
+    overflow-wrap: anywhere;
+}
+
+.form { display: flex; flex-direction: column; gap: 14px; }
+.form .input { border: 2px solid var(--ink); }
+
+.password {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+.password p { margin-top: 2px; }
+.earlier { padding-top: 18px; }
+.earlier h2 { padding: 0 16px 4px; }
+
+.leave {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px 16px;
+}
+
+@media (min-width: 800px) {
+    .page {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        align-items: start;
+        gap: 0 32px;
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 18px 24px 20px;
+        box-sizing: border-box;
+    }
+
+    .details { gap: 16px; padding: 22px 24px; border: 0; border-radius: 16px; }
+    .password { padding: 20px 0 22px; }
+    .earlier { padding-top: 24px; }
+    .earlier h2, .page .none { padding-left: 0; padding-right: 0; }
+    .leave { align-items: flex-start; padding: 24px 0 0; }
+}

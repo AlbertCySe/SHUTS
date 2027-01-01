@@ -176,7 +176,7 @@ public VehicleRequest reject(Long requestId, String adminNotes);
 
 After any approval or rejection: `userNotificationRepository.save(new UserNotification(userId, title, message))` — the message includes the admin notes verbatim. After a sale, the buyer gets a message too.
 
-**Profile update approval class:** `ProfileUpdateRequestService` — same pattern, updates `user.name`, `user.email`, and/or `user.phoneNumber` on approval.
+**Profile update approval class:** `ProfileUpdateRequestService` — same pattern, updates `user.name`, `user.email`, and/or `user.phoneNumber` on approval. Email and phone number must be valid and not belong to someone else, when asked and when approved.
 
 ---
 

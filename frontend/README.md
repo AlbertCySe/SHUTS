@@ -99,7 +99,7 @@ frontend/
 │   │   ├── Login.jsx              ← First page for guests: login for users and admins
 │   │   ├── Register.jsx           ← New user registration
 │   │   ├── SetPassword.jsx        ← Use a password link, or ask for one
-│   │   ├── Users.jsx              ← User profile + update request history
+│   │   ├── Profile.jsx            ← Own details, password link, earlier changes
 │   │   ├── UserHome.jsx           ← User home: wallet, bill, live and latest trips
 │   │   ├── Vehicles.jsx           ← Own vehicles, and requests to change them
 │   │   ├── Bills.jsx              ← Wallet, bills to pay, earlier bills, wallet activity
@@ -134,9 +134,6 @@ frontend/
 │   │   │   ├── AdminVehicleModal.jsx         ← Add/Edit vehicle form modal
 │   │   │   ├── AdminVehicleRequests.jsx      ← Lifecycle request approval queue
 │   │   │   └── AdminVehicleTrackingModal.jsx ← Latest position of a vehicle
-│   │   │
-│   │   └── users/
-│   │       └── ProfileEditModal.jsx ← Profile update request form
 │   │
 │   └── styles/
 │       ├── global.css    ├── layout.css    ├── forms.css
@@ -162,9 +159,10 @@ frontend/
 | `/` | `Home` | Public — everyone | ❌ |
 | `/login` | `Login` (via `LoginWrapper`) | Public — guests only | ❌ |
 | `/register` | `Register` | Public — guests only | ❌ |
-| `/users` | `Users` | User, Admin | ❌ |
+| `/profile` | `Profile` | User only | ✅ |
+| `/users` | redirect to `/profile` | Everyone | – |
 | `/user-dashboard` | redirect to `/` | Everyone | – |
-| `/vehicles` | `Vehicles` | User, Admin | ✅ |
+| `/vehicles` | `Vehicles` | User only | ✅ |
 | `/bills` | `Bills` | User only | ✅ |
 | `/bills/add-money` | `AddMoney` | User only | ✅ |
 | `/wallet-bills` | redirect to `/bills` | Everyone | – |
@@ -228,17 +226,14 @@ Account creation form. Collects name, email, phone number and password. Shows a 
 
 ---
 
-#### `Users.jsx` — `/users`
-**Access:** User, Admin | **Lazy:** No
+#### `Profile.jsx` — `/profile`
+**Access:** User only | **Lazy:** Yes
 
-The "My Profile" page. Shows the logged-in user's profile details and a history table of all their past profile update requests (PENDING, APPROVED, REJECTED).
+The user's details, a link for a new password, earlier changes and the log-out button. Opened from the account menu. The old address `/users` leads here.
 
-- **API Calls:**
-  - `GET /users/{userId}` — fetch profile
-  - `GET /profile-requests/user/{userId}` — fetch update request history
-- **State:** `user`, `requests`, `loading`, `reqLoading`, `error`, `successMessage`, `showEditModal`
-- **Child Components:** `<ProfileEditModal />` — opens when user clicks "Edit Profile"
-- **What the modal does:** Submits a `POST /profile-requests` request for the change — does NOT directly edit the user record
+- **Data** (`services/queries.js`): `useProfile`, `useProfileRequests`
+- **Changes:** name, email and phone number go to an admin as one `POST /profile-requests` with only what is different. Until it is decided, the page shows what was asked for. The form is a dialog on phones and opens inside the card on wide screens.
+- **Password:** `POST /users/{userId}/password-link` emails a link, or says why it cannot.
 
 ---
 
@@ -492,14 +487,6 @@ A centered spinner component used as the `<Suspense>` fallback while lazy-loaded
 | `AdminVehicleModal.jsx` | Form modal to directly create or edit a vehicle (admin bypass — no approval queue) |
 | `AdminVehicleRequests.jsx` | Pending lifecycle request queue — Approve ✅ or Reject ❌ with notes |
 | `AdminVehicleTrackingModal.jsx` | Latest position, highway and speed of a vehicle |
-
----
-
-### User Components
-
-| Component | Purpose |
-|-----------|---------|
-| `ProfileEditModal.jsx` | Form for users to request name/email/phone changes — submits `POST /profile-requests` — does NOT directly modify the user record |
 
 ---
 

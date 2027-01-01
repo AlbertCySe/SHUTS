@@ -42,6 +42,7 @@
 | DELETE | `/api/users/{id}` | Admin | Delete user |
 | GET | `/api/users/{id}/vehicles` | User | User's vehicles |
 | POST | `/api/users/{id}/vehicles` | Admin | Add vehicle (admin bypass) |
+| POST | `/api/users/{id}/password-link` | User | Email a link for a new password |
 | GET | `/api/vehicles` | Both | All vehicles (optional paging) |
 | GET | `/api/vehicles/{id}` | Both | Get vehicle |
 | PUT | `/api/vehicles/{id}` | Admin | Update vehicle |
@@ -227,6 +228,14 @@ Request:  { "name": "Updated Name", "phoneNumber": "9999999999" }
 
 ---
 
+### POST `/api/users/{userId}/password-link` — Email a Password Link
+For the user themselves, from the Profile page. Unlike `/api/auth/forgot-password`, it says when no email could be sent.
+
+**Success (200):** `{ "email": "john@example.com" }`
+**Errors:** `503` — `{ "message": "..." }` if email is switched off or the mail server refused it.
+
+---
+
 ### POST `/api/users/{userId}/vehicles` — Add Vehicle (Admin Bypass)
 Adds a vehicle directly without going through the approval queue. Admin use only.
 ```json
@@ -343,6 +352,8 @@ Request (optional): { "adminNotes": "Insufficient documentation." }
   "requestedPhone": "9999999999"
 }
 ```
+Send only what should change. Values are checked like those of a new user.
+
 **Success (200):**
 ```json
 {
@@ -353,6 +364,7 @@ Request (optional): { "adminNotes": "Insufficient documentation." }
   "createdAt": "2026-04-01T10:00:00", "reviewedAt": null
 }
 ```
+**Errors (400):** `{ "message": "That email is already registered to someone else." }`
 
 ---
 
@@ -367,7 +379,7 @@ Success (200): { "count": 2 }
 ```json
 Request (optional): { "adminNotes": "Identity verified." }
 ```
-**Success (200):** Updated ProfileUpdateRequest with `status: "APPROVED"`.
+**Success (200):** Updated ProfileUpdateRequest with `status: "APPROVED"`. Only the requested changes are made; the other details stay as they are now.
 
 ---
 

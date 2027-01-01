@@ -75,6 +75,17 @@ public class PasswordService {
         });
     }
 
+    /** For someone who is logged in, so unlike {@link #emailLink} it says when no email could be sent. */
+    @Transactional
+    public void emailLinkTo(User user) {
+        if (!emailService.isEnabled()) {
+            throw new IllegalStateException("SHUTS cannot send emails here. Ask an admin for a password link.");
+        }
+        if (!emailService.sendPasswordEmail(user, createLink(user, EMAIL_LINK_LIFETIME))) {
+            throw new IllegalStateException("The email could not be sent. Try again later, or ask an admin for a password link.");
+        }
+    }
+
     /** For an admin to pass on when email is not set up. */
     @Transactional
     public String createLinkFor(Long userId) {

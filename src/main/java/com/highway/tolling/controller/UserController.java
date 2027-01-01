@@ -7,6 +7,7 @@ import com.highway.tolling.dto.UserForms;
 import com.highway.tolling.model.User;
 import com.highway.tolling.model.Vehicle;
 import com.highway.tolling.model.VehicleType;
+import com.highway.tolling.security.PasswordService;
 import com.highway.tolling.service.UserService;
 import com.highway.tolling.service.VehicleService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,11 +27,13 @@ public class UserController {
 
     private final UserService userService;
     private final VehicleService vehicleService;
+    private final PasswordService passwordService;
 
     @Autowired
-    public UserController(UserService userService, VehicleService vehicleService) {
+    public UserController(UserService userService, VehicleService vehicleService, PasswordService passwordService) {
         this.userService = userService;
         this.vehicleService = vehicleService;
+        this.passwordService = passwordService;
     }
 
     /**
@@ -96,6 +99,25 @@ public class UserController {
             return new ResponseEntity<>(savedVehicle, HttpStatus.CREATED);
         } catch (RuntimeException e) {
             return new ResponseEntity<>(null, HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * Email the user a one-time link for a new password
+     * POST /api/users/{userId}/password-link
+     */
+    @PostMapping("/{userId}/password-link")
+    @PreAuthorize("@access.isSelf(#userId)")
+    public ResponseEntity<Map<String, Object>> emailPasswordLink(@PathVariable Long userId) {
+        User user = userService.getUserById(userId).orElse(null);
+        if (user == null) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            passwordService.emailLinkTo(user);
+            return ResponseEntity.ok(Map.of("email", user.getEmail()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", e.getMessage()));
         }
     }
 

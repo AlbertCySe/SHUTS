@@ -4,7 +4,7 @@ import styles from './Lines.module.css';
 
 const SHOWN = 6;
 
-/** A list with a title, a note and a value on each line: { key, title, note, value, tone }. tone: good, waiting or off. */
+/** A list with a title, a note and a value on each line: { key, title, note, value, tone }. tone: good, waiting, problem or off. */
 export default function Lines({ lines }) {
     const [all, setAll] = useState(false);
     return (

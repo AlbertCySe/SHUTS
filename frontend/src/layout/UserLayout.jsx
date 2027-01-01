@@ -14,6 +14,9 @@ const PAGES = [
     { to: '/vehicles', label: 'Vehicles', icon: 'vehicles', title: 'Vehicles', action: { to: '/vehicles?add', label: 'Add', rest: ' vehicle' } },
 ];
 
+/** Reached from the account menu */
+const ACCOUNT = [{ to: '/profile', title: 'Profile' }];
+
 /** Pages for one task. On phones they have a way back instead of the menu. */
 const TASKS = [{ to: '/bills/add-money', title: 'Add money', back: '/bills', backLabel: 'Back to bills' }];
 
@@ -24,7 +27,7 @@ const TASKS = [{ to: '/bills/add-money', title: 'Add money', back: '/bills', bac
  */
 export default function UserLayout({ onLogout }) {
     const { pathname } = useLocation();
-    const { title, back, backLabel, action } = [...PAGES, ...TASKS].find((page) => page.to === pathname) ?? {};
+    const { title, back, backLabel, action } = [...PAGES, ...ACCOUNT, ...TASKS].find((page) => page.to === pathname) ?? {};
     return (
         <div className={`shuts ${styles.frame} ${title ? styles.titled : ''} ${back ? styles.task : ''}`}>
             <header className={styles.header}>

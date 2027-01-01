@@ -26,7 +26,13 @@ export const useBills = (userId) => useUserData(userId, 'bills', `/bills/user/${
 
 export const useVehicles = (userId, options) => useUserData(userId, 'vehicles', `/users/${userId}/vehicles`, options);
 
-/** Changes the user asked for, newest first. An admin approves or declines them. */
+/** Name, email, phone number and the day of registration */
+export const useProfile = (userId) => useUserData(userId, 'profile', `/users/${userId}`);
+
+/** Changes to the profile the user asked for, newest first. An admin approves or declines them. */
+export const useProfileRequests = (userId) => useUserData(userId, 'profile-requests', `/profile-requests/user/${userId}`);
+
+/** Changes to vehicles the user asked for, newest first. An admin approves or declines them. */
 export const useVehicleRequests = (userId) => useUserData(userId, 'vehicle-requests', `/vehicle-requests/user/${userId}`);
 
 /** Trips in progress first, then the newest */

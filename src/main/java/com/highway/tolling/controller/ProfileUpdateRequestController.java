@@ -33,8 +33,8 @@ public class ProfileUpdateRequestController {
                     body.get("requestedPhone")
             );
             return ResponseEntity.ok(req);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Failed to submit request: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 

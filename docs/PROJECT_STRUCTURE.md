@@ -330,14 +330,12 @@ What is remembered about a vehicle between two pings: last ping, current highway
 |-------|------|-------------|
 | `requestId` | Long (PK) | Auto-generated |
 | `userId` | Long (FK) | The user requesting the change |
-| `requestedName` | String (nullable) | New name, if changing |
-| `requestedPhone` | String (nullable) | New phone, if changing |
+| `currentName`, `currentEmail`, `currentPhone` | String | The details when the request was made |
+| `requestedName`, `requestedEmail`, `requestedPhone` | String | The wanted details. Equal to the current ones if not changing |
 | `status` | String | `PENDING`, `APPROVED`, `REJECTED` |
 | `adminNotes` | String (nullable) | Admin's notes when resolving |
 | `createdAt` | LocalDateTime | When submitted |
 | `reviewedAt` | LocalDateTime (nullable) | When admin resolved it |
-
-> **Note:** Profile requests cover name and phone only. Email changes are handled differently.
 
 ---
 
@@ -550,7 +548,7 @@ Services contain all business logic. Controllers call services; services use rep
 ---
 
 ### `ProfileUpdateRequestService.java`
-- **Purpose:** Same approval-queue pattern as `VehicleRequestService`, but for user profile changes (name and phone number). Admin approves → user's `name` and/or `phoneNumber` are updated.
+- **Purpose:** Same approval-queue pattern as `VehicleRequestService`, but for user profile changes (name, email and phone number). Admin approves → only the requested changes are made.
 - **Methods:** `submit()`, `getAll()`, `getByUser(userId)`, `approve(requestId, adminNotes)`, `reject(requestId, adminNotes)`
 - **Used by:** `ProfileUpdateRequestController`
 
@@ -611,6 +609,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `PUT` | `/api/users/{id}` | Update user |
 | `DELETE` | `/api/users/{id}` | Delete user |
 | `GET` | `/api/users/{id}/vehicles` | Get all vehicles for a user |
+| `POST` | `/api/users/{id}/password-link` | Email the user a link for a new password |
 
 ---
 
@@ -898,9 +897,10 @@ Services contain all business logic. Controllers call services; services use rep
 | `/trips` (old address: `/toll-history`) | `Trips.jsx` | Users |
 | `/bills` (old address: `/wallet-bills`) | `Bills.jsx` | Users |
 | `/bills/add-money` | `AddMoney.jsx` | Users |
+| `/profile` (old address: `/users`) | `Profile.jsx` | Users |
 | `/admin/dashboard` | `AdminDashboard.jsx` | Admin |
 | `/admin/vehicles` | `AdminVehicles.jsx` | Admin |
-| `/admin/users` | `Users.jsx` | Admin |
+| `/admin/users` | `AdminUsers.jsx` | Admin |
 | `/admin/highways` | `AdminHighways.jsx` | Admin |
 | `/admin/billing` | `AdminBilling.jsx` | Admin |
 | `/admin/reports` | `AdminReports.jsx` | Admin |
@@ -942,7 +942,8 @@ Services contain all business logic. Controllers call services; services use rep
 | `AddMoney.jsx` | `/bills/add-money` | Request to add money, as a played UPI payment |
 | `AdminDashboard.jsx` | `/admin/dashboard` | System-wide stats + pending request count |
 | `AdminVehicles.jsx` | `/admin/vehicles` | All vehicles + lifecycle approval queue |
-| `Users.jsx` | `/admin/users` | All users + edit + profile request management |
+| `AdminUsers.jsx` | `/admin/users` | All users + edit + password links |
+| `Profile.jsx` | `/profile` | Own details, a new password, earlier changes, log out |
 | `AdminHighways.jsx` | `/admin/highways` | All highways + add/edit forms |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing triggers + recent bills |
 | `AdminReports.jsx` | `/admin/reports` | Charts — revenue, anomalies, usage by type |
@@ -973,8 +974,6 @@ Services contain all business logic. Controllers call services; services use rep
 
 **`admin/AdminVehicleTrackingModal.jsx`** — Admin version of the vehicle tracking modal.
 
-
-**`users/ProfileEditModal.jsx`** — Modal for users to submit a profile update request (name/phone change → goes to admin queue).
 
 ---
 

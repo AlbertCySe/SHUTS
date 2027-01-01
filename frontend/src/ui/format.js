@@ -65,6 +65,9 @@ export const since = (value) => {
 /** TN45AB1234 → TN45 AB 1234. Numbers of another form stay as they are. */
 export const plateText = (number) => number.replace(/^([A-Z]{2}\d{1,2})([A-Z]{1,3})(\d{1,4})$/, '$1 $2 $3');
 
+/** 9876501201 → 98765 01201 */
+export const phoneText = (number) => (number ?? '').replace(/^(\d{5})(\d{5})$/, '$1 $2');
+
 /** "today", "tomorrow" or "on 5 January" */
 export const nearDay = (value) => {
     const midnight = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());

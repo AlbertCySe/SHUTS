@@ -45,8 +45,10 @@ public class EmailService {
 
     /**
      * Send the one-time link for setting a password
+     *
+     * @return whether the mail server took it
      */
-    public void sendPasswordEmail(User user, String link) {
+    public boolean sendPasswordEmail(User user, String link) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
@@ -56,8 +58,10 @@ public class EmailService {
             helper.setText("Hello " + user.getName() + ",\n\nOpen this link to set your password:\n" + link
                     + "\n\nIt works once and expires in 1 hour. If you did not ask for it, ignore this email.\n");
             mailSender.send(message);
+            return true;
         } catch (MessagingException | MailException e) {
             logger.error("Failed to send password email to user {}: {}", user.getUserId(), e.getMessage());
+            return false;
         }
     }
 

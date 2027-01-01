@@ -258,9 +258,9 @@ One row per vehicle, so a ping does not have to load the history: last ping, cur
 | `current_name` | `String` | `VARCHAR(255)` | ❌ | ❌ | **Snapshot** of the user's name at time of request |
 | `current_email` | `String` | `VARCHAR(255)` | ❌ | ❌ | Snapshot of current email |
 | `current_phone` | `String` | `VARCHAR(255)` | ❌ | ❌ | Snapshot of current phone |
-| `requested_name` | `String` | `VARCHAR(255)` | ❌ | ❌ | Desired new name (`NULL` if not changing) |
-| `requested_email` | `String` | `VARCHAR(255)` | ❌ | ❌ | Desired new email (`NULL` if not changing) |
-| `requested_phone` | `String` | `VARCHAR(255)` | ❌ | ❌ | Desired new phone (`NULL` if not changing) |
+| `requested_name` | `String` | `VARCHAR(255)` | ❌ | ❌ | Desired new name (the current one if not changing) |
+| `requested_email` | `String` | `VARCHAR(255)` | ❌ | ❌ | Desired new email (the current one if not changing) |
+| `requested_phone` | `String` | `VARCHAR(255)` | ❌ | ❌ | Desired new phone (the current one if not changing) |
 | `status` | `RequestStatus` enum | `VARCHAR(255)` | ✅ | ❌ | Default: `PENDING`; values: `PENDING`, `APPROVED`, `REJECTED` |
 | `admin_notes` | `String` | `VARCHAR(255)` | ❌ | ❌ | Admin's decision notes |
 | `created_at` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set at field declaration |
