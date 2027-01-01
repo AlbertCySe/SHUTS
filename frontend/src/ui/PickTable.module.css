@@ -23,7 +23,7 @@
 }
 
 .table th:first-child { width: 46%; }
-.table th:last-child, .table td:last-child { text-align: right; }
+.table .end { text-align: right; }
 .table tbody th:first-child { padding: 0; font-weight: 400; }
 
 /* The whole row can be clicked, but only the first column is a button */
@@ -58,4 +58,5 @@
 @media (min-width: 800px) {
     .table th, .table td, .table button { padding-left: 14px; padding-right: 14px; }
     .table th:first-child { width: 44%; }
+    .many th:first-child { width: 34%; }
 }

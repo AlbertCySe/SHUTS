@@ -3,7 +3,6 @@ package com.highway.tolling.controller;
 import java.util.NoSuchElementException;
 import com.highway.tolling.security.PasswordService;
 import com.highway.tolling.model.Bill;
-import com.highway.tolling.model.Wallet;
 import com.highway.tolling.scheduler.MonthlyBillingScheduler;
 import com.highway.tolling.service.AdminService;
 import com.highway.tolling.service.WalletService;
@@ -48,18 +47,6 @@ public class AdminController {
         List<java.util.Map<String, Object>> vehicles = adminService.getAllVehicles();
         return new ResponseEntity<>(vehicles, HttpStatus.OK);
     }
-
-    /**
-     * Get all users with negative wallet balance
-     * GET /api/admin/wallets/negative
-     */
-    @GetMapping("/wallets/negative")
-    public ResponseEntity<List<Wallet>> getWalletsWithNegativeBalance() {
-        List<Wallet> wallets = adminService.getWalletsWithNegativeBalance();
-        return new ResponseEntity<>(wallets, HttpStatus.OK);
-    }
-
-
 
     /**
      * Get system statistics dashboard

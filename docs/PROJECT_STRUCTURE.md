@@ -380,7 +380,7 @@ Each repository is a Spring Data JPA interface. Spring auto-generates the SQL im
 |-----------|---------------|
 | `UserRepository` | `findByEmail()`, `findByPhoneNumber()`, `findByEmailAndPhoneNumber()` |
 | `VehicleRepository` | `findByUser_UserId()`, `findByVehicleNumber()` |
-| `WalletRepository` | `findByUser_UserId()`, `existsByUser_UserId()`, `findWalletsWithNegativeBalance()` |
+| `WalletRepository` | `findByUser_UserId()`, `existsByUser_UserId()` |
 | `WalletRechargeRequestRepository` | `findByStatusOrderByRequestDateAsc()` |
 | `HighwayRepository` | Standard only — `findAll()`, `findById()` |
 | `HighwayUsageRepository` | Open session queries, monthly distance sums, distinct vehicle IDs, per-vehicle monthly totals |
@@ -398,9 +398,9 @@ Each repository is a Spring Data JPA interface. Spring auto-generates the SQL im
 Services contain all business logic. Controllers call services; services use repositories. No database access should happen directly in controllers.
 
 ### `UserService.java`
-- **Purpose:** Standard CRUD operations for user accounts.
-- **Methods:** `getAllUsers()`, `getUserById()`, `createUser()`, `updateUser()`
-- **Used by:** `AuthController`, `UserController`, `MonthlyBillingScheduler`, `VehicleRequestService`
+- **Purpose:** User accounts: adding, changing details and blocking. Users are never deleted.
+- **Methods:** `getAllUsers()`, `getUserById()`, `createUser()`, `updateUser()`, `changeDetails()`, `checkNotTaken()`, `setBlocked()`
+- **Used by:** `AuthController`, `UserController`, `AdminUserController`, `AdminUserService`, `ProfileUpdateRequestService`, `WalletRechargeService`
 
 ---
 
@@ -525,7 +525,7 @@ Services contain all business logic. Controllers call services; services use rep
 
 ### `AdminService.java`
 - **Purpose:** Admin-specific data aggregation. Provides system-wide statistics, joined vehicle+user data, negative wallet detection, and test data seeding.
-- **Methods:** `getAllVehicles()`, `getWalletsWithNegativeBalance()`, `getSystemStats()` (returns `AdminStats` inner class), `getRecentBills()`, `populateSampleUsage()`
+- **Methods:** `getAllVehicles()`, `getSystemStats()` (returns `AdminStats` inner class), `getRecentBills()`, `populateSampleUsage()`
 - **Used by:** `AdminController`
 
 ---
@@ -545,6 +545,12 @@ Services contain all business logic. Controllers call services; services use rep
 
 - **Methods:** `submit()`, `getByUser(userId)`, `approve(requestId, adminNotes)`, `reject(requestId, adminNotes)`
 - **Used by:** `VehicleRequestController`
+
+---
+
+### `AdminUserService.java`
+- **Purpose:** All users with wallet, vehicles and unpaid bills, for the admin's Users page.
+- **Used by:** `AdminUserController` (`GET /api/admin/users`, and `POST /api/admin/users/{userId}/block` and `/unblock`)
 
 ---
 
@@ -613,8 +619,7 @@ Services contain all business logic. Controllers call services; services use rep
 | `GET` | `/api/users` | Get all users |
 | `GET` | `/api/users/{id}` | Get single user |
 | `POST` | `/api/users` | Create new user |
-| `PUT` | `/api/users/{id}` | Update user |
-| `DELETE` | `/api/users/{id}` | Delete user |
+| `PUT` | `/api/users/{id}` | Change name, email and phone number |
 | `GET` | `/api/users/{id}/vehicles` | Get all vehicles for a user |
 | `POST` | `/api/users/{id}/password-link` | Email the user a link for a new password |
 
@@ -760,7 +765,6 @@ Services contain all business logic. Controllers call services; services use rep
 |--------|------|-------------|
 | `GET` | `/api/admin/vehicles` | All vehicles with user info joined |
 | `GET` | `/api/admin/stats` | System-wide statistics |
-| `GET` | `/api/admin/wallets/negative` | Wallets in deficit |
 | `POST` | `/api/admin/seed-wallets` | Create wallets for all users |
 | `POST` | `/api/admin/populate-usage` | Seed test highway usage data |
 | `POST` | `/api/admin/generate-bills` | Trigger monthly bill generation for all |
@@ -903,11 +907,10 @@ Services contain all business logic. Controllers call services; services use rep
 | `/profile` (old address: `/users`) | `Profile.jsx` | Users |
 | `/admin` (old addresses: `/admin/alerts`, `/admin/profile-requests`) | `Requests.jsx` | Admin |
 | `/admin/vehicles` | `AdminVehicles.jsx` | Admin |
-| `/admin/users` | `AdminUsers.jsx` | Admin |
+| `/admin/users` (old address: `/admin/wallets`) | `Users.jsx` | Admin |
 | `/admin/highways` | `AdminHighways.jsx` | Admin |
 | `/admin/billing` | `AdminBilling.jsx` | Admin |
 | `/admin/reports` | `AdminReports.jsx` | Admin |
-| `/admin/wallets` | `AdminWallets.jsx` | Admin |
 | `/set-password` | `SetPassword.jsx` | Public |
 
 ---
@@ -927,7 +930,7 @@ Services contain all business logic. Controllers call services; services use rep
 
 ### `hooks/usePagination.js`
 - Generic pagination hook. Given a full data array and page size, returns `currentPage`, `totalPages`, `paginatedData`, `goToPage()`.
-- **Used by:** `AdminUsersTable`, `AdminVehiclesTable`
+- **Used by:** `AdminVehiclesTable`, `AdminHighways`
 
 ---
 
@@ -944,12 +947,11 @@ Services contain all business logic. Controllers call services; services use rep
 | `AddMoney.jsx` | `/bills/add-money` | Request to add money, as a played UPI payment |
 | `Requests.jsx` | `/admin` | Everything that waits: recharges, vehicle and profile requests, alerts, failed payments |
 | `AdminVehicles.jsx` | `/admin/vehicles` | All vehicles |
-| `AdminUsers.jsx` | `/admin/users` | All users + edit + password links |
+| `Users.jsx` | `/admin/users` | All users with wallet and vehicles; add money, password links, edit, block |
 | `Profile.jsx` | `/profile` | Own details, a new password, earlier changes, log out |
 | `AdminHighways.jsx` | `/admin/highways` | All highways + add/edit forms |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing triggers + recent bills |
 | `AdminReports.jsx` | `/admin/reports` | Charts — revenue, anomalies, usage by type |
-| `AdminWallets.jsx` | `/admin/wallets` | Manual top-up |
 | `SetPassword.jsx` | `/set-password` | Use a password link, or ask for one by email |
 
 ---
@@ -963,12 +965,6 @@ Services contain all business logic. Controllers call services; services use rep
 **`Paginator.jsx`** — Reusable prev/next/page-number pagination control. Props: `currentPage`, `totalPages`, `onPageChange`.
 
 **`LoadingFallback.jsx`** — Spinner shown while lazy-loaded pages are loading.
-
-**`admin/AdminUsersTable.jsx`** — Paginated all-users table with Edit and Profile Requests buttons per row.
-
-**`admin/AdminUserFormModal.jsx`** — Modal to create or edit a user record directly.
-
-**`admin/AdminUserProfileModal.jsx`** — Modal listing profile update requests for a specific user; Admin approves or rejects.
 
 **`admin/AdminVehiclesTable.jsx`** — Paginated all-vehicles table with Edit, Toggle Status, and Track buttons.
 

@@ -72,6 +72,9 @@ export const since = (value) => {
 /** TN45AB1234 → TN45 AB 1234. Numbers of another form stay as they are. */
 export const plateText = (number) => number.replace(/^([A-Z]{2}\d{1,2})([A-Z]{1,3})(\d{1,4})$/, '$1 $2 $3');
 
+/** The same on one line, also where there is little room */
+export const plateLine = (number) => plateText(number).replaceAll(' ', '\u00a0');
+
 /** 9876501201 → 98765 01201 */
 export const phoneText = (number) => (number ?? '').replace(/^(\d{5})(\d{5})$/, '$1 $2');
 
@@ -82,3 +85,8 @@ export const nearDay = (value) => {
     if (days <= 0) return 'today';
     return days === 1 ? 'tomorrow' : `on ${day(value)}`;
 };
+
+const plain = (text) => text.toLowerCase().replace(/[\s-]/g, '');
+
+/** Whether `typed` is in `text`. "tn45ab" is in "TN45 AB 1234". */
+export const finds = (text, typed) => plain(text).includes(plain(typed));

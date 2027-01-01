@@ -5,15 +5,18 @@ import styles from './PickTable.module.css';
 const STEP = 50;
 
 /**
- * A table in which one row can be picked. columns: the headings. rows: { key, title, note, problem, cells }, where
- * title and note are the first column and `problem` makes the note red. Long lists are shown in steps.
+ * A table in which one row can be picked. columns: the headings, as text or as { name, end } with `end` for the right
+ * side. rows: { key, title, note, problem, cells }, where title and note are the first column and `problem` makes the
+ * note red. Long lists are shown in steps.
  */
 export default function PickTable({ columns, rows, picked, onPick }) {
     const [shown, setShown] = useState(STEP);
+    const headings = columns.map((column) => (column.name ? column : { name: column }));
+    const side = ({ end }) => (end ? styles.end : undefined);
     return (
         <div>
-            <table className={styles.table}>
-                <thead><tr>{columns.map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
+            <table className={columns.length > 3 ? `${styles.table} ${styles.many}` : styles.table}>
+                <thead><tr>{headings.map((column) => <th key={column.name} scope="col" className={side(column)}>{column.name}</th>)}</tr></thead>
                 <tbody>
                     {rows.slice(0, shown).map(({ key, title, note, problem, cells }) => (
                         <tr key={key} className={key === picked ? styles.picked : undefined}>
@@ -23,7 +26,7 @@ export default function PickTable({ columns, rows, picked, onPick }) {
                                     <span className={problem ? styles.problem : undefined}>{note}</span>
                                 </button>
                             </th>
-                            {cells.map((cell, i) => <td key={columns[i + 1]}>{cell}</td>)}
+                            {cells.map((cell, i) => <td key={headings[i + 1].name} className={side(headings[i + 1])}>{cell}</td>)}
                         </tr>
                     ))}
                 </tbody>

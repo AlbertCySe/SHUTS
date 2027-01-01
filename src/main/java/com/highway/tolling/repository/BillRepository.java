@@ -28,8 +28,6 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
 
     List<Bill> findByStatus(BillStatus status);
 
-    boolean existsByUserId(Long userId);
-
     boolean existsByBillIdAndUserId(Long billId, Long userId);
 
     /** Locks the bill until the transaction ends. */
@@ -44,6 +42,11 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
     @Query("SELECT b FROM Bill b WHERE b.status IN (com.highway.tolling.model.BillStatus.PENDING, "
             + "com.highway.tolling.model.BillStatus.OVERDUE) AND " + NO_TRIPS + " ORDER BY b.billId")
     List<Bill> findUnpaidWithoutTrips();
+
+    /** All bills that users still have to pay, without duplicates */
+    @Query("SELECT b FROM Bill b WHERE b.status IN (com.highway.tolling.model.BillStatus.PENDING, "
+            + "com.highway.tolling.model.BillStatus.OVERDUE) AND NOT " + NO_TRIPS + " ORDER BY b.billMonth, b.billId")
+    List<Bill> findUnpaid();
 
     /** Unpaid bills that were overdue or could not be taken from the wallet, unless the user was reminded lately */
     @Query("SELECT b FROM Bill b WHERE (b.status = com.highway.tolling.model.BillStatus.OVERDUE "

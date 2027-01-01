@@ -2,21 +2,20 @@ import { useId } from 'react';
 import styles from './AdminPage.module.css';
 
 /**
- * Title, search field and filters of an admin page, and a line about what was just done. Below that, `children`:
- * a list and, on wide screens, next to it what was picked (see WIDE).
+ * Title, search field, main button (`action`) and filters of an admin page, and a line about what was just done.
+ * Below that, `children`: a list and, on wide screens, next to it what was picked (see WIDE).
  */
-export default function AdminPage({ title, search, filters, done, problem, children }) {
+export default function AdminPage({ title, search, action, filters, done, problem, children }) {
     const id = useId();
     return (
         <div className={styles.page}>
             <div className={styles.head}>
                 <h1>{title}</h1>
-                {search && (
-                    <div className={styles.search}>
-                        <label htmlFor={id} className="visually-hidden">{search.label}</label>
-                        <input id={id} type="search" placeholder={search.label} value={search.value} onChange={(e) => search.onChange(e.target.value)} />
-                    </div>
-                )}
+                <div className={styles.tools}>
+                    <label htmlFor={id} className="visually-hidden">{search.label}</label>
+                    <input id={id} type="search" placeholder={search.label} value={search.value} onChange={(e) => search.onChange(e.target.value)} />
+                    {action}
+                </div>
             </div>
             {filters && <div className={styles.filters}>{filters}</div>}
             <p role="status" className={styles.done}>{done}</p>

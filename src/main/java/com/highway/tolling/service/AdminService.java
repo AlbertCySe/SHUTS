@@ -81,18 +81,6 @@ public class AdminService {
     }
 
     /**
-     * Get all wallets with negative balance
-     * 
-     * @return List of wallets in deficit
-     */
-    public List<Wallet> getWalletsWithNegativeBalance() {
-        List<Wallet> allWallets = walletRepository.findAll();
-        return allWallets.stream()
-                .filter(wallet -> wallet.getBalance().signum() < 0)
-                .collect(Collectors.toList());
-    }
-
-    /**
      * Get all wallets in deficit (below minimum balance)
      * 
      * @return List of wallets in deficit

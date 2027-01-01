@@ -49,6 +49,9 @@ public class AuthController {
         if (user == null) {
             return failure(HttpStatus.UNAUTHORIZED, "Email or password is incorrect.");
         }
+        if (user.isBlocked()) { // said only to someone who knows the password
+            return failure(HttpStatus.FORBIDDEN, "Your account is blocked. Please ask an admin.");
+        }
         loginSession.start(user, request, response);
         return ResponseEntity.ok(describe(user));
     }

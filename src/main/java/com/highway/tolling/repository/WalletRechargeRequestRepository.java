@@ -18,8 +18,6 @@ public interface WalletRechargeRequestRepository extends JpaRepository<WalletRec
 
     List<WalletRechargeRequest> findByStatusOrderByRequestDateDesc(RechargeStatus status);
 
-    boolean existsByUser_UserId(Long userId);
-
     /** Sets the outcome only if the request is still PENDING. Returns 0 if it was already processed. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE WalletRechargeRequest r SET r.status = :status, r.processedDate = :processedDate, r.adminNotes = :notes " +

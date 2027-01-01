@@ -12,3 +12,4 @@
 
 .facts dt { flex: none; max-width: 60%; color: var(--ink-soft); }
 .facts dd { font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.facts .problem { color: var(--problem); }

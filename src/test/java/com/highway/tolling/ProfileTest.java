@@ -81,6 +81,17 @@ class ProfileTest extends ApiTest {
         assertThat(told()).containsExactly("Log in with asha.k@example.test from now on.");
     }
 
+    @Test
+    void approvingWhatAnAdminHasAlreadyChangedIsExplained() throws Exception {
+        ask("requestedPhone", "9000000077").andExpect(status().isOk());
+        User corrected = reload();
+        corrected.setPhoneNumber("9000000077");
+        users.save(corrected);
+
+        decide("approve").andExpect(status().isOk());
+        assertThat(told()).containsExactly("Your details are up to date.");
+    }
+
     @ParameterizedTest
     @CsvSource({
             "requestedEmail, not-an-email, Enter a valid email.",

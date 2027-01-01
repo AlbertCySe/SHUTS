@@ -81,6 +81,8 @@ public class WalletRechargeService {
         BigDecimal value = parseAmount(amount);
         User user = userService.getUserById(userId).orElseThrow(() -> new NoSuchElementException("User not found."));
         walletService.credit(user, value, WalletTransactionType.TOP_UP, null);
+        notifications.save(new UserNotification(userId, "Money added",
+                String.format("An admin added ₹%.2f to your wallet.", value)));
         return value;
     }
 

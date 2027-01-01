@@ -12,8 +12,7 @@ const PAGES = [
     { to: '/admin/vehicles', label: 'Vehicles' },
     { to: '/admin/highways', label: 'Highways' },
     { to: '/admin/billing', label: 'Billing' },
-    // Until the new Users and Vehicles pages can do this
-    { to: '/admin/wallets', label: 'Top-ups' },
+    // Until there is a page for one vehicle
     { to: '/admin/reports', label: 'Reports' },
 ];
 

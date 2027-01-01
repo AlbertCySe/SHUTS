@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * HighwayUsage Repository
@@ -86,8 +87,6 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
 
     boolean existsByBillId(Long billId);
 
-    boolean existsByUserId(Long userId);
-
     boolean existsByHighwayId(Long highwayId);
 
     @Query("SELECT u FROM HighwayUsage u WHERE u.userId = :userId AND u.entryTimestamp >= :start AND u.entryTimestamp < :end")
@@ -97,6 +96,10 @@ public interface HighwayUsageRepository extends JpaRepository<HighwayUsage, Long
     @Query("SELECT u FROM HighwayUsage u WHERE u.userId = :userId AND u.distanceTraveled > 0 "
             + "ORDER BY CASE WHEN u.exitTimestamp IS NULL THEN 0 ELSE 1 END, u.entryTimestamp DESC")
     List<HighwayUsage> findLatestOfUser(@Param("userId") Long userId, Pageable page);
+
+    /** Vehicles that are on a tolled highway now */
+    @Query("SELECT u.vehicleId FROM HighwayUsage u WHERE u.exitTimestamp IS NULL AND u.distanceTraveled > 0")
+    Set<Long> findVehiclesDriving();
 
     /** Months in which trips began, as numbers like 202612, in no order */
     @Query("SELECT DISTINCT YEAR(u.entryTimestamp) * 100 + MONTH(u.entryTimestamp) FROM HighwayUsage u "

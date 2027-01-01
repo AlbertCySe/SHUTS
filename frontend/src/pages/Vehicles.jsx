@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { postRequest, problemOf } from '../services/api';
 import { getSession } from '../services/auth';
 import { useLatestTrips, useTripsOfMonth, useVehicleRequests, useVehicles } from '../services/queries';
+import { ASKED, byStatus, TYPES } from '../services/vehicles';
 import Button from '../ui/Button';
 import Dialog, { DialogButtons } from '../ui/Dialog';
 import Failed from '../ui/Failed';
@@ -12,18 +13,6 @@ import { km, monthName, onDay, plateText, since, thisMonth } from '../ui/format'
 import Plate from '../ui/Plate';
 import RoadStrip from '../ui/RoadStrip';
 import styles from './Vehicles.module.css';
-
-const TYPES = { CAR: 'Car', BIKE: 'Bike', TRUCK: 'Truck', BUS: 'Bus' };
-const ORDER = { ACTIVE: 0, INACTIVE: 1, SCRAPPED: 2 };
-
-/** What was asked for, while it waits */
-const ASKED = {
-    SELL: 'Sale requested',
-    MODIFY: 'New number requested',
-    DEACTIVATE: 'Pause requested',
-    ACTIVATE: 'You asked to use it again',
-    SCRAP: 'Scrapping requested',
-};
 
 /** The vehicles of the user. Every change is a request that an admin approves. With ?add the form for a new one is open. */
 export default function Vehicles() {
@@ -46,7 +35,7 @@ export default function Vehicles() {
     const adding = address.has('add');
     const waiting = requests.data?.filter((wish) => wish.status === 'PENDING') ?? [];
     const added = waiting.filter((wish) => wish.requestType === 'ADD');
-    const sorted = vehicles.data && [...vehicles.data].sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.vehicleId - b.vehicleId);
+    const sorted = vehicles.data && [...vehicles.data].sort(byStatus);
     const problem = request.isError ? problemOf(request.error) : null;
 
     const close = () => {

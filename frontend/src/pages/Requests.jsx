@@ -1,20 +1,20 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import AdminPage, { Picked, WIDE } from '../layout/AdminPage';
+import usePicked from '../layout/usePicked';
 import { postRequest, problemOf } from '../services/api';
 import { useRequests } from '../services/queries';
-import { describe, KINDS, matches } from '../services/requests';
+import { describe, KINDS } from '../services/requests';
 import Button from '../ui/Button';
 import Dialog, { DialogButtons } from '../ui/Dialog';
 import Facts from '../ui/Facts';
 import Failed from '../ui/Failed';
 import Filters from '../ui/Filters';
+import { finds } from '../ui/format';
 import PickTable from '../ui/PickTable';
 import useMedia from '../ui/useMedia';
+import useSettled from '../ui/useSettled';
 import styles from './Requests.module.css';
-
-/** A click this soon was meant for what was there before, such as the second half of a double click. */
-const TOO_SOON = 600;
 
 /** Everything that waits for an admin: recharges, vehicle and profile requests, alerts and failed payments */
 export default function Requests() {
@@ -23,19 +23,13 @@ export default function Requests() {
     const wide = useMedia(WIDE);
     const [kind, setKind] = useState('');
     const [find, setFind] = useState('');
-    const [picked, setPicked] = useState(null);
     const [done, setDone] = useState('');
     const [problem, setProblem] = useState(null); // { key, text }
     const [closingAll, setClosingAll] = useState(false);
 
     const all = (waiting.data ?? []).map(describe);
-    const list = all.filter((request) => (!kind || request.kind === kind) && matches(request, find));
-    const open = list.find((request) => request.key === picked) ?? (wide ? list[0] : undefined);
-
-    // Without this, a request that arrives in the meantime would replace the first one while the admin reads it
-    useEffect(() => {
-        if (wide && open && open.key !== picked) setPicked(open.key);
-    }, [wide, open, picked]);
+    const list = all.filter((request) => (!kind || request.kind === kind) && finds(`${request.what} ${request.who}`, find));
+    const [open, setPicked] = usePicked(list, wide);
 
     const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin'] });
     const decide = useMutation({
@@ -87,7 +81,7 @@ export default function Requests() {
                 <Failed queries={[waiting]} />
                 {waiting.isPending && <p className={styles.none}>Loading the requests…</p>}
                 {list.length > 0 && (
-                    <PickTable key={kind} columns={['Request', 'From', 'Waiting since']} picked={open?.key} onPick={pick}
+                    <PickTable key={kind} columns={['Request', 'From', { name: 'Waiting since', end: true }]} picked={open?.key} onPick={pick}
                         rows={list.map(({ key, what, kindName, problem: red, who, since }) => ({ key, title: what, note: kindName, problem: red, cells: [who, since] }))} />
                 )}
                 {waiting.data && list.length === 0 && <p className={styles.none}>Nothing is waiting here.</p>}
@@ -113,14 +107,14 @@ function Details({ request, named, busy, moved, problem, onAnswer }) {
     const { what, who, since, facts, effect, yes, no } = request;
     const id = useId();
     const [note, setNote] = useState('');
-    const shownAt = useRef(Date.now());
+    const settled = useSettled();
     const heading = useRef(null);
     const follows = useRef(moved);
 
     // The button that had the focus is gone
     useEffect(() => { if (follows.current) heading.current?.focus(); }, []);
 
-    const choose = (chosen) => () => { if (Date.now() - shownAt.current > TOO_SOON) onAnswer(chosen, note.trim()); };
+    const choose = (chosen) => () => { if (settled()) onAnswer(chosen, note.trim()); };
     return (
         <div className={styles.details}>
             <div>

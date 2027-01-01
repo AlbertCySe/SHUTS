@@ -38,8 +38,7 @@
 | GET | `/api/users` | Admin | All users |
 | POST | `/api/users` | Admin | Add a user |
 | GET | `/api/users/{id}` | Both | Get user |
-| PUT | `/api/users/{id}` | Admin | Update user |
-| DELETE | `/api/users/{id}` | Admin | Delete user |
+| PUT | `/api/users/{id}` | Admin | Change name, email and phone number |
 | GET | `/api/users/{id}/vehicles` | User | User's vehicles |
 | POST | `/api/users/{id}/vehicles` | Admin | Add vehicle (admin bypass) |
 | POST | `/api/users/{id}/password-link` | User | Email a link for a new password |
@@ -86,7 +85,6 @@
 | PUT | `/api/notifications/user/{id}/read-all` | User | Mark all read |
 | GET | `/api/admin/stats` | Admin | System statistics |
 | GET | `/api/admin/vehicles` | Admin | Enriched vehicle list |
-| GET | `/api/admin/wallets/negative` | Admin | Deficit wallets |
 | GET | `/api/admin/bills/recent` | Admin | Recent 20 bills |
 | GET | `/api/admin/bills/duplicates` | Admin | Unpaid bills that repeat another bill |
 | POST | `/api/admin/bills/{id}/void` | Admin | Cancel a duplicate bill |
@@ -102,6 +100,9 @@
 | GET | `/api/admin/requests` | Admin | Everything that waits for an admin |
 | POST | `/api/admin/alerts/{id}/review` | Admin | Close an alert |
 | POST | `/api/admin/alerts/review-all` | Admin | Close all open alerts |
+| GET | `/api/admin/users` | Admin | All users with wallet, vehicles and unpaid bills |
+| POST | `/api/admin/users/{userId}/block` | Admin | Block an account |
+| POST | `/api/admin/users/{userId}/unblock` | Admin | Unblock it |
 | POST | `/api/admin/users/{userId}/password-link` | Admin | One-time link for setting a password |
 
 ### IoT Simulator (Port 8082)
@@ -150,6 +151,8 @@ Users and admins log in the same way. The account decides the role.
 For an admin, `role` is `"admin"`.
 
 **Error (401):** `{ "success": false, "message": "Email or password is incorrect." }`, whichever of the two was wrong.
+
+**Error (403):** the password is right, but an admin has blocked the account.
 
 ### POST `/api/auth/logout`
 **Success (204):** Empty body.
@@ -209,18 +212,36 @@ Request:  { "name": "John Doe", "email": "john@example.com", "phoneNumber": "987
 
 ---
 
-### PUT `/api/users/{userId}` — Update User
+### PUT `/api/users/{userId}` — Change a User (admin)
 ```json
-Request:  { "name": "Updated Name", "phoneNumber": "9999999999" }
+Request:  { "name": "Updated Name", "email": "new@example.com", "phoneNumber": "9999999999" }
 ```
+All three are needed. The user gets a notification about what changed.
+
 **Success (200):** Updated User object.
-**Errors:** `404` — empty body.
+**Errors:** `404` if there is no such user (admins cannot be changed here), or `400` if a value is wrong or belongs to someone else. Both are `{ "success": false, "message": "..." }`.
 
 ---
 
-### DELETE `/api/users/{userId}` — Delete User
-**Success (204):** Empty body.
-**Errors:** `404` — empty body. `400 { "success": false, "message": "..." }` if the user has trips, bills or wallet payments. Highways with recorded trips are refused the same way.
+### GET `/api/admin/users` — Users for the Admin Page
+**Success (200):** all users by name, without admins.
+```json
+[{
+  "userId": 2, "name": "John Doe", "email": "john@example.com", "phoneNumber": "9876543210",
+  "createdAt": "2026-04-01T10:00:00", "blocked": false, "hasPassword": true, "balance": 1842.5,
+  "vehicles": [{ "vehicleId": 1, "number": "TN01AB1234", "type": "CAR", "status": "ACTIVE",
+                 "driving": true, "gpsProblem": false, "requested": "SELL" }],
+  "unpaid": [{ "month": "2026-12", "amount": 553.5, "overdue": false }]
+}]
+```
+`requested` is a change that waits for approval. A new vehicle that waits (`ADD`) has no `vehicleId` and `status`.
+
+---
+
+### POST `/api/admin/users/{userId}/block` and `/unblock`
+A blocked user is logged out at once, and the login answers `403` until an admin unblocks the account. Trips are still charged and billed. Users cannot be deleted, because their trips and bills would lose their owner.
+
+**Success (200):** `{ "success": true, "message": "..." }`. **Errors:** `404`.
 
 ---
 
@@ -775,6 +796,7 @@ Request (optional): { "adminNotes": "Payment found." }
 ---
 
 ### POST `/api/admin/wallets/user/{userId}/topup` — Manual Top-Up
+The user gets a notification.
 ```json
 Request:  { "amount": 1000.0 }
 Success:  { "success": true, "message": "₹1000.00 added to user wallet successfully." }

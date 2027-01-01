@@ -64,6 +64,7 @@ vehicles ──1:1──► vehicle_state
 | `email` | `String` | `VARCHAR(100)` | ✅ | ✅ | `@Column(nullable=false, unique=true, length=100)` |
 | `phone_number` | `String` | `VARCHAR(15)` | ✅ | ❌ | `@Column(nullable=false, length=15)` |
 | `password_hash` | `String` | `VARCHAR(100)` | ❌ | ❌ | BCrypt hash. `NULL` until the user sets a password. Never sent by the API |
+| `blocked_at` | `LocalDateTime` | `DATETIME(6)` | ❌ | ❌ | Since when an admin has blocked the account. `NULL` if it is not blocked |
 | `role` | `UserRole` | `USER` / `ADMIN` | ❌ | ❌ | `NULL` in rows from before roles existed, which means `USER` |
 | `created_at` | `LocalDateTime` | `DATETIME(6)` | ✅ | ❌ | Set to `LocalDateTime.now()` in constructor |
 

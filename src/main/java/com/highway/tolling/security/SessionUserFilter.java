@@ -28,7 +28,7 @@ class SessionUserFilter extends OncePerRequestFilter {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof AuthenticatedUser sessionUser) {
             User current = users.findById(sessionUser.userId()).orElse(null);
-            if (current == null || !sessionUser.equals(AuthenticatedUser.of(current))) {
+            if (current == null || current.isBlocked() || !sessionUser.equals(AuthenticatedUser.of(current))) {
                 SecurityContextHolder.clearContext();
                 HttpSession session = request.getSession(false);
                 if (session != null) {

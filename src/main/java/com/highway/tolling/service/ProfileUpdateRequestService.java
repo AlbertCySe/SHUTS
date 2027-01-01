@@ -13,7 +13,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -23,16 +22,19 @@ public class ProfileUpdateRequestService {
     private final ProfileUpdateRequestRepository requestRepo;
     private final UserRepository userRepo;
     private final UserNotificationRepository notificationRepo;
+    private final UserService userService;
     private final Validator validator;
 
     @Autowired
     public ProfileUpdateRequestService(ProfileUpdateRequestRepository requestRepo,
                                        UserRepository userRepo,
                                        UserNotificationRepository notificationRepo,
+                                       UserService userService,
                                        Validator validator) {
         this.requestRepo = requestRepo;
         this.userRepo = userRepo;
         this.notificationRepo = notificationRepo;
+        this.userService = userService;
         this.validator = validator;
     }
 
@@ -53,7 +55,7 @@ public class ProfileUpdateRequestService {
         if (!newName(req) && !newEmail(req) && !newPhone(req)) {
             throw new IllegalArgumentException("Nothing was changed.");
         }
-        checkNotTaken(req, user);
+        userService.checkNotTaken(user, req.getRequestedEmail(), req.getRequestedPhone());
         return requestRepo.save(req);
     }
 
@@ -62,22 +64,10 @@ public class ProfileUpdateRequestService {
         if (value == null || value.isBlank() || value.trim().equals(current)) {
             return current;
         }
-        validator.validateValue(UserForms.Create.class, field, value.trim()).stream().findFirst().ifPresent(problem -> {
+        validator.validateValue(UserForms.Details.class, field, value.trim()).stream().findFirst().ifPresent(problem -> {
             throw new IllegalArgumentException(problem.getMessage());
         });
         return value.trim();
-    }
-
-    /** Checked when submitted and again when approved, because someone may have registered since. */
-    private void checkNotTaken(ProfileUpdateRequest req, User user) {
-        if (newEmail(req) && userRepo.findByEmailIgnoreCase(req.getRequestedEmail())
-                .filter(other -> !other.getUserId().equals(user.getUserId())).isPresent()) {
-            throw new IllegalArgumentException("That email is already registered to someone else.");
-        }
-        if (newPhone(req) && !req.getRequestedPhone().equals(user.getPhoneNumber())
-                && userRepo.existsByPhoneNumber(req.getRequestedPhone())) {
-            throw new IllegalArgumentException("That phone number is already registered to someone else.");
-        }
     }
 
     private static boolean newName(ProfileUpdateRequest req) {
@@ -105,23 +95,11 @@ public class ProfileUpdateRequestService {
         User user = userRepo.findById(req.getUserId())
                 .orElseThrow(() -> new IllegalArgumentException("This user has no account any more."));
 
-        checkNotTaken(req, user);
-
         // Only what was asked for: an admin may have corrected the rest since
-        List<String> changes = new ArrayList<>();
-        if (newName(req)) {
-            user.setName(req.getRequestedName());
-            changes.add("Your name is now " + req.getRequestedName() + ".");
-        }
-        if (newEmail(req)) {
-            user.setEmail(req.getRequestedEmail());
-            changes.add("Log in with " + req.getRequestedEmail() + " from now on.");
-        }
-        if (newPhone(req)) {
-            user.setPhoneNumber(req.getRequestedPhone());
-            changes.add("Your phone number is now " + req.getRequestedPhone() + ".");
-        }
-        userRepo.save(user);
+        List<String> changes = userService.changeDetails(user,
+                newName(req) ? req.getRequestedName() : user.getName(),
+                newEmail(req) ? req.getRequestedEmail() : user.getEmail(),
+                newPhone(req) ? req.getRequestedPhone() : user.getPhoneNumber());
 
         req.setStatus(ProfileUpdateRequest.RequestStatus.APPROVED);
         req.setAdminNotes(adminNotes);
@@ -135,7 +113,7 @@ public class ProfileUpdateRequestService {
         notificationRepo.save(new UserNotification(
                 req.getUserId(),
                 "Profile changed",
-                String.join(" ", changes) + noteText
+                (changes.isEmpty() ? "Your details are up to date." : String.join(" ", changes)) + noteText
         ));
 
         return req;

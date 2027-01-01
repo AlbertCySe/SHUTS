@@ -27,15 +27,11 @@ public final class UserForms {
             @NotBlank(message = "Enter a password.") String password) {
     }
 
-    public record Create(
+    /** What an admin enters to add or change a user */
+    public record Details(
             @NotBlank(message = "Enter a name.") @Size(max = 100, message = "Name is too long.") String name,
             @NotBlank(message = "Enter an email.") @Email(message = "Enter a valid email.")
             @Size(max = 100, message = "Email is too long.") String email,
-            @NotNull(message = PHONE_MESSAGE) @Pattern(regexp = PHONE, message = PHONE_MESSAGE) String phoneNumber) {
-    }
-
-    public record Update(
-            @NotBlank(message = "Enter a name.") @Size(max = 100, message = "Name is too long.") String name,
             @NotNull(message = PHONE_MESSAGE) @Pattern(regexp = PHONE, message = PHONE_MESSAGE) String phoneNumber) {
     }
 

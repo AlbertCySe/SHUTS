@@ -1,4 +1,4 @@
-import { day, dayAndTime, monthAndYear, phoneText, plateText, rupees } from '../ui/format';
+import { day, dayAndTime, monthAndYear, phoneText, plateLine as plate, rupees } from '../ui/format';
 import { postRequest, putRequest } from './api';
 import { changeNames, changesOf } from './profile';
 
@@ -10,9 +10,6 @@ export const KINDS = [
     { value: 'ALERT', label: 'Alerts' },
     { value: 'PAYMENT', label: 'Failed payments' },
 ];
-
-/** On one line, also where there is little room */
-const plate = (number) => plateText(number).replaceAll(' ', '\u00a0');
 
 const typeName = (type) => type && type[0].toUpperCase() + type.slice(1).toLowerCase();
 
@@ -120,8 +117,3 @@ const DESCRIBE = { RECHARGE: recharge, VEHICLE: vehicle, PROFILE: profile, ALERT
 export function describe({ kind, id, since, userName, details }) {
     return { key: `${kind}-${id}`, kind, since: dayAndTime(since), ...DESCRIBE[kind](id, details, userName ?? 'Deleted user') };
 }
-
-const plain = (text) => text.toLowerCase().replace(/[\s-]/g, '');
-
-/** Finds "tn45ab" in "TN45 AB 1234" */
-export const matches = (request, text) => plain(`${request.what} ${request.who}`).includes(plain(text));

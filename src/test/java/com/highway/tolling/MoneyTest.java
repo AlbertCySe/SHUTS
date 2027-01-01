@@ -369,18 +369,13 @@ class MoneyTest extends ApiTest {
     void newUsersGetAWallet() {
         User ravi = userService.createUser("Ravi", "ravi@example.test", "9000000003", null);
         assertThat(balance(ravi)).isEqualByComparingTo("0");
-        userService.deleteUser(ravi.getUserId()); // nothing recorded yet, so this is still allowed
-        assertThat(users.existsById(ravi.getUserId())).isFalse();
     }
 
     @Test // MON-8
-    void highwaysAndUsersWithTripsCannotBeDeleted() throws Exception {
+    void highwaysWithTripsCannotBeDeleted() throws Exception {
         trip(car, 3, 10);
         mvc.perform(delete("/api/highways/{id}", highway.getHighwayId())).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").isNotEmpty());
-        mvc.perform(delete("/api/users/{id}", asha.getUserId())).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").isNotEmpty());
         assertThat(highways.count()).isEqualTo(1);
-        assertThat(users.count()).isEqualTo(1);
     }
 }

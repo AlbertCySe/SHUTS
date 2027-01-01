@@ -1,0 +1,40 @@
+.title, .details p, .details h3, .text, .problem, .none { margin: 0; }
+.title { font-size: 26px; line-height: 31px; font-weight: 800; overflow-wrap: anywhere; }
+.title + .details { padding-top: 4px; }
+.title + .form { padding-top: 18px; }
+.none { padding: 12px 0; color: var(--ink-soft); font-size: 16px; line-height: 24px; }
+.text { font-size: 16px; line-height: 23px; overflow-wrap: anywhere; }
+.problem { color: var(--problem); font-size: 15px; line-height: 21px; font-weight: 600; }
+
+.soft { color: var(--ink-soft); }
+.red { color: var(--problem); }
+td > .soft, td > .red { font-weight: 600; }
+
+.details, .form { display: flex; flex-direction: column; gap: 18px; }
+.status { font-size: 16px; line-height: 21px; }
+.status:focus { outline: none; box-shadow: none; }
+
+.done {
+    padding: 12px 14px 9px;
+    border-radius: 8px;
+    background: var(--green-soft);
+    color: var(--green-dark);
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 700;
+}
+
+.vehicles h3 { font-size: 16px; line-height: 21px; font-weight: 700; }
+.vehicles ul { margin: 0; padding: 0; list-style: none; }
+.vehicles p { padding-top: 6px; font-size: 16px; line-height: 21px; }
+.vehicles li { display: flex; align-items: center; gap: 12px; padding-top: 8px; font-size: 16px; line-height: 22px; }
+.vehicles li span { margin-left: auto; color: var(--ink-soft); font-size: 14px; line-height: 19px; text-align: right; }
+
+/* A form below the details */
+.part { gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+.actions, .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions > * { flex: 1 1 130px; }
+.actions > :first-child { flex-basis: 100%; }
+.buttons > * { flex: 1 1 130px; }
+.buttons > :first-child { flex: 2 1 150px; }

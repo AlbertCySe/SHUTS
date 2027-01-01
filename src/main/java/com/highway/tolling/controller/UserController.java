@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 /**
  * User Controller
@@ -43,7 +44,7 @@ public class UserController {
      * "phoneNumber": "9876543210"}
      */
     @PostMapping
-    public ResponseEntity<?> createUser(@Valid @RequestBody UserForms.Create form) {
+    public ResponseEntity<?> createUser(@Valid @RequestBody UserForms.Details form) {
         try {
             User createdUser = userService.createUser(form.name(), form.email(), form.phoneNumber(), null);
             return new ResponseEntity<>(createdUser, HttpStatus.CREATED);
@@ -134,32 +135,17 @@ public class UserController {
     }
 
     /**
-     * Update user information
+     * Change name, email and phone number. The user gets a notification.
      * PUT /api/users/{userId}
      */
     @PutMapping("/{userId}")
-    public ResponseEntity<User> updateUser(@PathVariable Long userId, @Valid @RequestBody UserForms.Update form) {
+    public ResponseEntity<?> updateUser(@PathVariable Long userId, @Valid @RequestBody UserForms.Details form) {
         try {
-            User updatedUser = userService.updateUser(userId, form.name(), form.phoneNumber());
-            return new ResponseEntity<>(updatedUser, HttpStatus.OK);
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(null, HttpStatus.NOT_FOUND);
-        }
-    }
-
-    /**
-     * Delete a user
-     * DELETE /api/users/{userId}
-     */
-    @DeleteMapping("/{userId}")
-    public ResponseEntity<?> deleteUser(@PathVariable Long userId) {
-        try {
-            userService.deleteUser(userId);
-            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-        } catch (IllegalStateException e) {
+            return ResponseEntity.ok(userService.updateUser(userId, form.name(), form.email(), form.phoneNumber()));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", e.getMessage()));
+        } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }
     }
 

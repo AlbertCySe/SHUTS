@@ -269,6 +269,21 @@ A payment has failed if the bill is overdue or the wallet held too little for th
 
 ---
 
+## Managing users
+
+**Classes:** `AdminUserService`, `AdminUserController`, page `Users.jsx`
+
+The admin sees every user with wallet balance, vehicles and unpaid bills, and can filter by overdue bill, a wallet that is too low for the bills, or blocked accounts. From there the admin can:
+
+- add money that was received outside the app
+- add a user or change name, email and phone number
+- create a link with which the user sets a password (valid once, for 24 hours)
+- block an account. The user is logged out at once and cannot log in until it is unblocked. Trips are still charged. Blocking replaces deleting, which would leave trips and bills without an owner.
+
+The user gets a notification about money and changed details.
+
+---
+
 ## Feature 11: Data Governance Architecture
 
 The entire system enforces a **read-then-request** pattern for users:
@@ -297,7 +312,7 @@ Every one of these flows through an admin approval queue before any data is actu
 **Frontend hook:** `hooks/usePagination.js`
 ```javascript
 // Returns: { currentPage, totalPages, paginatedData, goToPage }
-// Used by: AdminUsersTable, AdminVehiclesTable
+// Used by: AdminVehiclesTable, AdminHighways
 ```
 
 **Frontend component:** `components/Paginator.jsx`

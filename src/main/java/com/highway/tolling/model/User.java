@@ -3,6 +3,8 @@ package com.highway.tolling.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +12,10 @@ import java.util.List;
 /**
  * User Entity
  * Represents a user in the tolling system
+ *
+ * Only changed columns are written, so that a new password saved at the same moment cannot undo a block.
  */
+@DynamicUpdate
 @Entity
 @Table(name = "users")
 public class User {
@@ -45,6 +50,10 @@ public class User {
     @Column(length = 10)
     private UserRole role = UserRole.USER;
 
+    /** Since when an admin has blocked the account: no login, but trips are still charged. Null if it is not blocked. */
+    @JsonIgnore
+    private LocalDateTime blockedAt;
+
     // Constructors
     public User() {
         this.createdAt = LocalDateTime.now();
@@ -55,6 +64,11 @@ public class User {
         this.email = email;
         this.phoneNumber = phoneNumber;
         this.createdAt = LocalDateTime.now();
+    }
+
+    @JsonIgnore
+    public boolean isBlocked() {
+        return blockedAt != null;
     }
 
     // Getters and Setters
@@ -131,5 +145,13 @@ public class User {
                 ", phoneNumber='" + phoneNumber + '\'' +
                 ", createdAt=" + createdAt +
                 '}';
+    }
+
+    public LocalDateTime getBlockedAt() {
+        return blockedAt;
+    }
+
+    public void setBlockedAt(LocalDateTime blockedAt) {
+        this.blockedAt = blockedAt;
     }
 }

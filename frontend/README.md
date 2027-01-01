@@ -106,11 +106,10 @@ frontend/
 │   │   ├── AddMoney.jsx           ← Request to add money
 │   │   ├── Trips.jsx              ← Trips of a month, by vehicle and highway
 │   │   ├── Requests.jsx           ← First page for admins: everything that waits
-│   │   ├── AdminUsers.jsx         ← User CRUD management
+│   │   ├── Users.jsx              ← All users: money, password links, edit, block
 │   │   ├── AdminVehicles.jsx      ← Vehicle management
 │   │   ├── AdminHighways.jsx      ← Highway GPS zone + rate management
 │   │   ├── AdminBilling.jsx       ← Manual billing trigger panel
-│   │   ├── AdminWallets.jsx       ← Manual top-up
 │   │   └── AdminReports.jsx       ← Deep-dive GPS forensics per vehicle
 │   │
 │   ├── components/
@@ -121,9 +120,6 @@ frontend/
 │   │   │   └── BillStatus.jsx     ← Coloured bill status for the admin pages
 │   │   │
 │   │   ├── admin/
-│   │   │   ├── AdminUsersTable.jsx          ← Paginated user registry table
-│   │   │   ├── AdminUserFormModal.jsx        ← Add/Edit user form modal
-│   │   │   ├── AdminUserProfileModal.jsx     ← User stats detail view modal
 │   │   │   ├── AdminVehiclesTable.jsx        ← Paginated vehicle registry table
 │   │   │   ├── AdminVehicleModal.jsx         ← Add/Edit vehicle form modal
 │   │   │   └── AdminVehicleTrackingModal.jsx ← Latest position of a vehicle
@@ -162,11 +158,11 @@ frontend/
 | `/trips` | `Trips` | User only | ✅ |
 | `/toll-history` | redirect to `/trips` | Everyone | – |
 | `/admin` | `Requests` | Admin only | ✅ |
-| `/admin/users` | `AdminUsers` | Admin only | ✅ |
+| `/admin/users` | `Users` | Admin only | ✅ |
 | `/admin/vehicles` | `AdminVehicles` | Admin only | ✅ |
 | `/admin/highways` | `AdminHighways` | Admin only | ✅ |
 | `/admin/billing` | `AdminBilling` | Admin only | ✅ |
-| `/admin/wallets` | `AdminWallets` | Admin only | ✅ |
+| `/admin/wallets` | redirect to `/admin/users` | Everyone | – |
 | `/admin/reports` | `AdminReports` | Admin only | ✅ |
 | `/admin/profile-requests`, `/admin/alerts` | redirect to `/admin` | Everyone | – |
 
@@ -296,17 +292,16 @@ The first page for admins: recharges, vehicle and profile requests, alerts and f
 
 ---
 
-#### `AdminUsers.jsx` — `/admin/users`
+#### `Users.jsx` — `/admin/users`
 **Access:** Admin only | **Lazy:** Yes
 
-Full CRUD management for user accounts.
+All users in one list, with filters and a search by name, email, phone or vehicle number. Next to it the picked user: wallet, unpaid bills, vehicles, and buttons to add money, edit, create a password link and block the account.
 
-- **API Calls:** `GET /users`, `POST /users`, `PUT /users/{id}`, `DELETE /users/{id}`
-- **State:** `users`, `showModal`, `modalMode`, `formData`, `viewingUser`
-- **Child Components:**
-  - `<AdminUsersTable />` — paginated user list with Edit, View, Delete buttons
-  - `<AdminUserFormModal />` — form for adding or editing a user
-  - `<AdminUserProfileModal />` — displays detailed stats (vehicles owned, total spent) for a user
+- **Data** (`services/queries.js`): `useUsers`
+- **Words** and the status of a user: `services/users.js`
+- **A form belongs to one user:** picking someone else, searching or filtering closes it, so money cannot go to the wrong person.
+- **If the answer about money gets lost**, the page asks to check the balance first instead of sending it again.
+- `layout/usePicked` and `ui/useSettled` hold what this page shares with Requests: which entry is open, and ignoring a click that came too soon.
 
 ---
 
@@ -347,18 +342,6 @@ A powerful billing control panel. Admins can force-generate bills in bulk or for
   - `POST /admin/generate-bill/user/{id}` — single user
   - `POST /admin/generate-bill/vehicle/{id}` — single vehicle
 - **State:** `users`, `vehicles`, `recentBills`, `selectedUser`, `selectedVehicle`, `userSearch`, `vehicleSearch`
-
----
-
-#### `AdminWallets.jsx` — `/admin/wallets`
-**Access:** Admin only | **Lazy:** Yes
-
-Adds money to a wallet without a request, for example after a cash payment.
-
-- **API Calls:**
-  - `POST /admin/wallets/user/{userId}/topup` — manual direct top-up
-- **State:** `topupUserId`, `topupAmount`
-- **Recharge requests** are decided on the Requests page.
 
 ---
 
@@ -443,9 +426,6 @@ A centered spinner component used as the `<Suspense>` fallback while lazy-loaded
 
 | Component | Purpose |
 |-----------|---------|
-| `AdminUsersTable.jsx` | Paginated all-users table with Edit, View Profile, Delete buttons per row |
-| `AdminUserFormModal.jsx` | Form modal for creating or editing a user account |
-| `AdminUserProfileModal.jsx` | Detailed user stats view (vehicles owned, total toll paid) |
 | `AdminVehiclesTable.jsx` | Paginated all-vehicles table with Track Live, Edit, Delete buttons |
 | `AdminVehicleModal.jsx` | Form modal to directly create or edit a vehicle (admin bypass — no approval queue) |
 | `AdminVehicleTrackingModal.jsx` | Latest position, highway and speed of a vehicle |
@@ -601,7 +581,7 @@ This is a summary of what changed since the old `README.md` was written.
 | `Trips.jsx` | `/trips` | Trips of a month, by vehicle and highway |
 | `AdminHighways.jsx` | `/admin/highways` | GPS highway zone management |
 | `AdminBilling.jsx` | `/admin/billing` | Manual billing trigger panel |
-| `AdminWallets.jsx` | `/admin/wallets` | Manual top-up |
+| `Users.jsx` | `/admin/users` | All users with wallet and vehicles |
 | `AdminReports.jsx` | `/admin/reports` | Deep-dive GPS forensics per vehicle |
 | `Requests.jsx` | `/admin` | Everything that waits for an admin |
 | `SetPassword.jsx` | `/set-password` | Use or request a password link |
